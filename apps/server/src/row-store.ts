@@ -4098,9 +4098,9 @@ const ORPHAN_PIRATE_WHERE = `
  * player fleets, and raids whose target still exists are not matched.
  * Fleet-id references checked on this branch: save_fleets indexes follow the
  * row. Pirate bases have no in-flight fleet id list. `recentRaidTargets` is
- * planet id to time, not a fleet id. #336's duplicate key is that map plus a
- * deterministic fleet id, and that id change is not on this branch, so there
- * is no base row to clear. ACS groups and occupations store player fleet ids,
+ * planet id to time, not a fleet id. #336's duplicate guard is that map plus a
+ * deterministic fleet id checked against live fleets, so a deleted raid leaves
+ * no base row to clear. ACS groups and occupations store player fleet ids,
  * not these npc_pirates rows. Reports are written only after a fight, which
  * this step never reaches, so message rows are left alone.
  */
