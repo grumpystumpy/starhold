@@ -22,6 +22,7 @@ import {
   joinUniverse,
   maintenanceTickBudget,
   MAINTENANCE_TICK_FLEET_BUDGET,
+  MAINTENANCE_INTERVAL_MS,
   launchFleet,
   migrateOrResetUniverse,
   MAP_GALAXIES,
@@ -65,6 +66,7 @@ import {
   migrationDone,
   ORPHAN_PIRATE_RAID_LIMIT,
   disbandOrphanPirateRaids,
+  capOverduePirateRaids,
   readHighscoreMeta,
   readCombatReportByShareCode,
   rollbackRowsToLegacy,
@@ -1926,6 +1928,136 @@ describe("row save review fixes", () => {
     assert.equal(Number((raw.prepare(
       "SELECT COUNT(*) AS n FROM save_messages WHERE doc LIKE '%batch-%'",
     ).get() as { n: number }).n), 0);
+  });
+
+  it("caps overdue pirate raids in SQL and leaves the other fleets", async () => {
+    const source = fixture();
+    const home = Object.values(source.planets).find((planet) => planet.ownerPlayerId)!;
+    const now = Date.now();
+    const { db, raw } = sqliteD1();
+    await migrateAll(db, source);
+    const overdue = now - MAINTENANCE_INTERVAL_MS - 60_000;
+    const rows: FleetMission[] = [
+      raidDoc("base-old", now, {
+        ownerPlayerId: "npc_pirates",
+        phase: "outbound",
+        targetPlanetId: home.id,
+        originPlanetId: "pir-base-a",
+        originPirateBaseId: "pir-base-a",
+        arrivesAt: overdue,
+      }),
+      raidDoc("base-new", now, {
+        ownerPlayerId: "npc_pirates",
+        phase: "outbound",
+        targetPlanetId: home.id,
+        originPlanetId: "pir-base-a",
+        originPirateBaseId: "pir-base-a",
+        arrivesAt: overdue + 1_000,
+      }),
+      raidDoc("planet-0", now, {
+        ownerPlayerId: "npc_pirates",
+        phase: "outbound",
+        targetPlanetId: home.id,
+        originPlanetId: "pir-base-b",
+        arrivesAt: overdue + 2_000,
+      }),
+      raidDoc("planet-1", now, {
+        ownerPlayerId: "npc_pirates",
+        phase: "outbound",
+        targetPlanetId: home.id,
+        originPlanetId: "pir-base-c",
+        arrivesAt: overdue + 3_000,
+      }),
+      raidDoc("planet-2", now, {
+        ownerPlayerId: "npc_pirates",
+        phase: "outbound",
+        targetPlanetId: home.id,
+        originPlanetId: "pir-base-d",
+        arrivesAt: overdue + 4_000,
+      }),
+      raidDoc("planet-drop", now, {
+        ownerPlayerId: "npc_pirates",
+        phase: "outbound",
+        targetPlanetId: home.id,
+        originPlanetId: "pir-base-e",
+        arrivesAt: overdue + 5_000,
+      }),
+      raidDoc("not-overdue", now, {
+        ownerPlayerId: "npc_pirates",
+        phase: "outbound",
+        targetPlanetId: home.id,
+        originPlanetId: "pir-base-a",
+        arrivesAt: now - MAINTENANCE_INTERVAL_MS,
+      }),
+      raidDoc("pirate-return", now, {
+        ownerPlayerId: "npc_pirates",
+        phase: "returning",
+        targetPlanetId: home.id,
+        originPlanetId: "pir-base-a",
+        arrivesAt: overdue,
+      }),
+      raidDoc("player-old", now, {
+        ownerPlayerId: home.ownerPlayerId,
+        phase: "outbound",
+        targetPlanetId: "planet-gone",
+        originPlanetId: home.id,
+        mission: "deploy",
+        arrivesAt: overdue,
+      }),
+    ];
+    const messagesBefore = Number((raw.prepare("SELECT COUNT(*) AS n FROM save_messages").get() as { n: number }).n);
+    raw.exec("BEGIN");
+    for (const fleet of rows) insertFleetRow(raw, fleet);
+    raw.exec("COMMIT");
+    const result = await capOverduePirateRaids(db, now);
+    assert.equal(result.removed, 3);
+    assert.equal(result.more, false);
+    const left = (raw.prepare(
+      "SELECT id FROM save_fleets WHERE id IN ('base-old', 'base-new', 'planet-0', 'planet-1', 'planet-2', 'planet-drop', 'not-overdue', 'pirate-return', 'player-old') ORDER BY id",
+    ).all() as Array<{ id: string }>).map((row) => row.id);
+    assert.deepEqual(left, [
+      "base-old",
+      "not-overdue",
+      "pirate-return",
+      "planet-0",
+      "planet-1",
+      "player-old",
+    ]);
+    assert.equal(Number((raw.prepare("SELECT COUNT(*) AS n FROM save_messages").get() as { n: number }).n), messagesBefore);
+  });
+
+  it("respects the overdue raid cap limit and continues on the next pass", async () => {
+    const source = fixture();
+    const home = Object.values(source.planets).find((planet) => planet.ownerPlayerId)!;
+    const now = Date.now();
+    const { db, raw } = sqliteD1();
+    await migrateAll(db, source);
+    const total = ORPHAN_PIRATE_RAID_LIMIT + 2;
+    raw.exec("BEGIN");
+    for (let index = 0; index < total; index += 1) {
+      insertFleetRow(raw, raidDoc(`cap-${String(index).padStart(4, "0")}`, now, {
+        ownerPlayerId: "npc_pirates",
+        phase: "outbound",
+        targetPlanetId: home.id,
+        originPlanetId: "pir-base-limit",
+        arrivesAt: now - MAINTENANCE_INTERVAL_MS - (total - index),
+      }));
+    }
+    raw.exec("COMMIT");
+    const ids = () => (raw.prepare(
+      "SELECT id FROM save_fleets WHERE id LIKE 'cap-%' ORDER BY id",
+    ).all() as Array<{ id: string }>).map((row) => row.id);
+    const firstPass = await capOverduePirateRaids(db, now);
+    assert.equal(firstPass.removed, ORPHAN_PIRATE_RAID_LIMIT);
+    assert.equal(firstPass.more, true);
+    assert.deepEqual(ids(), [
+      "cap-0000",
+      `cap-${String(ORPHAN_PIRATE_RAID_LIMIT + 1).padStart(4, "0")}`,
+    ]);
+    const secondPass = await capOverduePirateRaids(db, now);
+    assert.equal(secondPass.removed, 1);
+    assert.equal(secondPass.more, false);
+    assert.deepEqual(ids(), ["cap-0000"]);
   });
 
   it("loads an old row save through the NPC page without resetting progress", async () => {

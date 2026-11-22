@@ -1567,6 +1567,15 @@ export const PIRATE_SAME_TARGET_COOLDOWN_MS = 4 * 60 * 60 * 1000;
 
 /** Once per 360 minutes; each base rolls nextRaidAt = periodStart + offset. */
 export const PIRATE_RAID_PERIOD_MS = 360 * 60 * 1000;
+/** Wall-clock gap of the thirty-minute maintenance cron. */
+export const MAINTENANCE_INTERVAL_MS = 30 * 60 * 1000;
+/**
+ * Overdue outbound pirate raids kept per base. A raid is overdue only after
+ * it has been due for more than one maintenance interval. Micah 2026-11-22.
+ */
+export const PIRATE_MAX_OVERDUE_RAIDS_PER_BASE = 1;
+/** Kept per target planet after the per-base cap. Oldest arrivals win. */
+export const PIRATE_MAX_OVERDUE_RAIDS_PER_PLANET = 3;
 export const PIRATE_FATIGUE_WINDOW_MS = 2 * 60 * 60 * 1000;
 export const PIRATE_FATIGUE_FIRST_HITS = 5;
 export const PIRATE_FATIGUE_EXTRA_HITS = 3;

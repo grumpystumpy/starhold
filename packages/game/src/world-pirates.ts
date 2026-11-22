@@ -80,6 +80,9 @@ import {
   PIRATE_BOSS_STARSHARD_REWARD_MULT,
   PIRATE_BOSS_TIER,
   NPC_AI_SLICE_INTERVAL_MS,
+  MAINTENANCE_INTERVAL_MS,
+  PIRATE_MAX_OVERDUE_RAIDS_PER_BASE,
+  PIRATE_MAX_OVERDUE_RAIDS_PER_PLANET,
 } from "./data/tuning.js";
 import { recordCombatReport } from "./combat-share.js";
 import {
@@ -2096,6 +2099,230 @@ function settleAlienHangarAfterRaid(
 
 const NPC_PIRATE_OWNER_ID = "npc_pirates";
 
+/** Fields the overdue-raid cap reads. Fleet docs and the NPC cron index both qualify. */
+export interface PirateRaidCapRow {
+  id: string;
+  ownerPlayerId: string;
+  phase: string;
+  mission?: string;
+  arrivesAt: number;
+  originPlanetId?: string | null;
+  originPirateBaseId?: string | null;
+  targetPlanetId?: string | null;
+}
+
+/** Pirate planet raids store the base id on originPlanetId. Older rows may only have the pirate id. */
+export function pirateRaidCapBaseId(row: PirateRaidCapRow): string {
+  const origin = row.originPlanetId?.trim() ?? "";
+  if (origin) return origin;
+  return row.originPirateBaseId?.trim() ?? "";
+}
+
+/** Due for longer than one maintenance interval. Missing planets are the orphan delete, not this cap. */
+export function isCappedOverduePirateRaid(
+  row: PirateRaidCapRow,
+  now: number,
+  planetExists: (id: string) => boolean,
+): boolean {
+  if (row.ownerPlayerId !== NPC_PIRATE_OWNER_ID) return false;
+  if (row.phase !== "outbound") return false;
+  if (row.mission !== "raid") return false;
+  const target = row.targetPlanetId?.trim() ?? "";
+  if (!target || !planetExists(target)) return false;
+  return now - row.arrivesAt > MAINTENANCE_INTERVAL_MS;
+}
+
+function byArrivalAge(a: PirateRaidCapRow, b: PirateRaidCapRow): number {
+  return a.arrivesAt - b.arrivesAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+
+function keepOldestIds(
+  rows: readonly PirateRaidCapRow[],
+  keyOf: (row: PirateRaidCapRow) => string,
+  limit: number,
+): Set<string> {
+  const groups = new Map<string, PirateRaidCapRow[]>();
+  for (const row of rows) {
+    const key = keyOf(row);
+    const list = groups.get(key);
+    if (list) list.push(row);
+    else groups.set(key, [row]);
+  }
+  const keep = new Set<string>();
+  const n = Math.max(0, limit);
+  for (const list of groups.values()) {
+    list.sort(byArrivalAge);
+    for (let index = 0; index < list.length && index < n; index += 1) keep.add(list[index]!.id);
+  }
+  return keep;
+}
+
+/**
+ * Ids to disband. Per-base cap first, then per-planet. No fight, report, loot,
+ * debris, or ship credit — callers only remove these rows.
+ * Returned ids are sorted. Keepers are never included, so deleting a prefix
+ * and repeating the call continues without dropping the raids that should resolve.
+ */
+export function cappedOverduePirateRaidIds(
+  rows: readonly PirateRaidCapRow[],
+  now: number,
+  planetExists: (id: string) => boolean = () => true,
+): string[] {
+  const overdue = rows.filter((row) => isCappedOverduePirateRaid(row, now, planetExists));
+  const perBase = keepOldestIds(overdue, pirateRaidCapBaseId, PIRATE_MAX_OVERDUE_RAIDS_PER_BASE);
+  const afterBase = overdue.filter((row) => perBase.has(row.id));
+  const perPlanet = keepOldestIds(
+    afterBase,
+    (row) => row.targetPlanetId ?? "",
+    PIRATE_MAX_OVERDUE_RAIDS_PER_PLANET,
+  );
+  const drop: string[] = [];
+  for (const row of overdue) {
+    if (!perPlanet.has(row.id)) drop.push(row.id);
+  }
+  drop.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return drop;
+}
+
+/** Remove over-cap overdue pirate raids already loaded in memory. */
+export function disbandCappedOverduePirateRaids(
+  universe: UniverseState,
+  now: number,
+): { removed: number } {
+  const ids = cappedOverduePirateRaidIds(
+    Object.values(universe.fleets ?? {}),
+    now,
+    (id) => Boolean(universe.planets[id]),
+  );
+  for (const id of ids) delete universe.fleets[id];
+  clearPirateRaidCapCache(universe);
+  return { removed: ids.length };
+}
+
+const capCountCache = new WeakMap<
+  UniverseState,
+  { now: number; stamp: number; byBase: Map<string, number>; byPlanet: Map<string, number> }
+>();
+/** Fleet ids that already existed when this pass first checked the cap. */
+const capSeenIds = new WeakMap<UniverseState, Set<string>>();
+
+function clearPirateRaidCapCache(universe: UniverseState): void {
+  capCountCache.delete(universe);
+  capSeenIds.delete(universe);
+}
+
+function overdueCapIndex(
+  universe: UniverseState,
+  now: number,
+): { byBase: Map<string, number>; byPlanet: Map<string, number> } {
+  const indexed = universe.pirateRaidCapRows;
+  let seen = capSeenIds.get(universe);
+  if (!seen) {
+    // Freeze the pre-pass ids. A raid launched earlier in this same catch-up
+    // must not cap a later step: the 4h same-target cooldown still schedules
+    // the next raid inside one tick. The next tick sees those rows and stops.
+    seen = new Set<string>();
+    for (const id of Object.keys(universe.fleets ?? {})) seen.add(id);
+    for (const row of indexed ?? []) seen.add(row.id);
+    capSeenIds.set(universe, seen);
+  }
+  const stamp = seen.size;
+  const cached = capCountCache.get(universe);
+  if (cached && cached.now === now && cached.stamp === stamp) return cached;
+  const byId = new Map<string, PirateRaidCapRow>();
+  const indexedTargets = new Set<string>();
+  if (indexed) {
+    for (const row of indexed) {
+      if (!seen.has(row.id)) continue;
+      byId.set(row.id, row);
+      const target = row.targetPlanetId?.trim() ?? "";
+      if (target) indexedTargets.add(target);
+    }
+  }
+  for (const fleet of Object.values(universe.fleets ?? {})) {
+    if (!seen.has(fleet.id)) continue;
+    byId.set(fleet.id, fleet);
+  }
+  const planetExists = indexed
+    ? (id: string) => Boolean(universe.planets[id]) || indexedTargets.has(id)
+    : (id: string) => Boolean(universe.planets[id]);
+  const byBase = new Map<string, number>();
+  const byPlanet = new Map<string, number>();
+  for (const row of byId.values()) {
+    if (!isCappedOverduePirateRaid(row, now, planetExists)) continue;
+    const baseId = pirateRaidCapBaseId(row);
+    byBase.set(baseId, (byBase.get(baseId) ?? 0) + 1);
+    const planetId = row.targetPlanetId ?? "";
+    byPlanet.set(planetId, (byPlanet.get(planetId) ?? 0) + 1);
+  }
+  const built = { now, stamp, byBase, byPlanet };
+  capCountCache.set(universe, built);
+  return built;
+}
+
+function fireRaid(
+  universe: UniverseState,
+  base: PirateBase | AlienBase,
+  now: number,
+  faction: "pirate" | "alien",
+): void {
+  const pirate = faction === "pirate" && !isAlienBase(base);
+  // Base cap before the target roll. Other bases hash their own seed, so a
+  // skipped launch does not change an uncapped launch's roll.
+  if (pirate && (overdueCapIndex(universe, now).byBase.get(base.id) ?? 0) >= PIRATE_MAX_OVERDUE_RAIDS_PER_BASE) {
+    base.lastRaidAt = now;
+    return;
+  }
+  const target = pickRaidTarget(universe, base, now, faction);
+  base.lastRaidAt = now;
+  if (!target) return;
+  // Planet cap after the roll. Do not drop the planet from the weight list
+  // and do not roll again — that would retarget launches that are not capped.
+  if (
+    pirate &&
+    target.kind === "planet" &&
+    (overdueCapIndex(universe, now).byPlanet.get(target.planet.id) ?? 0) >= PIRATE_MAX_OVERDUE_RAIDS_PER_PLANET
+  ) {
+    return;
+  }
+  const markP = (b: PirateBase | AlienBase, n: number) =>
+    markPirateDestroyed(b as PirateBase, n);
+  const markA = (b: PirateBase | AlienBase, n: number) =>
+    markAlienDestroyed(b as AlienBase, n);
+  if (target.kind === "planet") {
+    if (faction === "pirate" && !isAlienBase(base)) {
+      launchPiratePlanetRaid(universe, base, target.planet, now);
+    } else {
+      applyNpcRaidOnPlanet(
+        universe,
+        base,
+        target.planet,
+        now,
+        faction,
+        faction === "pirate" ? markP : markA,
+      );
+    }
+  } else if (target.kind === "pirate") {
+    applyNpcRaidOnNpc(
+      universe,
+      base,
+      target.other,
+      now,
+      faction === "pirate" ? markP : markA,
+      markP,
+    );
+  } else {
+    applyNpcRaidOnNpc(
+      universe,
+      base,
+      target.other,
+      now,
+      faction === "pirate" ? markP : markA,
+      markA,
+    );
+  }
+}
+
 interface NpcPlanetFight {
   outcome: string;
   attackerAfter: FleetShips;
@@ -2525,53 +2752,6 @@ export function applyNpcRaidOnNpc(
   }
 }
 
-function fireRaid(
-  universe: UniverseState,
-  base: PirateBase | AlienBase,
-  now: number,
-  faction: "pirate" | "alien",
-): void {
-  const target = pickRaidTarget(universe, base, now, faction);
-  base.lastRaidAt = now;
-  if (!target) return;
-  const markP = (b: PirateBase | AlienBase, n: number) =>
-    markPirateDestroyed(b as PirateBase, n);
-  const markA = (b: PirateBase | AlienBase, n: number) =>
-    markAlienDestroyed(b as AlienBase, n);
-  if (target.kind === "planet") {
-    if (faction === "pirate" && !isAlienBase(base)) {
-      launchPiratePlanetRaid(universe, base, target.planet, now);
-    } else {
-      applyNpcRaidOnPlanet(
-        universe,
-        base,
-        target.planet,
-        now,
-        faction,
-        faction === "pirate" ? markP : markA,
-      );
-    }
-  } else if (target.kind === "pirate") {
-    applyNpcRaidOnNpc(
-      universe,
-      base,
-      target.other,
-      now,
-      faction === "pirate" ? markP : markA,
-      markP,
-    );
-  } else {
-    applyNpcRaidOnNpc(
-      universe,
-      base,
-      target.other,
-      now,
-      faction === "pirate" ? markP : markA,
-      markA,
-    );
-  }
-}
-
 /**
  * CI / local Playwright sets STARHOLD_E2E=1 so pirate raids
  * do not strip the lone smoke player's metal before the shipyard e2e bank.
@@ -2619,6 +2799,7 @@ function catchUpRaidsAlien(universe: UniverseState, base: AlienBase, now: number
  * when occupancy was loaded.
  */
 export function tickPirates(universe: UniverseState, now: number): void {
+  clearPirateRaidCapCache(universe);
   const phase: "both" | "grow" | "raid" =
     tickBudget() == null
       ? "both"
