@@ -82,6 +82,7 @@ function slotRow(n: number, extra: Record<string, unknown> = {}) {
 
 function galaxyView(): PlayerView {
   return {
+    alliance: { id: "a1", myRole: "member", markers: [] },
     galaxy: {
       galaxy: 1,
       system: 5,
@@ -240,7 +241,7 @@ describe("galaxy favorites panel", () => {
     assert.doesNotMatch(html, /data-testid="galaxy-favorite-slot-3"/);
     assert.match(html, /data-testid="galaxy-favorite-slot-21"[^>]*aria-pressed="false"/);
     assert.match(html, /data-testid="galaxy-marker-2"/);
-    assert.match(html, /class="galaxy-marker-pin"[^>]*>◆<\/span>/);
+    assert.match(html, /class="galaxy-marker-pin"[^>]*>◆<\/button>/);
     assert.match(html, /<span class="galaxy-slot-label"><button type="button" class="commander-name"[^>]*>Rival<\/button> \[FOE\]/);
     assert.doesNotMatch(
       html,
