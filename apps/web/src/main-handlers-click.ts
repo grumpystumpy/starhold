@@ -142,6 +142,13 @@ import {
   jumpTargetFromFavoriteId,
 } from "./galaxy-favorites";
 import {
+  closeGalaxyPinNote,
+  galaxyPinNoteDraft,
+  rememberGalaxyPinNote,
+  toggleGalaxyPinNote,
+  toggleGalaxyPinPopover,
+} from "./ui/galaxy-pins";
+import {
   closeCommanderDossier,
   commanderDossierOpenId,
   openCommanderDossier,
@@ -210,6 +217,20 @@ export async function jumpToGalaxyFavorite(raw: string | null): Promise<void> {
   const target = jumpTargetFromFavoriteId(raw);
   if (!target) return;
   await doGalaxyJump(target.galaxy, target.system);
+}
+
+export async function submitGalaxyPin(slot: number): Promise<void> {
+  const galaxy = session.view?.galaxy;
+  if (!galaxy || !Number.isInteger(slot) || slot < 1) return;
+  const fromDom = root.querySelector<HTMLInputElement>(
+    `[data-galaxy-pin-note="${slot}"]`,
+  )?.value;
+  const note = fromDom ?? galaxyPinNoteDraft(slot) ?? "";
+  closeGalaxyPinNote(slot);
+  await doUpsertAllianceMarker(
+    { galaxy: galaxy.galaxy, system: galaxy.system, slot },
+    note,
+  );
 }
 
 export function onShellKeydown(ev: { key: string; preventDefault(): void }): void {
@@ -1503,6 +1524,40 @@ export function bindClickHandlers(): void {
         return;
       }
 
+      const pinSave = closestActionEl(target, "[data-galaxy-pin-save]");
+      if (pinSave) {
+        ev.preventDefault();
+        const slot = Number(pinSave.getAttribute("data-galaxy-pin-save"));
+        if (Number.isInteger(slot)) void submitGalaxyPin(slot);
+        return;
+      }
+
+      const pinToggle = closestActionEl(target, "[data-galaxy-pin-toggle]");
+      if (pinToggle) {
+        ev.preventDefault();
+        const slot = Number(pinToggle.getAttribute("data-galaxy-pin-toggle"));
+        const galaxy = session.view?.galaxy;
+        if (galaxy && Number.isInteger(slot)) {
+          const existing =
+            galaxy.slots.find((row) => row.coords.slot === slot)?.allianceMarker
+              ?.note ?? "";
+          toggleGalaxyPinNote(slot, existing);
+          schedulePaint();
+        }
+        return;
+      }
+
+      const pinPopover = closestActionEl(target, "[data-galaxy-pin-popover]");
+      if (pinPopover) {
+        ev.preventDefault();
+        const slot = Number(pinPopover.getAttribute("data-galaxy-pin-popover"));
+        if (Number.isInteger(slot)) {
+          toggleGalaxyPinPopover(slot);
+          schedulePaint();
+        }
+        return;
+      }
+
       const proposeSlot = closestActionEl(target, "[data-galaxy-propose]");
       if (proposeSlot) {
         ev.preventDefault();
@@ -1658,6 +1713,11 @@ export function bindClickHandlers(): void {
       return;
     }
     if (!(el instanceof HTMLInputElement)) return;
+    if (el.matches("[data-galaxy-pin-note]")) {
+      const slot = Number(el.getAttribute("data-galaxy-pin-note"));
+      if (Number.isInteger(slot)) rememberGalaxyPinNote(slot, el.value);
+      return;
+    }
     if (el.matches("[data-ship-count], [data-defense-count]")) {
       syncBuildCountReason(el);
       return;

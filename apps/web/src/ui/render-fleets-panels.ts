@@ -8,6 +8,7 @@ import {
   moonChanceLabel,
   SHIP_ORDER,
   SHIPS,
+  ALLIANCE_MARKER_NOTE_MAX,
   productionMultForSlot,
   temperatureKForSlot,
   scannerSystemSpans,
@@ -16,6 +17,7 @@ import {
   type CombatRoundLog,
   type DefenseStock,
   type FleetShips,
+  type GalaxyAllianceMarkerView,
   type PlayerView,
 } from "@starhold/game";
 import { fmt, fmtCompact, fmtCoords, fmtCoordsLink, fmtEta, remainingSeconds } from "./format";
@@ -30,6 +32,11 @@ import {
   loadGalaxyFavorites,
   type GalaxyFavorite,
 } from "../galaxy-favorites";
+import {
+  galaxyPinNoteDraft,
+  galaxyPinNoteOpen,
+  galaxyPinPopoverOpen,
+} from "./galaxy-pins";
 
 function inactivityTitle(mark: "i" | "I"): string {
   switch (mark) {
@@ -461,6 +468,70 @@ function galaxyFavoritesListHtml(favorites: readonly GalaxyFavorite[], busy: boo
   return `<section class="galaxy-favorites" data-testid="galaxy-favorites"><h3 class="subhead">Favorites</h3>${body}</section>`;
 }
 
+function hasMarkerPin(marker: GalaxyAllianceMarkerView | null | undefined): boolean {
+  return Boolean(marker && (marker.id || marker.note || marker.markedBy));
+}
+
+function markerCanRemove(view: PlayerView, markerId: string | undefined): boolean {
+  if (!markerId || !view.alliance || !view.player) return false;
+  const row = view.alliance.markers?.find((marker) => marker.id === markerId);
+  if (!row) return false;
+  const role = view.alliance.myRole;
+  return (
+    row.createdByPlayerId === view.player.id ||
+    role === "founder" ||
+    role === "officer"
+  );
+}
+
+function galaxyPinControl(
+  view: PlayerView,
+  slot: number,
+  marker: GalaxyAllianceMarkerView | null | undefined,
+  busy: boolean,
+): string {
+  if (!view.alliance) return "";
+  const pinned = hasMarkerPin(marker);
+  const open = galaxyPinNoteOpen() === slot;
+  const disabled = busy ? "disabled" : "";
+  if (open) {
+    const draft = galaxyPinNoteDraft(slot) ?? (pinned ? marker?.note ?? "" : "");
+    const remove =
+      pinned && markerCanRemove(view, marker?.id)
+        ? `<button type="button" data-alliance-marker-remove="${escapeAttr(marker?.id ?? "")}" data-testid="galaxy-pin-remove-${slot}" ${disabled}>Remove pin</button>`
+        : "";
+    return `<span class="galaxy-pin-tools" data-testid="galaxy-pin-tools-${slot}"><input type="text" class="galaxy-pin-note" maxlength="${ALLIANCE_MARKER_NOTE_MAX}" data-galaxy-pin-note="${slot}" data-testid="galaxy-pin-note-${slot}" value="${escapeAttr(draft)}" aria-label="Pin note" placeholder="Siege window" autocomplete="off" ${disabled} /><button type="button" class="galaxy-pin-btn" data-galaxy-pin-save="${slot}" data-testid="galaxy-pin-save-${slot}" ${disabled}>Save pin</button><button type="button" class="galaxy-pin-btn" data-galaxy-pin-toggle="${slot}" data-testid="galaxy-pin-toggle-${slot}" aria-expanded="true" ${disabled}>Cancel</button>${remove}</span>`;
+  }
+  if (pinned) {
+    const remove = markerCanRemove(view, marker?.id)
+      ? `<button type="button" class="galaxy-pin-btn" data-alliance-marker-remove="${escapeAttr(marker?.id ?? "")}" data-testid="galaxy-pin-remove-${slot}" ${disabled}>Remove pin</button>`
+      : "";
+    return `<span class="galaxy-pin-tools" data-testid="galaxy-pin-tools-${slot}"><button type="button" class="galaxy-pin-btn" data-galaxy-pin-toggle="${slot}" data-testid="galaxy-pin-toggle-${slot}" aria-expanded="false" ${disabled}>Edit pin</button>${remove}</span>`;
+  }
+  return `<span class="galaxy-pin-tools" data-testid="galaxy-pin-tools-${slot}"><button type="button" class="galaxy-pin-btn" data-galaxy-pin-toggle="${slot}" data-testid="galaxy-pin-toggle-${slot}" aria-expanded="false" ${disabled}>Pin</button></span>`;
+}
+
+function galaxyPinPopover(
+  slot: number,
+  marker: GalaxyAllianceMarkerView | null | undefined,
+): string {
+  if (!marker || !galaxyPinPopoverOpen(slot)) return "";
+  const bits: string[] = [];
+  if (hasMarkerPin(marker)) {
+    const line = marker.note
+      ? `${marker.note} — marked by ${marker.markedBy ?? "alliance"}`
+      : `Marked by ${marker.markedBy ?? "alliance"}`;
+    bits.push(`<p>${escapeHtml(line)}</p>`);
+  }
+  if (marker.intelSummary) {
+    bits.push(
+      `<p data-testid="galaxy-pin-intel-${slot}">${escapeHtml(marker.intelSummary)}</p>`,
+    );
+  }
+  if (!bits.length) return "";
+  return `<div class="galaxy-pin-popover" id="galaxy-pin-popover-${slot}" data-testid="galaxy-pin-popover-${slot}" role="note">${bits.join("")}</div>`;
+}
+
 export function galaxyPanel(
   view: PlayerView,
   busy: boolean,
@@ -510,15 +581,28 @@ export function galaxyPanel(
       const who = s.playerName
         ? `${nameHtml}${inactive}${tag}${stance}${s.isOwn ? " (you)" : ""}${s.isMini ? " · Mini" : ""}${points}${moon}`
         : "Empty";
-      const marker = s.allianceMarker;
-      const tip = marker
-        ? marker.note
-          ? `${marker.note} — marked by ${marker.markedBy}`
-          : `Marked by ${marker.markedBy}`
-        : "";
-      const pin = marker
-        ? `<span class="galaxy-marker-pin" data-testid="galaxy-marker-${s.coords.slot}" title="${escapeAttr(tip)}">◆</span>`
-        : "";
+      const marker = view.alliance ? s.allianceMarker : null;
+      const pinned = hasMarkerPin(marker);
+      const tip = pinned
+        ? [
+            marker?.note
+              ? `${marker.note} — marked by ${marker.markedBy ?? "alliance"}`
+              : marker?.markedBy
+                ? `Marked by ${marker.markedBy}`
+                : "",
+            marker?.intelSummary ?? "",
+          ]
+            .filter((part) => part.length > 0)
+            .join(" · ")
+        : marker?.intelSummary ?? "";
+      const popoverOpen = galaxyPinPopoverOpen(s.coords.slot);
+      const pin = pinned
+        ? `<button type="button" class="galaxy-marker-pin" data-galaxy-pin-popover="${s.coords.slot}" data-testid="galaxy-marker-${s.coords.slot}" aria-expanded="${popoverOpen ? "true" : "false"}" aria-controls="galaxy-pin-popover-${s.coords.slot}" aria-label="Alliance pin" title="${escapeAttr(tip)}">◆</button>`
+        : marker?.intelSummary
+          ? `<button type="button" class="galaxy-intel-dot" data-galaxy-pin-popover="${s.coords.slot}" data-testid="galaxy-intel-${s.coords.slot}" aria-expanded="${popoverOpen ? "true" : "false"}" aria-controls="galaxy-pin-popover-${s.coords.slot}" aria-label="Shared intel" title="${escapeAttr(tip)}">●</button>`
+          : "";
+      const pinTools = galaxyPinControl(view, s.coords.slot, marker, busy);
+      const popover = galaxyPinPopover(s.coords.slot, marker);
       const actions = inAlliance
         ? `<span class="galaxy-slot-actions"><button type="button" data-galaxy-propose="${s.coords.slot}" data-testid="galaxy-propose-${s.coords.slot}" ${busy ? "disabled" : ""}>Joint Strike</button></span>`
         : "";
@@ -574,7 +658,7 @@ export function galaxyPanel(
             `galaxy-favorite-slot-${s.coords.slot}`,
           )
         : "";
-      return `<li class="galaxy-slot ${slotTypeClass}${marker ? " galaxy-slot-marked" : ""}" data-testid="galaxy-slot-${s.coords.slot}" data-art-id="${escapeAttr(s.artId)}"><span class="galaxy-slot-main">${slotNum}${pin}${disc}${moonDisc}<span class="galaxy-slot-label">${who}${debrisText}${climate}</span></span><span class="galaxy-slot-side">${favoriteStar}${actions}${fleetActions}</span></li>`;
+      return `<li class="galaxy-slot ${slotTypeClass}${pinned ? " galaxy-slot-marked" : ""}" data-testid="galaxy-slot-${s.coords.slot}" data-art-id="${escapeAttr(s.artId)}"><span class="galaxy-slot-main">${slotNum}${pin}${disc}${moonDisc}<span class="galaxy-slot-label">${who}${debrisText}${climate}</span></span><span class="galaxy-slot-side">${favoriteStar}${pinTools}${actions}${fleetActions}</span>${popover}</li>`;
     })
     .join("");
 
