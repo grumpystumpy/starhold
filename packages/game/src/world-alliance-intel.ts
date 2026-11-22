@@ -21,6 +21,7 @@ import type {
   AllianceRole,
   Coordinates,
   EspionageReport,
+  GalaxyAllianceMarkerView,
   PlayerState,
   UniverseState,
 } from "./types.js";
@@ -431,15 +432,38 @@ export function proposeAllianceStrike(
   };
 }
 
+function spyAgeLabel(createdAt: number, now: number): string {
+  const minutes = Math.floor(Math.max(0, now - createdAt) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
+}
+
+function intelSummaryLine(stamp: AllianceIntelStamp, now: number): string {
+  const summary = stamp.snapshot?.summary?.trim() || "shared spy report";
+  return `Spy ${spyAgeLabel(stamp.createdAt, now)}: ${summary}`;
+}
+
+function intelIsLive(stamp: AllianceIntelStamp, now: number): boolean {
+  return stamp.expiresAt == null || stamp.expiresAt > now;
+}
+
+/**
+ * Markers and shared intel for one viewed system.
+ * One walk of that alliance's markers and one walk of its intel.
+ * Other systems are skipped. Nothing outside this map is added to the poll.
+ */
 export function galaxyMarkerOverlay(
   universe: UniverseState,
   playerId: string,
   galaxy: number,
   system: number,
   now = Date.now(),
-): Map<number, { id: string; note: string; markedBy: string }> {
+): Map<number, GalaxyAllianceMarkerView> {
   const member = membership(universe, playerId);
-  const out = new Map<number, { id: string; note: string; markedBy: string }>();
+  const out = new Map<number, GalaxyAllianceMarkerView>();
   if (!member.ok) return out;
   purgeMarkers(member.alliance, now);
   for (const marker of member.alliance.markers ?? []) {
@@ -451,6 +475,20 @@ export function galaxyMarkerOverlay(
       note: marker.note,
       markedBy: playerName(universe, marker.createdByPlayerId, marker.createdByName),
     });
+  }
+  const newestIntel = new Map<number, AllianceIntelStamp>();
+  for (const stamp of member.alliance.intel ?? []) {
+    const coords = stamp.targetCoords;
+    if (!coords || coords.galaxy !== galaxy || coords.system !== system) continue;
+    if (!intelIsLive(stamp, now)) continue;
+    const prev = newestIntel.get(coords.slot);
+    if (!prev || stamp.createdAt >= prev.createdAt) newestIntel.set(coords.slot, stamp);
+  }
+  for (const [slot, stamp] of newestIntel) {
+    const intelSummary = intelSummaryLine(stamp, now);
+    const existing = out.get(slot);
+    if (existing) out.set(slot, { ...existing, intelSummary });
+    else out.set(slot, { intelSummary });
   }
   universe.alliances![member.alliance.id] = member.alliance;
   return out;

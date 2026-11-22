@@ -8,6 +8,7 @@ import {
   moonChanceLabel,
   SHIP_ORDER,
   SHIPS,
+  ALLIANCE_MARKER_NOTE_MAX,
   productionMultForSlot,
   temperatureKForSlot,
   scannerSystemSpans,
@@ -16,6 +17,7 @@ import {
   type CombatRoundLog,
   type DefenseStock,
   type FleetShips,
+  type GalaxyAllianceMarkerView,
   type PlayerView,
 } from "@starhold/game";
 import { fmt, fmtCompact, fmtCoords, fmtCoordsLink, fmtEta, remainingSeconds } from "./format";
@@ -24,6 +26,17 @@ import { escapeAttr, escapeHtml } from "./render-escape";
 import { commanderNameButton, uniqueCommanderId } from "./commander-dossier";
 import { formatBossCountdown } from "./render-seasons";
 import { infoTooltip } from "./render-tooltips";
+import {
+  browserFavoriteStorage,
+  favoriteId,
+  loadGalaxyFavorites,
+  type GalaxyFavorite,
+} from "../galaxy-favorites";
+import {
+  galaxyPinNoteDraft,
+  galaxyPinNoteOpen,
+  galaxyPinPopoverOpen,
+} from "./galaxy-pins";
 
 function inactivityTitle(mark: "i" | "I"): string {
   switch (mark) {
@@ -425,6 +438,100 @@ function galaxyEventBanner(view: PlayerView): string {
   return `<p class="hint galaxy-event-elsewhere" data-testid="galaxy-event-elsewhere">${escapeHtml(event.label)} is in galaxy ${fmt(event.galaxy)}.</p>`;
 }
 
+function galaxyFavoriteStarHtml(
+  id: string,
+  pressed: boolean,
+  busy: boolean,
+  testId: string,
+): string {
+  const label = pressed ? "Remove from favorites" : "Save to favorites";
+  return `<button type="button" class="galaxy-favorite-star${pressed ? " is-on" : ""}" data-galaxy-favorite="${escapeAttr(id)}" data-testid="${escapeAttr(testId)}" aria-pressed="${pressed ? "true" : "false"}" aria-label="${label}" ${busy ? "disabled" : ""}>${pressed ? "★" : "☆"}</button>`;
+}
+
+function favoriteCoordsLabel(fav: GalaxyFavorite): string {
+  return fav.slot == null
+    ? `${fav.galaxy}:${fav.system}`
+    : `${fav.galaxy}:${fav.system}:${fav.slot}`;
+}
+
+function galaxyFavoritesListHtml(favorites: readonly GalaxyFavorite[], busy: boolean): string {
+  const body =
+    favorites.length === 0
+      ? `<p class="hint" data-testid="galaxy-favorites-empty">No saved spots yet. Star a system or an occupied planet.</p>`
+      : `<ul class="galaxy-favorites-list">${favorites
+          .map((fav) => {
+            const id = favoriteId(fav);
+            const coords = escapeHtml(favoriteCoordsLabel(fav));
+            return `<li class="galaxy-favorite-row" data-testid="galaxy-favorite-${escapeAttr(id)}"><button type="button" class="galaxy-favorite-jump" data-galaxy-favorite-jump="${escapeAttr(id)}" data-testid="galaxy-favorite-jump-${escapeAttr(id)}" aria-label="Jump to ${coords}" ${busy ? "disabled" : ""}>${coords}</button><input type="text" class="galaxy-favorite-label" maxlength="32" data-galaxy-favorite-label="${escapeAttr(id)}" data-testid="galaxy-favorite-label-${escapeAttr(id)}" value="${escapeAttr(fav.label)}" aria-label="Favorite label" placeholder="Label" autocomplete="off" ${busy ? "disabled" : ""} /><button type="button" class="galaxy-favorite-remove" data-galaxy-favorite-remove="${escapeAttr(id)}" data-testid="galaxy-favorite-remove-${escapeAttr(id)}" aria-label="Remove favorite" ${busy ? "disabled" : ""}>Remove</button></li>`;
+          })
+          .join("")}</ul>`;
+  return `<section class="galaxy-favorites" data-testid="galaxy-favorites"><h3 class="subhead">Favorites</h3>${body}</section>`;
+}
+
+function hasMarkerPin(marker: GalaxyAllianceMarkerView | null | undefined): boolean {
+  return Boolean(marker && (marker.id || marker.note || marker.markedBy));
+}
+
+function markerCanRemove(view: PlayerView, markerId: string | undefined): boolean {
+  if (!markerId || !view.alliance || !view.player) return false;
+  const row = view.alliance.markers?.find((marker) => marker.id === markerId);
+  if (!row) return false;
+  const role = view.alliance.myRole;
+  return (
+    row.createdByPlayerId === view.player.id ||
+    role === "founder" ||
+    role === "officer"
+  );
+}
+
+function galaxyPinControl(
+  view: PlayerView,
+  slot: number,
+  marker: GalaxyAllianceMarkerView | null | undefined,
+  busy: boolean,
+): string {
+  if (!view.alliance) return "";
+  const pinned = hasMarkerPin(marker);
+  const open = galaxyPinNoteOpen() === slot;
+  const disabled = busy ? "disabled" : "";
+  if (open) {
+    const draft = galaxyPinNoteDraft(slot) ?? (pinned ? marker?.note ?? "" : "");
+    const remove =
+      pinned && markerCanRemove(view, marker?.id)
+        ? `<button type="button" data-alliance-marker-remove="${escapeAttr(marker?.id ?? "")}" data-testid="galaxy-pin-remove-${slot}" ${disabled}>Remove pin</button>`
+        : "";
+    return `<span class="galaxy-pin-tools" data-testid="galaxy-pin-tools-${slot}"><input type="text" class="galaxy-pin-note" maxlength="${ALLIANCE_MARKER_NOTE_MAX}" data-galaxy-pin-note="${slot}" data-testid="galaxy-pin-note-${slot}" value="${escapeAttr(draft)}" aria-label="Pin note" placeholder="Siege window" autocomplete="off" ${disabled} /><button type="button" class="galaxy-pin-btn" data-galaxy-pin-save="${slot}" data-testid="galaxy-pin-save-${slot}" ${disabled}>Save pin</button><button type="button" class="galaxy-pin-btn" data-galaxy-pin-toggle="${slot}" data-testid="galaxy-pin-toggle-${slot}" aria-expanded="true" ${disabled}>Cancel</button>${remove}</span>`;
+  }
+  if (pinned) {
+    const remove = markerCanRemove(view, marker?.id)
+      ? `<button type="button" class="galaxy-pin-btn" data-alliance-marker-remove="${escapeAttr(marker?.id ?? "")}" data-testid="galaxy-pin-remove-${slot}" ${disabled}>Remove pin</button>`
+      : "";
+    return `<span class="galaxy-pin-tools" data-testid="galaxy-pin-tools-${slot}"><button type="button" class="galaxy-pin-btn" data-galaxy-pin-toggle="${slot}" data-testid="galaxy-pin-toggle-${slot}" aria-expanded="false" ${disabled}>Edit pin</button>${remove}</span>`;
+  }
+  return `<span class="galaxy-pin-tools" data-testid="galaxy-pin-tools-${slot}"><button type="button" class="galaxy-pin-btn" data-galaxy-pin-toggle="${slot}" data-testid="galaxy-pin-toggle-${slot}" aria-expanded="false" ${disabled}>Pin</button></span>`;
+}
+
+function galaxyPinPopover(
+  slot: number,
+  marker: GalaxyAllianceMarkerView | null | undefined,
+): string {
+  if (!marker || !galaxyPinPopoverOpen(slot)) return "";
+  const bits: string[] = [];
+  if (hasMarkerPin(marker)) {
+    const line = marker.note
+      ? `${marker.note} — marked by ${marker.markedBy ?? "alliance"}`
+      : `Marked by ${marker.markedBy ?? "alliance"}`;
+    bits.push(`<p>${escapeHtml(line)}</p>`);
+  }
+  if (marker.intelSummary) {
+    bits.push(
+      `<p data-testid="galaxy-pin-intel-${slot}">${escapeHtml(marker.intelSummary)}</p>`,
+    );
+  }
+  if (!bits.length) return "";
+  return `<div class="galaxy-pin-popover" id="galaxy-pin-popover-${slot}" data-testid="galaxy-pin-popover-${slot}" role="note">${bits.join("")}</div>`;
+}
+
 export function galaxyPanel(
   view: PlayerView,
   busy: boolean,
@@ -434,6 +541,12 @@ export function galaxyPanel(
   const inAlliance = Boolean(view.alliance);
   const showSlotClimate =
     view.player?.playerClass?.classId === "expansionist";
+  const favorites = loadGalaxyFavorites(browserFavoriteStorage());
+  const savedFavorites = new Set(favorites.map((row) => favoriteId(row)));
+  const starOn = (slot: number | null) =>
+    savedFavorites.has(
+      favoriteId({ galaxy: galaxy.galaxy, system: galaxy.system, slot }),
+    );
 
   const occupiedCount = galaxy.slots.filter((s) => s.planetId).length;
   const moonsCount = galaxy.slots.filter((s) => s.hasMoon).length;
@@ -468,15 +581,28 @@ export function galaxyPanel(
       const who = s.playerName
         ? `${nameHtml}${inactive}${tag}${stance}${s.isOwn ? " (you)" : ""}${s.isMini ? " · Mini" : ""}${points}${moon}`
         : "Empty";
-      const marker = s.allianceMarker;
-      const tip = marker
-        ? marker.note
-          ? `${marker.note} — marked by ${marker.markedBy}`
-          : `Marked by ${marker.markedBy}`
-        : "";
-      const pin = marker
-        ? `<span class="galaxy-marker-pin" data-testid="galaxy-marker-${s.coords.slot}" title="${escapeAttr(tip)}">◆</span>`
-        : "";
+      const marker = view.alliance ? s.allianceMarker : null;
+      const pinned = hasMarkerPin(marker);
+      const tip = pinned
+        ? [
+            marker?.note
+              ? `${marker.note} — marked by ${marker.markedBy ?? "alliance"}`
+              : marker?.markedBy
+                ? `Marked by ${marker.markedBy}`
+                : "",
+            marker?.intelSummary ?? "",
+          ]
+            .filter((part) => part.length > 0)
+            .join(" · ")
+        : marker?.intelSummary ?? "";
+      const popoverOpen = galaxyPinPopoverOpen(s.coords.slot);
+      const pin = pinned
+        ? `<button type="button" class="galaxy-marker-pin" data-galaxy-pin-popover="${s.coords.slot}" data-testid="galaxy-marker-${s.coords.slot}" aria-expanded="${popoverOpen ? "true" : "false"}" aria-controls="galaxy-pin-popover-${s.coords.slot}" aria-label="Alliance pin" title="${escapeAttr(tip)}">◆</button>`
+        : marker?.intelSummary
+          ? `<button type="button" class="galaxy-intel-dot" data-galaxy-pin-popover="${s.coords.slot}" data-testid="galaxy-intel-${s.coords.slot}" aria-expanded="${popoverOpen ? "true" : "false"}" aria-controls="galaxy-pin-popover-${s.coords.slot}" aria-label="Shared intel" title="${escapeAttr(tip)}">●</button>`
+          : "";
+      const pinTools = galaxyPinControl(view, s.coords.slot, marker, busy);
+      const popover = galaxyPinPopover(s.coords.slot, marker);
       const actions = inAlliance
         ? `<span class="galaxy-slot-actions"><button type="button" data-galaxy-propose="${s.coords.slot}" data-testid="galaxy-propose-${s.coords.slot}" ${busy ? "disabled" : ""}>Joint Strike</button></span>`
         : "";
@@ -520,7 +646,19 @@ export function galaxyPanel(
       const slotNum = `<span class="galaxy-slot-num" data-testid="galaxy-slot-num-${s.coords.slot}">${fmt(s.coords.slot)}</span>`;
       const climate =
         showSlotClimate && !s.planetId ? emptySlotClimateHtml(s.coords.slot) : "";
-      return `<li class="galaxy-slot ${slotTypeClass}${marker ? " galaxy-slot-marked" : ""}" data-testid="galaxy-slot-${s.coords.slot}" data-art-id="${escapeAttr(s.artId)}"><span class="galaxy-slot-main">${slotNum}${pin}${disc}${moonDisc}<span class="galaxy-slot-label">${who}${debrisText}${climate}</span></span><span class="galaxy-slot-side">${actions}${fleetActions}</span></li>`;
+      const favoriteStar = s.planetId
+        ? galaxyFavoriteStarHtml(
+            favoriteId({
+              galaxy: galaxy.galaxy,
+              system: galaxy.system,
+              slot: s.coords.slot,
+            }),
+            starOn(s.coords.slot),
+            busy,
+            `galaxy-favorite-slot-${s.coords.slot}`,
+          )
+        : "";
+      return `<li class="galaxy-slot ${slotTypeClass}${pinned ? " galaxy-slot-marked" : ""}" data-testid="galaxy-slot-${s.coords.slot}" data-art-id="${escapeAttr(s.artId)}"><span class="galaxy-slot-main">${slotNum}${pin}${disc}${moonDisc}<span class="galaxy-slot-label">${who}${debrisText}${climate}</span></span><span class="galaxy-slot-side">${favoriteStar}${pinTools}${actions}${fleetActions}</span>${popover}</li>`;
     })
     .join("");
 
@@ -588,6 +726,12 @@ export function galaxyPanel(
           <div class="galaxy-nav-row galaxy-nav-row-coords" data-testid="galaxy-nav-row-coords">
             <form data-galaxy-jump-form><input id="galaxy-jump" data-testid="galaxy-jump" type="text" inputmode="decimal" enterkeyhint="go" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Galaxy and system" placeholder="x:xxx" /></form>
             <span data-testid="galaxy-label">${galaxy.galaxy}:${galaxy.system} / ${MAP_SYSTEMS}</span>
+            ${galaxyFavoriteStarHtml(
+              favoriteId({ galaxy: galaxy.galaxy, system: galaxy.system, slot: null }),
+              starOn(null),
+              busy,
+              "galaxy-favorite-system",
+            )}
           </div>
           <div class="galaxy-nav-row galaxy-nav-row-galaxy" data-testid="galaxy-nav-row-galaxy">
             <button type="button" data-galaxy-galaxy-nav="prev" data-testid="galaxy-galaxy-prev" ${busy ? "disabled" : ""}>◀ Galaxy</button>
@@ -626,6 +770,7 @@ export function galaxyPanel(
       </div>
       <p class="hint">Send max uses the Expedition preset and fills free expedition slots from ships in orbit on the selected colony. Scan probes every foreign-owned planet and mini planet in this system.</p>
       ${markerTools}
+      ${galaxyFavoritesListHtml(favorites, busy)}
       <p class="hint galaxy-inactive-legend" data-testid="galaxy-inactive-legend">${galaxyInactivityBadge("i", "galaxy-inactive-legend-i")} inactive 7+ days · ${galaxyInactivityBadge("I", "galaxy-inactive-legend-I")} inactive 28+ days</p>
       <ul class="roster galaxy-slots" data-testid="galaxy-slots">${rows}</ul>
       ${
@@ -674,7 +819,17 @@ export function galaxyPanel(
             );
             miniActions = `<span class="galaxy-slot-actions">${btns.join("")}</span>`;
           }
-          return `<li data-testid="galaxy-mini-${escapeAttr(mini.planetId)}" data-art-id="${escapeAttr(mini.artId)}"><span class="galaxy-slot-main">${slotNum}${planetDiscHtml({ src: mini.artThumbUrl, artId: mini.artId, size: 40, testId: `galaxy-mini-art-${mini.planetId}` })}<span class="galaxy-slot-label">Mini ${who}${debris}</span></span><span class="galaxy-slot-side">${miniActions}</span></li>`;
+          const miniStar = galaxyFavoriteStarHtml(
+            favoriteId({
+              galaxy: galaxy.galaxy,
+              system: galaxy.system,
+              slot: mini.coords.slot,
+            }),
+            starOn(mini.coords.slot),
+            busy,
+            `galaxy-favorite-slot-${mini.coords.slot}`,
+          );
+          return `<li data-testid="galaxy-mini-${escapeAttr(mini.planetId)}" data-art-id="${escapeAttr(mini.artId)}"><span class="galaxy-slot-main">${slotNum}${planetDiscHtml({ src: mini.artThumbUrl, artId: mini.artId, size: 40, testId: `galaxy-mini-art-${mini.planetId}` })}<span class="galaxy-slot-label">Mini ${who}${debris}</span></span><span class="galaxy-slot-side">${miniStar}${miniActions}</span></li>`;
         })
         .join("")}</ul>`
           : ""
