@@ -134,6 +134,14 @@ import {
 } from "./main-actions";
 import { parseGalaxyCoords } from "./galaxy-coords";
 import {
+  browserFavoriteStorage,
+  labelGalaxyFavorite,
+  parseFavoriteId,
+  removeGalaxyFavorite,
+  toggleGalaxyFavorite,
+  jumpTargetFromFavoriteId,
+} from "./galaxy-favorites";
+import {
   closeCommanderDossier,
   commanderDossierOpenId,
   openCommanderDossier,
@@ -196,6 +204,12 @@ export async function submitGalaxyJump(raw: string): Promise<void> {
     return;
   }
   await doGalaxyJump(parsed.galaxy, parsed.system);
+}
+
+export async function jumpToGalaxyFavorite(raw: string | null): Promise<void> {
+  const target = jumpTargetFromFavoriteId(raw);
+  if (!target) return;
+  await doGalaxyJump(target.galaxy, target.system);
 }
 
 export function onShellKeydown(ev: { key: string; preventDefault(): void }): void {
@@ -690,6 +704,33 @@ export function bindClickHandlers(): void {
         ev.preventDefault();
         const dir = galaxyGalaxyNav.getAttribute("data-galaxy-galaxy-nav");
         if (dir === "prev" || dir === "next") void doGalaxyGalaxyNav(dir);
+        return;
+      }
+
+      const favoriteJump = closestActionEl(target, "[data-galaxy-favorite-jump]");
+      if (favoriteJump) {
+        ev.preventDefault();
+        void jumpToGalaxyFavorite(favoriteJump.getAttribute("data-galaxy-favorite-jump"));
+        return;
+      }
+
+      const favoriteRemove = closestActionEl(target, "[data-galaxy-favorite-remove]");
+      if (favoriteRemove) {
+        ev.preventDefault();
+        const id = favoriteRemove.getAttribute("data-galaxy-favorite-remove");
+        if (id) removeGalaxyFavorite(browserFavoriteStorage(), id);
+        schedulePaint();
+        return;
+      }
+
+      const favoriteStar = closestActionEl(target, "[data-galaxy-favorite]");
+      if (favoriteStar) {
+        ev.preventDefault();
+        const parsed = parseFavoriteId(favoriteStar.getAttribute("data-galaxy-favorite"));
+        if (!parsed) return;
+        const result = toggleGalaxyFavorite(browserFavoriteStorage(), parsed);
+        if (result.notice) setFlash("notice", result.notice);
+        schedulePaint();
         return;
       }
 
@@ -1505,6 +1546,11 @@ export function bindClickHandlers(): void {
 
   root.addEventListener("change", (ev) => {
     const el = ev.target;
+    if (el instanceof HTMLInputElement && el.hasAttribute("data-galaxy-favorite-label")) {
+      const id = el.getAttribute("data-galaxy-favorite-label");
+      if (id) labelGalaxyFavorite(browserFavoriteStorage(), id, el.value);
+      return;
+    }
     if (el instanceof HTMLSelectElement && el.matches("[data-sim-spy]")) {
       const report = session.view?.spyReports?.find((row) => row.id === el.value);
       if (report) {
