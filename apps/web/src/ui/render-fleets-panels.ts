@@ -24,6 +24,12 @@ import { escapeAttr, escapeHtml } from "./render-escape";
 import { commanderNameButton, uniqueCommanderId } from "./commander-dossier";
 import { formatBossCountdown } from "./render-seasons";
 import { infoTooltip } from "./render-tooltips";
+import {
+  browserFavoriteStorage,
+  favoriteId,
+  loadGalaxyFavorites,
+  type GalaxyFavorite,
+} from "../galaxy-favorites";
 
 function inactivityTitle(mark: "i" | "I"): string {
   switch (mark) {
@@ -425,6 +431,36 @@ function galaxyEventBanner(view: PlayerView): string {
   return `<p class="hint galaxy-event-elsewhere" data-testid="galaxy-event-elsewhere">${escapeHtml(event.label)} is in galaxy ${fmt(event.galaxy)}.</p>`;
 }
 
+function galaxyFavoriteStarHtml(
+  id: string,
+  pressed: boolean,
+  busy: boolean,
+  testId: string,
+): string {
+  const label = pressed ? "Remove from favorites" : "Save to favorites";
+  return `<button type="button" class="galaxy-favorite-star${pressed ? " is-on" : ""}" data-galaxy-favorite="${escapeAttr(id)}" data-testid="${escapeAttr(testId)}" aria-pressed="${pressed ? "true" : "false"}" aria-label="${label}" ${busy ? "disabled" : ""}>${pressed ? "★" : "☆"}</button>`;
+}
+
+function favoriteCoordsLabel(fav: GalaxyFavorite): string {
+  return fav.slot == null
+    ? `${fav.galaxy}:${fav.system}`
+    : `${fav.galaxy}:${fav.system}:${fav.slot}`;
+}
+
+function galaxyFavoritesListHtml(favorites: readonly GalaxyFavorite[], busy: boolean): string {
+  const body =
+    favorites.length === 0
+      ? `<p class="hint" data-testid="galaxy-favorites-empty">No saved spots yet. Star a system or an occupied planet.</p>`
+      : `<ul class="galaxy-favorites-list">${favorites
+          .map((fav) => {
+            const id = favoriteId(fav);
+            const coords = escapeHtml(favoriteCoordsLabel(fav));
+            return `<li class="galaxy-favorite-row" data-testid="galaxy-favorite-${escapeAttr(id)}"><button type="button" class="galaxy-favorite-jump" data-galaxy-favorite-jump="${escapeAttr(id)}" data-testid="galaxy-favorite-jump-${escapeAttr(id)}" aria-label="Jump to ${coords}" ${busy ? "disabled" : ""}>${coords}</button><input type="text" class="galaxy-favorite-label" maxlength="32" data-galaxy-favorite-label="${escapeAttr(id)}" data-testid="galaxy-favorite-label-${escapeAttr(id)}" value="${escapeAttr(fav.label)}" aria-label="Favorite label" placeholder="Label" autocomplete="off" ${busy ? "disabled" : ""} /><button type="button" class="galaxy-favorite-remove" data-galaxy-favorite-remove="${escapeAttr(id)}" data-testid="galaxy-favorite-remove-${escapeAttr(id)}" aria-label="Remove favorite" ${busy ? "disabled" : ""}>Remove</button></li>`;
+          })
+          .join("")}</ul>`;
+  return `<section class="galaxy-favorites" data-testid="galaxy-favorites"><h3 class="subhead">Favorites</h3>${body}</section>`;
+}
+
 export function galaxyPanel(
   view: PlayerView,
   busy: boolean,
@@ -434,6 +470,12 @@ export function galaxyPanel(
   const inAlliance = Boolean(view.alliance);
   const showSlotClimate =
     view.player?.playerClass?.classId === "expansionist";
+  const favorites = loadGalaxyFavorites(browserFavoriteStorage());
+  const savedFavorites = new Set(favorites.map((row) => favoriteId(row)));
+  const starOn = (slot: number | null) =>
+    savedFavorites.has(
+      favoriteId({ galaxy: galaxy.galaxy, system: galaxy.system, slot }),
+    );
 
   const occupiedCount = galaxy.slots.filter((s) => s.planetId).length;
   const moonsCount = galaxy.slots.filter((s) => s.hasMoon).length;
@@ -520,7 +562,19 @@ export function galaxyPanel(
       const slotNum = `<span class="galaxy-slot-num" data-testid="galaxy-slot-num-${s.coords.slot}">${fmt(s.coords.slot)}</span>`;
       const climate =
         showSlotClimate && !s.planetId ? emptySlotClimateHtml(s.coords.slot) : "";
-      return `<li class="galaxy-slot ${slotTypeClass}${marker ? " galaxy-slot-marked" : ""}" data-testid="galaxy-slot-${s.coords.slot}" data-art-id="${escapeAttr(s.artId)}"><span class="galaxy-slot-main">${slotNum}${pin}${disc}${moonDisc}<span class="galaxy-slot-label">${who}${debrisText}${climate}</span></span><span class="galaxy-slot-side">${actions}${fleetActions}</span></li>`;
+      const favoriteStar = s.planetId
+        ? galaxyFavoriteStarHtml(
+            favoriteId({
+              galaxy: galaxy.galaxy,
+              system: galaxy.system,
+              slot: s.coords.slot,
+            }),
+            starOn(s.coords.slot),
+            busy,
+            `galaxy-favorite-slot-${s.coords.slot}`,
+          )
+        : "";
+      return `<li class="galaxy-slot ${slotTypeClass}${marker ? " galaxy-slot-marked" : ""}" data-testid="galaxy-slot-${s.coords.slot}" data-art-id="${escapeAttr(s.artId)}"><span class="galaxy-slot-main">${slotNum}${pin}${disc}${moonDisc}<span class="galaxy-slot-label">${who}${debrisText}${climate}</span></span><span class="galaxy-slot-side">${favoriteStar}${actions}${fleetActions}</span></li>`;
     })
     .join("");
 
@@ -588,6 +642,12 @@ export function galaxyPanel(
           <div class="galaxy-nav-row galaxy-nav-row-coords" data-testid="galaxy-nav-row-coords">
             <form data-galaxy-jump-form><input id="galaxy-jump" data-testid="galaxy-jump" type="text" inputmode="decimal" enterkeyhint="go" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Galaxy and system" placeholder="x:xxx" /></form>
             <span data-testid="galaxy-label">${galaxy.galaxy}:${galaxy.system} / ${MAP_SYSTEMS}</span>
+            ${galaxyFavoriteStarHtml(
+              favoriteId({ galaxy: galaxy.galaxy, system: galaxy.system, slot: null }),
+              starOn(null),
+              busy,
+              "galaxy-favorite-system",
+            )}
           </div>
           <div class="galaxy-nav-row galaxy-nav-row-galaxy" data-testid="galaxy-nav-row-galaxy">
             <button type="button" data-galaxy-galaxy-nav="prev" data-testid="galaxy-galaxy-prev" ${busy ? "disabled" : ""}>◀ Galaxy</button>
@@ -626,6 +686,7 @@ export function galaxyPanel(
       </div>
       <p class="hint">Send max uses the Expedition preset and fills free expedition slots from ships in orbit on the selected colony. Scan probes every foreign-owned planet and mini planet in this system.</p>
       ${markerTools}
+      ${galaxyFavoritesListHtml(favorites, busy)}
       <p class="hint galaxy-inactive-legend" data-testid="galaxy-inactive-legend">${galaxyInactivityBadge("i", "galaxy-inactive-legend-i")} inactive 7+ days · ${galaxyInactivityBadge("I", "galaxy-inactive-legend-I")} inactive 28+ days</p>
       <ul class="roster galaxy-slots" data-testid="galaxy-slots">${rows}</ul>
       ${
@@ -674,7 +735,17 @@ export function galaxyPanel(
             );
             miniActions = `<span class="galaxy-slot-actions">${btns.join("")}</span>`;
           }
-          return `<li data-testid="galaxy-mini-${escapeAttr(mini.planetId)}" data-art-id="${escapeAttr(mini.artId)}"><span class="galaxy-slot-main">${slotNum}${planetDiscHtml({ src: mini.artThumbUrl, artId: mini.artId, size: 40, testId: `galaxy-mini-art-${mini.planetId}` })}<span class="galaxy-slot-label">Mini ${who}${debris}</span></span><span class="galaxy-slot-side">${miniActions}</span></li>`;
+          const miniStar = galaxyFavoriteStarHtml(
+            favoriteId({
+              galaxy: galaxy.galaxy,
+              system: galaxy.system,
+              slot: mini.coords.slot,
+            }),
+            starOn(mini.coords.slot),
+            busy,
+            `galaxy-favorite-slot-${mini.coords.slot}`,
+          );
+          return `<li data-testid="galaxy-mini-${escapeAttr(mini.planetId)}" data-art-id="${escapeAttr(mini.artId)}"><span class="galaxy-slot-main">${slotNum}${planetDiscHtml({ src: mini.artThumbUrl, artId: mini.artId, size: 40, testId: `galaxy-mini-art-${mini.planetId}` })}<span class="galaxy-slot-label">Mini ${who}${debris}</span></span><span class="galaxy-slot-side">${miniStar}${miniActions}</span></li>`;
         })
         .join("")}</ul>`
           : ""
