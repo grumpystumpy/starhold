@@ -62,6 +62,7 @@ import {
 import { ownedPlanetCount } from "./world-moons.js";
 import { playerBoosts } from "./world-boosts.js";
 import {
+  disbandCappedOverduePirateRaids,
   resolveAlienRaidArrival,
   resolveNpcPiratePlayerFleet,
   resolvePirateRaidArrival,
@@ -448,6 +449,10 @@ export function fleetCargoCapacityForHarvest(
 
 export function advanceFleets(universe: UniverseState, now: number): void {
   ensureUniverseShape(universe);
+  if (universe.capOverduePirateRaids) {
+    disbandCappedOverduePirateRaids(universe, now);
+    delete universe.capOverduePirateRaids;
+  }
   for (const fleet of Object.values(universe.fleets)) {
     if (fleet.swarmProduce) advanceFleetSwarmProduce(fleet, now);
   }

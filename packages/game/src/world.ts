@@ -275,7 +275,10 @@ export {
   seedUniversePirates,
   tickPirates,
   tryAlienExpeditionFind,
+  cappedOverduePirateRaidIds,
+  disbandCappedOverduePirateRaids,
 } from "./world-pirates.js";
+export type { PirateRaidCapRow } from "./world-pirates.js";
 export {
   activateOfficer,
   canClaimDailyLogin,

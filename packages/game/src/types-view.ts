@@ -966,6 +966,25 @@ export interface UniverseState {
    */
   skipNpcRaids?: boolean;
   /**
+   * Full maintenance load. `advanceFleets` disbands over-cap pirate raids
+   * before arrivals, then clears this. Not persisted.
+   */
+  capOverduePirateRaids?: boolean;
+  /**
+   * Thin outbound pirate-raid rows for the NPC cron, which does not load
+   * fleet documents. Not persisted. Absent when `fleets` is already loaded.
+   */
+  pirateRaidCapRows?: Array<{
+    id: string;
+    ownerPlayerId: string;
+    phase: string;
+    mission?: string;
+    arrivesAt: number;
+    originPlanetId?: string | null;
+    originPirateBaseId?: string | null;
+    targetPlanetId?: string | null;
+  }>;
+  /**
    * The row-save NPC job does not have every empty slot in memory, so it
    * must not place new bases. Not persisted.
    */

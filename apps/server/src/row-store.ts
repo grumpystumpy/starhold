@@ -45,6 +45,9 @@ import {
   type EspionageReport,
   type UniverseState,
   UNIVERSE_SCHEMA_VERSION,
+  cappedOverduePirateRaidIds,
+  MAINTENANCE_INTERVAL_MS,
+  type PirateRaidCapRow,
 } from "@starhold/game";
 import type { D1Like, D1RunResult, D1Stmt } from "./d1-store.js";
 import { chunkKey, splitChunkText } from "./d1-codec.js";
@@ -251,6 +254,8 @@ const OMIT_KEYS = new Set([
   "remainingSeconds",
   "skipNpcRaids",
   "skipPirateTopUp",
+  "capOverduePirateRaids",
+  "pirateRaidCapRows",
 ]);
 
 /** Newest rows the per-player view reads. Wider loads stay unbounded. */
@@ -854,6 +859,8 @@ function worldDoc(universe: UniverseState): UniverseState {
   });
   delete doc.skipNpcRaids;
   delete doc.skipPirateTopUp;
+  delete doc.capOverduePirateRaids;
+  delete doc.pirateRaidCapRows;
   return doc;
 }
 
@@ -2866,6 +2873,7 @@ export async function loadWorkingSet(db: D1Like, work: UniverseWork | undefined)
     );
     occupancyLoaded = placePirates;
     await loadNpcBasesForNpc(db, loaded);
+    await attachPirateRaidCapIndex(db, loaded);
     // Raids need the owned bodies on this page. Placement still needs occupied slots.
   } else if (work?.fleetDrain) {
     const ownerIds = [...new Set((work.playerIds ?? []).filter(Boolean))] as string[];
@@ -2939,6 +2947,7 @@ export async function loadWorkingSet(db: D1Like, work: UniverseWork | undefined)
     const systems = systemPairs(Object.values(loaded.universe.planets));
     await loadScheduledRows(db, loaded, systems, false, false);
     await loadMessages(db, loaded, "WHERE kind = 'event'", []);
+    loaded.universe.capOverduePirateRaids = true;
   } else if (wide) {
     await loadAllNpcBases(db, loaded);
     placePirates = placePirates || pirateSitesNeeded(loaded.universe);
@@ -3254,6 +3263,8 @@ async function saveWorkingSet(db: D1Like, loaded: LoadedRows, rebuildScores: boo
   const universe = loaded.universe;
   delete universe.skipNpcRaids;
   delete universe.skipPirateTopUp;
+  delete universe.capOverduePirateRaids;
+  delete universe.pirateRaidCapRows;
   await overlayUnloadedNpcGalaxies(db, loaded);
   syncNpcBaseCount(loaded);
   const stmts: D1Stmt[] = [];
@@ -4136,6 +4147,110 @@ export async function disbandOrphanPirateRaids(
   }
 }
 
+const OVERDUE_PIRATE_RAID_WHERE = `
+  fleet.owner_id = 'npc_pirates'
+  AND json_extract(fleet.doc, '$.ownerPlayerId') = 'npc_pirates'
+  AND json_extract(fleet.doc, '$.phase') = 'outbound'
+  AND json_extract(fleet.doc, '$.mission') = 'raid'
+  AND IFNULL(json_extract(fleet.doc, '$.targetPlanetId'), '') != ''
+  AND EXISTS (
+    SELECT 1 FROM save_planets AS planet
+    WHERE planet.id = json_extract(fleet.doc, '$.targetPlanetId')
+  )
+`;
+
+/**
+ * Drop overdue outbound pirate raids past the per-base cap and then the
+ * per-planet cap. Same disband as a missing planet: no report and no credit.
+ * One pass deletes at most ORPHAN_PIRATE_RAID_LIMIT ids. Keepers stay, so the
+ * next pass continues. Orphans are not in this set.
+ */
+export async function capOverduePirateRaids(
+  db: D1Like,
+  now = Date.now(),
+): Promise<{ removed: number; more: boolean }> {
+  const started = performance.now();
+  try {
+    const rows = await all<{
+      id: string;
+      origin_planet_id: string | null;
+      origin_base_id: string | null;
+      target_planet_id: string | null;
+      arrives_at: number | null;
+    }>(
+      db,
+      `SELECT fleet.id AS id,
+          json_extract(fleet.doc, '$.originPlanetId') AS origin_planet_id,
+          json_extract(fleet.doc, '$.originPirateBaseId') AS origin_base_id,
+          json_extract(fleet.doc, '$.targetPlanetId') AS target_planet_id,
+          json_extract(fleet.doc, '$.arrivesAt') AS arrives_at
+        FROM save_fleets AS fleet
+        WHERE ${OVERDUE_PIRATE_RAID_WHERE}
+          AND json_extract(fleet.doc, '$.arrivesAt') < ?`,
+      now - MAINTENANCE_INTERVAL_MS,
+    );
+    const capRows: PirateRaidCapRow[] = rows.map((row) => ({
+      id: row.id,
+      ownerPlayerId: "npc_pirates",
+      phase: "outbound",
+      mission: "raid",
+      arrivesAt: Number(row.arrives_at),
+      originPlanetId: row.origin_planet_id ?? "",
+      originPirateBaseId: row.origin_base_id ?? "",
+      targetPlanetId: row.target_planet_id ?? "",
+    }));
+    const ids = cappedOverduePirateRaidIds(capRows, now, () => true);
+    const batch = ids.slice(0, ORPHAN_PIRATE_RAID_LIMIT);
+    let removed = 0;
+    if (batch.length) {
+      removed = await run(
+        db,
+        "DELETE FROM save_fleets WHERE id IN (SELECT json_each.value FROM json_each(?))",
+        JSON.stringify(batch),
+      );
+    }
+    if (removed > 0) console.info(`overdue pirate raids capped=${removed}`);
+    return { removed, more: ids.length > batch.length };
+  } finally {
+    addCpu(performance.now() - started);
+  }
+}
+
+/** In-flight pirate raids with a live planet, for the NPC cron that does not load fleet docs. */
+async function attachPirateRaidCapIndex(db: D1Like, loaded: LoadedRows): Promise<void> {
+  const started = performance.now();
+  try {
+    const rows = await all<{
+      id: string;
+      origin_planet_id: string | null;
+      origin_base_id: string | null;
+      target_planet_id: string | null;
+      arrives_at: number | null;
+    }>(
+      db,
+      `SELECT fleet.id AS id,
+          json_extract(fleet.doc, '$.originPlanetId') AS origin_planet_id,
+          json_extract(fleet.doc, '$.originPirateBaseId') AS origin_base_id,
+          json_extract(fleet.doc, '$.targetPlanetId') AS target_planet_id,
+          json_extract(fleet.doc, '$.arrivesAt') AS arrives_at
+        FROM save_fleets AS fleet
+        WHERE ${OVERDUE_PIRATE_RAID_WHERE}`,
+    );
+    loaded.universe.pirateRaidCapRows = rows.map((row) => ({
+      id: row.id,
+      ownerPlayerId: "npc_pirates",
+      phase: "outbound",
+      mission: "raid",
+      arrivesAt: Number(row.arrives_at),
+      originPlanetId: row.origin_planet_id ?? "",
+      originPirateBaseId: row.origin_base_id ?? "",
+      targetPlanetId: row.target_planet_id ?? "",
+    }));
+  } finally {
+    addCpu(performance.now() - started);
+  }
+}
+
 /**
  * When more due fleets remain than this pass can finish, load only that
  * batch. A pass that can clear the backlog stays on the full maintenance read
@@ -4144,6 +4259,7 @@ export async function disbandOrphanPirateRaids(
 async function maintenanceDrainPlan(
   db: D1Like,
   force = false,
+  holdOverduePirates = false,
 ): Promise<{
   fleetIds: string[];
   planetIds: string[];
@@ -4153,6 +4269,17 @@ async function maintenanceDrainPlan(
   const limit = dueFleetLimit();
   if (limit == null || limit <= 0) return null;
   const now = Date.now();
+  const hold = holdOverduePirates
+    ? `AND NOT (
+          json_extract(save_fleets.doc, '$.ownerPlayerId') = 'npc_pirates'
+          AND json_extract(save_fleets.doc, '$.phase') = 'outbound'
+          AND json_extract(save_fleets.doc, '$.mission') = 'raid'
+          AND json_extract(save_fleets.doc, '$.arrivesAt') < ?
+        )`
+    : "";
+  const values: unknown[] = [now];
+  if (holdOverduePirates) values.push(now - MAINTENANCE_INTERVAL_MS);
+  values.push(limit + 1);
   const rows = await all<{
     id: string;
     origin_planet_id: string | null;
@@ -4180,10 +4307,10 @@ async function maintenanceDrainPlan(
             WHERE planet.id = json_extract(save_fleets.doc, '$.targetPlanetId')
           )
         )
+        ${hold}
       ORDER BY json_extract(save_fleets.doc, '$.arrivesAt') ASC, save_fleets.id ASC
       LIMIT ?`,
-    now,
-    limit + 1,
+    ...values,
   );
   if (rows.length === 0) {
     return force ? { fleetIds: [], planetIds: [], owners: [], systems: [] } : null;
@@ -4240,10 +4367,11 @@ export async function withRowUniverse<T>(
   }
   let job = work;
   if (work?.maintenance && !work.full && !work.fleetDrain) {
+    const capped = await capOverduePirateRaids(db);
     const orphans = await disbandOrphanPirateRaids(db);
-    // Leftover missing-planet raids are not in the drain count. Stay on the
-    // narrow load so this pass does not parse every remaining fleet document.
-    const drain = await maintenanceDrainPlan(db, orphans.more);
+    // Leftover over-cap raids and missing-planet raids are not safe to parse.
+    // While the cap delete is unfinished, do not fight overdue pirate raids.
+    const drain = await maintenanceDrainPlan(db, capped.more || orphans.more, capped.more);
     if (drain) {
       job = {
         ...work,
