@@ -62,6 +62,8 @@ import {
   migrateAll,
   migrateChunk,
   migrationDone,
+  ORPHAN_PIRATE_RAID_LIMIT,
+  disbandOrphanPirateRaids,
   readHighscoreMeta,
   readCombatReportByShareCode,
   rollbackRowsToLegacy,
@@ -1533,7 +1535,7 @@ describe("row save review fixes", () => {
     assert.equal(boardAfter?.doc, boardBefore?.doc);
   });
 
-  it("preserves unresolved pirate raids and does not restore resolved fleets", async () => {
+  it("disbands an overdue pirate raid whose target planet is gone and still drops a resolved player fleet", async () => {
     const source = fixture();
     const home = Object.values(source.planets).find((planet) => planet.ownerPlayerId) ?? Object.values(source.planets)[0]!;
     const now = Date.now();
@@ -1573,13 +1575,222 @@ describe("row save review fixes", () => {
     const { db, raw } = sqliteD1();
     await migrateAll(db, source);
     const store = createD1Store(db);
+    const messagesBefore = Number((raw.prepare("SELECT COUNT(*) AS n FROM save_messages").get() as { n: number }).n);
     await runWithScope(
       { kv: store, db, mode: "d1", method: "POST", cpuMs: 0, budget: maintenanceTickBudget() },
       () => withUniverse((universe) => advanceUniverse(universe, now), { maintenance: true }),
     );
     const saved = await db.prepare("SELECT id FROM save_fleets WHERE id IN (?, ?)").bind(unresolvedId, resolvedId).all<{ id: string }>();
-    assert.deepEqual(saved.results?.map((row) => row.id), [unresolvedId]);
-    assert.equal(Number((raw.prepare("SELECT COUNT(*) AS n FROM save_fleets WHERE id = ?").get(unresolvedId) as { n: number }).n), 1);
+    assert.deepEqual(saved.results ?? [], []);
+    assert.equal(Number((raw.prepare("SELECT COUNT(*) AS n FROM save_messages").get() as { n: number }).n), messagesBefore);
+    assert.equal(
+      Number((raw.prepare("SELECT COUNT(*) AS n FROM save_messages WHERE doc LIKE ?").get(`%${unresolvedId}%`) as { n: number }).n),
+      0,
+    );
+  });
+
+  function raidDoc(
+    id: string,
+    now: number,
+    patch: Partial<FleetMission> & Pick<FleetMission, "ownerPlayerId" | "phase" | "targetPlanetId">,
+  ): FleetMission {
+    return {
+      id,
+      originPlanetId: patch.originPlanetId ?? "",
+      originPirateBaseId: patch.originPirateBaseId,
+      targetPlayerId: patch.targetPlayerId ?? null,
+      targetCoords: patch.targetCoords ?? { galaxy: 1, system: 1, slot: 1 },
+      mission: patch.mission ?? "raid",
+      ships: patch.ships ?? {},
+      cargo: patch.cargo ?? { metal: 0, crystal: 0, deuterium: 0 },
+      departedAt: patch.departedAt ?? now - 2,
+      arrivesAt: patch.arrivesAt ?? now - 1,
+      reportId: patch.reportId ?? null,
+      ownerPlayerId: patch.ownerPlayerId,
+      phase: patch.phase,
+      targetPlanetId: patch.targetPlanetId,
+    };
+  }
+
+  function insertFleetRow(raw: DatabaseSync, fleet: FleetMission): void {
+    raw.prepare(
+      "INSERT INTO save_fleets (id, owner_id, target_owner_id, version, doc) VALUES (?, ?, ?, 1, ?)",
+    ).run(fleet.id, fleet.ownerPlayerId, fleet.targetPlayerId ?? "", JSON.stringify(fleet));
+  }
+
+  it("deletes overdue orphan pirate raids and leaves every other fleet", async () => {
+    const source = fixture();
+    const home = Object.values(source.planets).find((planet) => planet.ownerPlayerId)!;
+    const now = Date.now();
+    const { db, raw } = sqliteD1();
+    await migrateAll(db, source);
+    const messagesBefore = Number((raw.prepare("SELECT COUNT(*) AS n FROM save_messages").get() as { n: number }).n);
+    insertFleetRow(raw, raidDoc("orphan-due", now, {
+      ownerPlayerId: "npc_pirates",
+      phase: "outbound",
+      targetPlanetId: "planet-gone",
+      originPirateBaseId: "pir-gone",
+    }));
+    insertFleetRow(raw, raidDoc("orphan-later", now, {
+      ownerPlayerId: "npc_pirates",
+      phase: "outbound",
+      targetPlanetId: "planet-gone",
+      arrivesAt: now + 60_000,
+    }));
+    insertFleetRow(raw, raidDoc("pirate-return", now, {
+      ownerPlayerId: "npc_pirates",
+      phase: "returning",
+      targetPlanetId: "planet-gone",
+      originPirateBaseId: "pir-home",
+    }));
+    insertFleetRow(raw, raidDoc("pirate-live", now, {
+      ownerPlayerId: "npc_pirates",
+      phase: "outbound",
+      targetPlanetId: home.id,
+      targetPlayerId: home.ownerPlayerId,
+      targetCoords: { ...home.coords },
+      originPlanetId: home.id,
+    }));
+    insertFleetRow(raw, raidDoc("player-missing", now, {
+      ownerPlayerId: home.ownerPlayerId,
+      phase: "outbound",
+      targetPlanetId: "planet-gone",
+      originPlanetId: home.id,
+      mission: "deploy",
+      ships: { scout: 1 },
+    }));
+    insertFleetRow(raw, raidDoc("pirate-empty-target", now, {
+      ownerPlayerId: "npc_pirates",
+      phase: "outbound",
+      targetPlanetId: "",
+    }));
+    const result = await disbandOrphanPirateRaids(db, now);
+    assert.equal(result.removed, 1);
+    assert.equal(result.more, false);
+    const left = (raw.prepare(
+      "SELECT id FROM save_fleets WHERE id IN ('orphan-due', 'orphan-later', 'pirate-return', 'pirate-live', 'player-missing', 'pirate-empty-target') ORDER BY id",
+    ).all() as Array<{ id: string }>).map((row) => row.id);
+    assert.deepEqual(left, [
+      "orphan-later",
+      "pirate-empty-target",
+      "pirate-live",
+      "pirate-return",
+      "player-missing",
+    ]);
+    assert.equal(Number((raw.prepare("SELECT COUNT(*) AS n FROM save_messages").get() as { n: number }).n), messagesBefore);
+  });
+
+  it("respects the orphan raid limit and continues on the next pass", async () => {
+    const source = fixture();
+    const home = Object.values(source.planets).find((planet) => planet.ownerPlayerId)!;
+    const now = Date.now();
+    const { db, raw } = sqliteD1();
+    await migrateAll(db, source);
+    const total = ORPHAN_PIRATE_RAID_LIMIT + 2;
+    raw.exec("BEGIN");
+    for (let index = 0; index < total; index += 1) {
+      insertFleetRow(raw, raidDoc(`orphan-${String(index).padStart(4, "0")}`, now, {
+        ownerPlayerId: "npc_pirates",
+        phase: "outbound",
+        targetPlanetId: "planet-gone",
+        arrivesAt: now - total + index,
+      }));
+    }
+    insertFleetRow(raw, raidDoc("keep-return", now, {
+      ownerPlayerId: "npc_pirates",
+      phase: "returning",
+      targetPlanetId: "planet-gone",
+    }));
+    insertFleetRow(raw, raidDoc("keep-player", now, {
+      ownerPlayerId: home.ownerPlayerId,
+      phase: "outbound",
+      targetPlanetId: "planet-gone",
+      originPlanetId: home.id,
+      mission: "deploy",
+      ships: { scout: 1 },
+    }));
+    raw.exec("COMMIT");
+    const ids = () => (raw.prepare(
+      "SELECT id FROM save_fleets WHERE id LIKE 'orphan-%' ORDER BY id",
+    ).all() as Array<{ id: string }>).map((row) => row.id);
+    const firstPass = await disbandOrphanPirateRaids(db, now);
+    assert.equal(firstPass.removed, ORPHAN_PIRATE_RAID_LIMIT);
+    assert.equal(firstPass.more, true);
+    const afterFirst = ids();
+    assert.equal(afterFirst.length, 2);
+    assert.deepEqual(afterFirst, [
+      `orphan-${String(ORPHAN_PIRATE_RAID_LIMIT).padStart(4, "0")}`,
+      `orphan-${String(ORPHAN_PIRATE_RAID_LIMIT + 1).padStart(4, "0")}`,
+    ]);
+    const secondPass = await disbandOrphanPirateRaids(db, now);
+    assert.equal(secondPass.removed, 2);
+    assert.equal(secondPass.more, false);
+    assert.deepEqual(ids(), []);
+    assert.equal(Number((raw.prepare("SELECT COUNT(*) AS n FROM save_fleets WHERE id = 'keep-return'").get() as { n: number }).n), 1);
+    assert.equal(Number((raw.prepare("SELECT COUNT(*) AS n FROM save_fleets WHERE id = 'keep-player'").get() as { n: number }).n), 1);
+    assert.equal(Number((raw.prepare("SELECT COUNT(*) AS n FROM save_messages WHERE doc LIKE '%orphan-%'").get() as { n: number }).n), 0);
+  });
+
+  it("still fights a pirate raid whose planet exists and leaves the next orphan batch", async () => {
+    const source = fixture();
+    const home = Object.values(source.planets).find((planet) => planet.ownerPlayerId)!;
+    const now = Date.now();
+    const base = createPirateBase(source.seed ?? source.id, home.coords.galaxy, home.coords.system, 15, now);
+    base.ships = { ...emptyFleetShips(), scout: 20 };
+    base.nextRaidAt = now + 86_400_000;
+    base.lastGrewAt = now;
+    base.lastFreeSpawnAt = now;
+    source.pirateBases = { [base.id]: base };
+    source.alienBases = {};
+    const { db, raw } = sqliteD1();
+    await migrateAll(db, source);
+    const total = ORPHAN_PIRATE_RAID_LIMIT + 1;
+    raw.exec("BEGIN");
+    for (let index = 0; index < total; index += 1) {
+      insertFleetRow(raw, raidDoc(`batch-${String(index).padStart(4, "0")}`, now, {
+        ownerPlayerId: "npc_pirates",
+        phase: "outbound",
+        targetPlanetId: "planet-gone",
+        arrivesAt: now - total + index,
+        originPirateBaseId: base.id,
+      }));
+    }
+    insertFleetRow(raw, raidDoc("live-raid", now, {
+      ownerPlayerId: "npc_pirates",
+      phase: "outbound",
+      targetPlanetId: home.id,
+      targetPlayerId: home.ownerPlayerId,
+      targetCoords: { ...home.coords },
+      originPlanetId: "",
+      originPirateBaseId: base.id,
+      ships: { scout: 4 },
+      arrivesAt: now - 1,
+    }));
+    raw.exec("COMMIT");
+    const store = createD1Store(db);
+    const pass = () => runWithScope(
+      { kv: store, db, mode: "d1", method: "POST", cpuMs: 0, budget: maintenanceTickBudget(performance.now()) },
+      () => withUniverse((universe) => advanceUniverse(universe, now), { maintenance: true }),
+    );
+    await pass();
+    const orphanLeft = Number((raw.prepare("SELECT COUNT(*) AS n FROM save_fleets WHERE id LIKE 'batch-%'").get() as { n: number }).n);
+    assert.equal(orphanLeft, 1);
+    assert.equal(
+      (raw.prepare("SELECT id FROM save_fleets WHERE id LIKE 'batch-%'").get() as { id: string }).id,
+      `batch-${String(ORPHAN_PIRATE_RAID_LIMIT).padStart(4, "0")}`,
+    );
+    const fought = Number((raw.prepare(
+      "SELECT COUNT(*) AS n FROM save_messages WHERE kind = 'report' AND doc LIKE '%live-raid%'",
+    ).get() as { n: number }).n);
+    assert.equal(fought, 1);
+    assert.equal(Number((raw.prepare(
+      "SELECT COUNT(*) AS n FROM save_messages WHERE doc LIKE '%batch-%'",
+    ).get() as { n: number }).n), 0);
+    await pass();
+    assert.equal(Number((raw.prepare("SELECT COUNT(*) AS n FROM save_fleets WHERE id LIKE 'batch-%'").get() as { n: number }).n), 0);
+    assert.equal(Number((raw.prepare(
+      "SELECT COUNT(*) AS n FROM save_messages WHERE doc LIKE '%batch-%'",
+    ).get() as { n: number }).n), 0);
   });
 
   it("loads an old row save through the NPC page without resetting progress", async () => {

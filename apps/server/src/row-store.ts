@@ -4074,11 +4074,77 @@ function realCommanderId(id: string | null | undefined): id is string {
 }
 
 /**
+ * Overdue outbound pirate raids whose planet row is already gone.
+ * One 30-minute pass deletes at most this many so the statement stays cheap
+ * and a backlog the size of the live 1,449 clears in a few passes.
+ */
+export const ORPHAN_PIRATE_RAID_LIMIT = 500;
+
+const ORPHAN_PIRATE_WHERE = `
+  fleet.owner_id = 'npc_pirates'
+  AND json_extract(fleet.doc, '$.ownerPlayerId') = 'npc_pirates'
+  AND json_extract(fleet.doc, '$.phase') = 'outbound'
+  AND json_extract(fleet.doc, '$.arrivesAt') <= ?
+  AND IFNULL(json_extract(fleet.doc, '$.targetPlanetId'), '') != ''
+  AND NOT EXISTS (
+    SELECT 1 FROM save_planets AS planet
+    WHERE planet.id = json_extract(fleet.doc, '$.targetPlanetId')
+  )
+`;
+
+/**
+ * Disband missing-planet pirate raids without loading the universe.
+ * No combat report, message, or credited resources. Returning pirate fleets,
+ * player fleets, and raids whose target still exists are not matched.
+ * Fleet-id references checked on this branch: save_fleets indexes follow the
+ * row. Pirate bases have no in-flight fleet id list. `recentRaidTargets` is
+ * planet id to time, not a fleet id. #336's duplicate key is that map plus a
+ * deterministic fleet id, and that id change is not on this branch, so there
+ * is no base row to clear. ACS groups and occupations store player fleet ids,
+ * not these npc_pirates rows. Reports are written only after a fight, which
+ * this step never reaches, so message rows are left alone.
+ */
+export async function disbandOrphanPirateRaids(
+  db: D1Like,
+  now = Date.now(),
+): Promise<{ removed: number; more: boolean }> {
+  const started = performance.now();
+  try {
+    const removed = await run(
+      db,
+      `DELETE FROM save_fleets
+       WHERE id IN (
+         SELECT fleet.id FROM save_fleets AS fleet
+         WHERE ${ORPHAN_PIRATE_WHERE}
+         ORDER BY json_extract(fleet.doc, '$.arrivesAt') ASC, fleet.id ASC
+         LIMIT ?
+       )`,
+      now,
+      ORPHAN_PIRATE_RAID_LIMIT,
+    );
+    const left = await first<{ id: string }>(
+      db,
+      `SELECT fleet.id AS id FROM save_fleets AS fleet
+       WHERE ${ORPHAN_PIRATE_WHERE}
+       LIMIT 1`,
+      now,
+    );
+    if (removed > 0) console.info(`orphan pirate raids disbanded=${removed}`);
+    return { removed, more: left != null };
+  } finally {
+    addCpu(performance.now() - started);
+  }
+}
+
+/**
  * When more due fleets remain than this pass can finish, load only that
  * batch. A pass that can clear the backlog stays on the full maintenance read
  * so highscores still rebuild.
  */
-async function maintenanceDrainPlan(db: D1Like): Promise<{
+async function maintenanceDrainPlan(
+  db: D1Like,
+  force = false,
+): Promise<{
   fleetIds: string[];
   planetIds: string[];
   owners: string[];
@@ -4105,21 +4171,24 @@ async function maintenanceDrainPlan(db: D1Like): Promise<{
         json_extract(doc, '$.targetCoords.galaxy') AS galaxy,
         json_extract(doc, '$.targetCoords.system') AS system
       FROM save_fleets
-      WHERE json_extract(doc, '$.arrivesAt') <= ?
+      WHERE json_extract(save_fleets.doc, '$.arrivesAt') <= ?
         AND (
-          json_extract(doc, '$.targetPlanetId') IS NULL
-          OR json_extract(doc, '$.targetPlanetId') = ''
+          json_extract(save_fleets.doc, '$.targetPlanetId') IS NULL
+          OR json_extract(save_fleets.doc, '$.targetPlanetId') = ''
           OR EXISTS (
             SELECT 1 FROM save_planets AS planet
-            WHERE planet.id = json_extract(doc, '$.targetPlanetId')
+            WHERE planet.id = json_extract(save_fleets.doc, '$.targetPlanetId')
           )
         )
-      ORDER BY json_extract(doc, '$.arrivesAt') ASC, id ASC
+      ORDER BY json_extract(save_fleets.doc, '$.arrivesAt') ASC, save_fleets.id ASC
       LIMIT ?`,
     now,
     limit + 1,
   );
-  if (rows.length <= limit) return null;
+  if (rows.length === 0) {
+    return force ? { fleetIds: [], planetIds: [], owners: [], systems: [] } : null;
+  }
+  if (!force && rows.length <= limit) return null;
   const chosen = rows.slice(0, limit);
   const planetIds = new Set<string>();
   const systems = new Map<string, [number, number]>();
@@ -4171,7 +4240,10 @@ export async function withRowUniverse<T>(
   }
   let job = work;
   if (work?.maintenance && !work.full && !work.fleetDrain) {
-    const drain = await maintenanceDrainPlan(db);
+    const orphans = await disbandOrphanPirateRaids(db);
+    // Leftover missing-planet raids are not in the drain count. Stay on the
+    // narrow load so this pass does not parse every remaining fleet document.
+    const drain = await maintenanceDrainPlan(db, orphans.more);
     if (drain) {
       job = {
         ...work,
