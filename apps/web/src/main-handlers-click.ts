@@ -14,6 +14,7 @@ import { noteSoundGesture, readSoundEnabled, writeSoundEnabled } from "./setting
 import { browserVisitStorage, visitStamp, writeLastVisit } from "./away-recap";
 import { fmt } from "./ui/format";
 import { paintSoundToggle } from "./ui/sound-settings";
+import { syncPhoneMore } from "./ui/patch-chrome";
 import {
   applyCombatSimField,
   applyCombatSimPaste,
@@ -133,6 +134,21 @@ import {
 } from "./main-actions";
 import { parseGalaxyCoords } from "./galaxy-coords";
 import {
+  browserFavoriteStorage,
+  labelGalaxyFavorite,
+  parseFavoriteId,
+  removeGalaxyFavorite,
+  toggleGalaxyFavorite,
+  jumpTargetFromFavoriteId,
+} from "./galaxy-favorites";
+import {
+  closeGalaxyPinNote,
+  galaxyPinNoteDraft,
+  rememberGalaxyPinNote,
+  toggleGalaxyPinNote,
+  toggleGalaxyPinPopover,
+} from "./ui/galaxy-pins";
+import {
   closeCommanderDossier,
   commanderDossierOpenId,
   openCommanderDossier,
@@ -197,12 +213,57 @@ export async function submitGalaxyJump(raw: string): Promise<void> {
   await doGalaxyJump(parsed.galaxy, parsed.system);
 }
 
-export function bindClickHandlers(): void {
-  document.addEventListener("keydown", (ev) => {
-    if (ev.key !== "Escape" || !commanderDossierOpenId()) return;
+export async function jumpToGalaxyFavorite(raw: string | null): Promise<void> {
+  const target = jumpTargetFromFavoriteId(raw);
+  if (!target) return;
+  await doGalaxyJump(target.galaxy, target.system);
+}
+
+export async function submitGalaxyPin(slot: number): Promise<void> {
+  const galaxy = session.view?.galaxy;
+  if (!galaxy || !Number.isInteger(slot) || slot < 1) return;
+  const fromDom = root.querySelector<HTMLInputElement>(
+    `[data-galaxy-pin-note="${slot}"]`,
+  )?.value;
+  const note = fromDom ?? galaxyPinNoteDraft(slot) ?? "";
+  closeGalaxyPinNote(slot);
+  await doUpsertAllianceMarker(
+    { galaxy: galaxy.galaxy, system: galaxy.system, slot },
+    note,
+  );
+}
+
+export function onShellKeydown(ev: { key: string; preventDefault(): void }): void {
+  if (ev.key !== "Escape") return;
+  if (commanderDossierOpenId()) {
     ev.preventDefault();
     closeCommanderDossier();
     schedulePaint();
+    return;
+  }
+  if (!session.phoneMoreOpen) return;
+  ev.preventDefault();
+  session.phoneMoreOpen = false;
+  syncPhoneMore(root);
+  schedulePaint();
+}
+
+/** Close the phone More sheet. Returns whether it was open. */
+export function dismissPhoneMore(): boolean {
+  if (!session.phoneMoreOpen) return false;
+  session.phoneMoreOpen = false;
+  syncPhoneMore(root);
+  return true;
+}
+
+export function togglePhoneMore(): void {
+  session.phoneMoreOpen = !session.phoneMoreOpen;
+  syncPhoneMore(root);
+}
+
+export function bindClickHandlers(): void {
+  document.addEventListener("keydown", (ev) => {
+    onShellKeydown(ev);
   });
 
   const onMarketField = (ev: Event) => {
@@ -258,7 +319,10 @@ export function bindClickHandlers(): void {
         ev.preventDefault();
         writeSoundEnabled(!readSoundEnabled());
         noteSoundGesture();
-        paintSoundToggle(soundToggle, readSoundEnabled());
+        const enabled = readSoundEnabled();
+        root.querySelectorAll<HTMLElement>("[data-sound-toggle]").forEach((button) => {
+          paintSoundToggle(button, enabled);
+        });
         return;
       }
       if (readSoundEnabled()) noteSoundGesture();
@@ -571,17 +635,36 @@ export function bindClickHandlers(): void {
         return;
       }
 
+      const moreClose = closestActionEl(target, "[data-phone-more-close]");
+      if (moreClose) {
+        ev.preventDefault();
+        if (dismissPhoneMore()) schedulePaint();
+        return;
+      }
+
+      const moreBtn = closestActionEl(target, "[data-phone-more]");
+      if (moreBtn) {
+        ev.preventDefault();
+        togglePhoneMore();
+        schedulePaint();
+        return;
+      }
+
       const navBtn = closestActionEl(target, "[data-nav]");
       if (navBtn) {
         ev.preventDefault();
         const page = resolveNavPage(navBtn.getAttribute("data-nav"));
+        const closed = dismissPhoneMore();
+        const samePage = page != null && session.activePage === page;
         if (page) navigateTo(page);
+        if (closed && (page == null || samePage)) schedulePaint();
         return;
       }
 
       const accountNav = closestActionEl(target, "[data-account-nav]");
       if (accountNav) {
         ev.preventDefault();
+        dismissPhoneMore();
         const which = accountNav.getAttribute("data-account-nav");
         switch (which) {
           case "security":
@@ -642,6 +725,33 @@ export function bindClickHandlers(): void {
         ev.preventDefault();
         const dir = galaxyGalaxyNav.getAttribute("data-galaxy-galaxy-nav");
         if (dir === "prev" || dir === "next") void doGalaxyGalaxyNav(dir);
+        return;
+      }
+
+      const favoriteJump = closestActionEl(target, "[data-galaxy-favorite-jump]");
+      if (favoriteJump) {
+        ev.preventDefault();
+        void jumpToGalaxyFavorite(favoriteJump.getAttribute("data-galaxy-favorite-jump"));
+        return;
+      }
+
+      const favoriteRemove = closestActionEl(target, "[data-galaxy-favorite-remove]");
+      if (favoriteRemove) {
+        ev.preventDefault();
+        const id = favoriteRemove.getAttribute("data-galaxy-favorite-remove");
+        if (id) removeGalaxyFavorite(browserFavoriteStorage(), id);
+        schedulePaint();
+        return;
+      }
+
+      const favoriteStar = closestActionEl(target, "[data-galaxy-favorite]");
+      if (favoriteStar) {
+        ev.preventDefault();
+        const parsed = parseFavoriteId(favoriteStar.getAttribute("data-galaxy-favorite"));
+        if (!parsed) return;
+        const result = toggleGalaxyFavorite(browserFavoriteStorage(), parsed);
+        if (result.notice) setFlash("notice", result.notice);
+        schedulePaint();
         return;
       }
 
@@ -1414,6 +1524,40 @@ export function bindClickHandlers(): void {
         return;
       }
 
+      const pinSave = closestActionEl(target, "[data-galaxy-pin-save]");
+      if (pinSave) {
+        ev.preventDefault();
+        const slot = Number(pinSave.getAttribute("data-galaxy-pin-save"));
+        if (Number.isInteger(slot)) void submitGalaxyPin(slot);
+        return;
+      }
+
+      const pinToggle = closestActionEl(target, "[data-galaxy-pin-toggle]");
+      if (pinToggle) {
+        ev.preventDefault();
+        const slot = Number(pinToggle.getAttribute("data-galaxy-pin-toggle"));
+        const galaxy = session.view?.galaxy;
+        if (galaxy && Number.isInteger(slot)) {
+          const existing =
+            galaxy.slots.find((row) => row.coords.slot === slot)?.allianceMarker
+              ?.note ?? "";
+          toggleGalaxyPinNote(slot, existing);
+          schedulePaint();
+        }
+        return;
+      }
+
+      const pinPopover = closestActionEl(target, "[data-galaxy-pin-popover]");
+      if (pinPopover) {
+        ev.preventDefault();
+        const slot = Number(pinPopover.getAttribute("data-galaxy-pin-popover"));
+        if (Number.isInteger(slot)) {
+          toggleGalaxyPinPopover(slot);
+          schedulePaint();
+        }
+        return;
+      }
+
       const proposeSlot = closestActionEl(target, "[data-galaxy-propose]");
       if (proposeSlot) {
         ev.preventDefault();
@@ -1457,6 +1601,11 @@ export function bindClickHandlers(): void {
 
   root.addEventListener("change", (ev) => {
     const el = ev.target;
+    if (el instanceof HTMLInputElement && el.hasAttribute("data-galaxy-favorite-label")) {
+      const id = el.getAttribute("data-galaxy-favorite-label");
+      if (id) labelGalaxyFavorite(browserFavoriteStorage(), id, el.value);
+      return;
+    }
     if (el instanceof HTMLSelectElement && el.matches("[data-sim-spy]")) {
       const report = session.view?.spyReports?.find((row) => row.id === el.value);
       if (report) {
@@ -1564,6 +1713,11 @@ export function bindClickHandlers(): void {
       return;
     }
     if (!(el instanceof HTMLInputElement)) return;
+    if (el.matches("[data-galaxy-pin-note]")) {
+      const slot = Number(el.getAttribute("data-galaxy-pin-note"));
+      if (Number.isInteger(slot)) rememberGalaxyPinNote(slot, el.value);
+      return;
+    }
     if (el.matches("[data-ship-count], [data-defense-count]")) {
       syncBuildCountReason(el);
       return;

@@ -209,6 +209,89 @@ button.event-recall {
   font-size: 16px;
 }
 
+button.galaxy-favorite-star {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  align-self: flex-start;
+  width: auto;
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0.1rem 0.35rem;
+  line-height: 1;
+  font-size: 1rem;
+  color: var(--muted);
+  background: transparent;
+  border-color: var(--line);
+}
+
+button.galaxy-favorite-star.is-on {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 18%, transparent);
+  border-color: var(--warn);
+}
+
+.galaxy-nav .galaxy-favorite-star {
+  min-width: 2rem;
+}
+
+.galaxy-favorites {
+  margin: 0.35rem 0 0.85rem;
+}
+
+.galaxy-favorites-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.galaxy-favorite-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.galaxy-favorite-jump,
+.galaxy-favorite-remove {
+  min-height: 2rem;
+  white-space: nowrap;
+}
+
+input[type="text"].galaxy-favorite-label {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2rem;
+  font-size: 16px;
+}
+
+@media (max-width: 639px) {
+  .galaxy-favorite-row {
+    grid-template-columns: auto auto;
+    grid-template-areas:
+      "jump remove"
+      "label label";
+  }
+
+  .galaxy-favorite-jump {
+    grid-area: jump;
+    justify-self: start;
+  }
+
+  .galaxy-favorite-remove {
+    grid-area: remove;
+    justify-self: end;
+  }
+
+  input[type="text"].galaxy-favorite-label {
+    grid-area: label;
+  }
+}
+
 #app:has([data-page="galaxy"]) {
   max-width: 1520px;
 }
@@ -889,6 +972,83 @@ a.message-title:hover {
   color: var(--accent);
   font-weight: 700;
   margin-right: 0.25rem;
+}
+
+button.galaxy-marker-pin,
+button.galaxy-intel-dot {
+  box-sizing: border-box;
+  min-width: 2rem;
+  min-height: 2rem;
+  width: auto;
+  padding: 0.1rem 0.35rem;
+  line-height: 1;
+  font-size: 1rem;
+  flex: 0 0 auto;
+}
+
+button.galaxy-marker-pin {
+  color: var(--accent);
+  background: transparent;
+  border-color: var(--accent);
+}
+
+button.galaxy-intel-dot {
+  color: var(--crystal, #7ec8e3);
+  background: transparent;
+  border-color: var(--crystal, #7ec8e3);
+}
+
+.galaxy-pin-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+
+button.galaxy-pin-btn {
+  min-height: 2rem;
+  padding: 0.2rem 0.5rem;
+  font-size: 0.78rem;
+}
+
+input[type="text"].galaxy-pin-note {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 8.5rem;
+  max-width: 100%;
+  min-height: 2rem;
+  font-size: 16px;
+}
+
+.galaxy-pin-popover {
+  flex: 1 0 100%;
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: 0.2rem 0 0;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg2);
+  color: var(--text);
+  font-size: 0.85rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.galaxy-pin-popover p {
+  margin: 0.15rem 0;
+}
+
+@media (max-width: 639px) {
+  .galaxy-pin-tools {
+    flex-basis: 100%;
+  }
+
+  input[type="text"].galaxy-pin-note {
+    width: 100%;
+  }
 }
 
 .galaxy-inactive {

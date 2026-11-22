@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   ALLIANCE_CHAT_MAX_CHARS,
   ALLIANCE_CHAT_MAX_MESSAGES,
   ALLIANCE_CHAT_RATE_PER_MIN,
   ALLIANCE_CHAT_RETURN_MAX,
+  ALLIANCE_MARKER_NOTE_MAX,
   ALLIANCE_MARKERS_MAX,
   createAlliance,
   createUniverse,
@@ -26,7 +29,9 @@ import {
   shareAllianceIntel,
   upsertAllianceMarker,
   type EspionageReport,
+  type UniverseState,
 } from "./index.js";
+import { migrateOrResetUniverse } from "./world-migrate.js";
 
 function allyOf(universe: ReturnType<typeof createUniverse>, playerId: string) {
   const id = universe.players[playerId]?.allianceId;
@@ -397,5 +402,175 @@ describe("alliance chat, intel, markers", () => {
       ).ok,
       false,
     );
+  });
+
+  it("shows a galaxy pin with intel, an intel-only slot, and hides expired rows from non-members", () => {
+    const universe = createUniverse("Galaxy pins", 1);
+    const founder = joinUniverse(universe, "Founder");
+    const recruit = joinUniverse(universe, "Recruit");
+    const outsider = joinUniverse(universe, "Outsider");
+    assert.equal(createAlliance(universe, founder.player.id, "Pins", "pin").ok, true);
+    const allyId = playerView(universe, founder.player.id).alliance!.id;
+    assert.equal(joinAlliance(universe, recruit.player.id, { allianceId: allyId }).ok, true);
+
+    const now = 90_000_000;
+    const coords = { galaxy: 1, system: 3, slot: 4 };
+    const tooLong = upsertAllianceMarker(
+      universe,
+      founder.player.id,
+      coords,
+      "n".repeat(ALLIANCE_MARKER_NOTE_MAX + 1),
+      now,
+    );
+    assert.equal(tooLong.ok, false);
+    if (tooLong.ok) return;
+
+    const pinned = upsertAllianceMarker(
+      universe,
+      founder.player.id,
+      coords,
+      "siege",
+      now,
+    );
+    assert.equal(pinned.ok, true);
+    if (!pinned.ok) return;
+    const edited = upsertAllianceMarker(
+      universe,
+      founder.player.id,
+      coords,
+      "edited",
+      now + 5,
+    );
+    assert.equal(edited.ok, true);
+    if (!edited.ok) return;
+    assert.equal(edited.marker.id, pinned.marker.id);
+    assert.equal(edited.marker.note, "edited");
+
+    const sharedAt = now - 3 * 60 * 60 * 1000;
+    const report = spyFixture("spy-pin", founder.player.id, "Target");
+    report.targetCoords = coords;
+    report.summary = "40k metal, 12 fleet ships";
+    universe.spyReports[report.id] = report;
+    assert.equal(
+      shareAllianceIntel(universe, founder.player.id, report.id, sharedAt).ok,
+      true,
+    );
+
+    const intelOnly = { galaxy: 1, system: 3, slot: 8 };
+    const older = spyFixture("spy-old", founder.player.id, "Old");
+    older.targetCoords = intelOnly;
+    older.summary = "stale scan";
+    universe.spyReports[older.id] = older;
+    assert.equal(
+      shareAllianceIntel(universe, founder.player.id, older.id, now - 120_000).ok,
+      true,
+    );
+    const newer = spyFixture("spy-dot", founder.player.id, "Empty");
+    newer.targetCoords = intelOnly;
+    newer.summary = "quiet";
+    universe.spyReports[newer.id] = newer;
+    assert.equal(
+      shareAllianceIntel(universe, founder.player.id, newer.id, now - 60_000).ok,
+      true,
+    );
+
+    const view = galaxyViewFor(universe, founder.player.id, 1, 3, now);
+    const slot = view.slots.find((row) => row.coords.slot === 4);
+    assert.equal(slot?.allianceMarker?.id, pinned.marker.id);
+    assert.equal(slot?.allianceMarker?.note, "edited");
+    assert.equal(slot?.allianceMarker?.markedBy, "Founder");
+    assert.equal(
+      slot?.allianceMarker?.intelSummary,
+      "Spy 3h ago: 40k metal, 12 fleet ships",
+    );
+    const dot = view.slots.find((row) => row.coords.slot === 8);
+    assert.equal(dot?.allianceMarker?.id, undefined);
+    assert.equal(dot?.allianceMarker?.note, undefined);
+    assert.equal(dot?.allianceMarker?.intelSummary, "Spy 1m ago: quiet");
+
+    const hidden = galaxyViewFor(universe, outsider.player.id, 1, 3, now);
+    assert.equal(hidden.slots.find((row) => row.coords.slot === 4)?.allianceMarker, null);
+    assert.equal(hidden.slots.find((row) => row.coords.slot === 8)?.allianceMarker, null);
+    const elsewhere = galaxyViewFor(universe, founder.player.id, 1, 4, now);
+    assert.equal(
+      elsewhere.slots.every((row) => row.allianceMarker == null),
+      true,
+    );
+
+    assert.equal(
+      deleteAllianceMarker(universe, recruit.player.id, pinned.marker.id, now + 1).ok,
+      false,
+    );
+    const extra = upsertAllianceMarker(
+      universe,
+      founder.player.id,
+      { galaxy: 1, system: 3, slot: 5 },
+      "temp",
+      now + 2,
+    );
+    assert.equal(extra.ok, true);
+    if (!extra.ok) return;
+    assert.equal(
+      deleteAllianceMarker(universe, founder.player.id, extra.marker.id, now + 3).ok,
+      true,
+    );
+    const afterDelete = galaxyViewFor(universe, founder.player.id, 1, 3, now + 3);
+    assert.equal(
+      afterDelete.slots.find((row) => row.coords.slot === 5)?.allianceMarker?.id,
+      undefined,
+    );
+
+    const alliance = allyOf(universe, founder.player.id);
+    const marker = alliance.markers!.find((row) => row.id === pinned.marker.id)!;
+    marker.expiresAt = now + 3;
+    const intelLeft = galaxyViewFor(universe, founder.player.id, 1, 3, now + 4);
+    const expiredPin = intelLeft.slots.find((row) => row.coords.slot === 4)?.allianceMarker;
+    assert.equal(expiredPin?.id, undefined);
+    assert.equal(expiredPin?.note, undefined);
+    assert.equal(
+      expiredPin?.intelSummary,
+      "Spy 3h ago: 40k metal, 12 fleet ships",
+    );
+    for (const stamp of alliance.intel ?? []) {
+      if (stamp.targetCoords.system === 3) stamp.expiresAt = now + 4;
+    }
+    const gone = galaxyViewFor(universe, founder.player.id, 1, 3, now + 4);
+    assert.equal(gone.slots.find((row) => row.coords.slot === 4)?.allianceMarker, null);
+    assert.equal(gone.slots.find((row) => row.coords.slot === 8)?.allianceMarker, null);
+  });
+
+  it("still drops the oldest marker past the cap", () => {
+    const universe = createUniverse("Pin cap", 1);
+    const founder = joinUniverse(universe, "Founder");
+    assert.equal(createAlliance(universe, founder.player.id, "Cap", "cap").ok, true);
+    const now = 91_000_000;
+    for (let i = 0; i < ALLIANCE_MARKERS_MAX + 1; i++) {
+      const result = upsertAllianceMarker(
+        universe,
+        founder.player.id,
+        { galaxy: 1, system: i + 1, slot: 2 },
+        `n${i}`,
+        now + i,
+      );
+      assert.equal(result.ok, true);
+    }
+    const markers = allyOf(universe, founder.player.id).markers ?? [];
+    assert.equal(markers.length, ALLIANCE_MARKERS_MAX);
+    assert.equal(markers.some((marker) => marker.note === "n0"), false);
+    assert.equal(markers.some((marker) => marker.note === `n${ALLIANCE_MARKERS_MAX}`), true);
+  });
+
+  it("loads an old save with no markers or intel", () => {
+    const path = fileURLToPath(
+      new URL("../../../apps/server/src/fixtures/pre-row-save.json", import.meta.url),
+    );
+    const raw = JSON.parse(readFileSync(path, "utf8")) as UniverseState;
+    assert.deepEqual(raw.alliances, {});
+    const loaded = migrateOrResetUniverse(structuredClone(raw));
+    assert.equal(loaded.didReset, false);
+    assert.equal(loaded.universe.id, raw.id);
+    assert.deepEqual(loaded.universe.alliances, {});
+    const alliances = Object.values(loaded.universe.alliances ?? {});
+    assert.equal(alliances.every((alliance) => alliance.markers == null && alliance.intel == null), true);
   });
 });

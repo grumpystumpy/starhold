@@ -1049,12 +1049,17 @@ export interface GalaxySlot extends PlanetArtFields {
   /** Mini body sitting on this colonizable slot. */
   isMini: boolean;
   activity: "empty" | "planet" | "pirate" | "alien" | null;
-  /** Set for alliance members when this slot has a live marker. */
-  allianceMarker?: {
-    id: string;
-    note: string;
-    markedBy: string;
-  } | null;
+  /** Set for alliance members when this slot has a live marker and/or shared intel. View only. */
+  allianceMarker?: GalaxyAllianceMarkerView | null;
+}
+
+/** Galaxy overlay. Not stored on the save. Fields are omitted when absent. */
+export interface GalaxyAllianceMarkerView {
+  id?: string;
+  note?: string;
+  markedBy?: string;
+  /** Live shared intel for these coordinates, including age. */
+  intelSummary?: string;
 }
 
 /** Mini planet outside slots 1–15 (deep space / expedition). */
