@@ -1,9 +1,10 @@
-import type {
-  NextGoalSuggestion,
-  OnboardingNavPage,
-  OnboardingRewardView,
-  OnboardingView,
-  PlayerView,
+import {
+  BUILDINGS,
+  type NextGoalSuggestion,
+  type OnboardingNavPage,
+  type OnboardingRewardView,
+  type OnboardingView,
+  type PlayerView,
 } from "@starhold/game";
 import { fmt } from "./format";
 import type { NavPage } from "./nav";
@@ -48,6 +49,11 @@ function stepList(
   steps: OnboardingView["steps"],
 ): string {
   const nextId = briefing.steps.find((step) => !step.completed)?.id ?? "";
+  const energy = view.economy?.energy;
+  const extractorDraw = BUILDINGS.deutSynth.energyUsePerLevel ?? 40;
+  const energyWouldGoNegative =
+    energy != null && energy.produced - (energy.used + extractorDraw) < 0;
+
   return steps.map((step) => {
     const href = hrefForPage(navPageFor(step.targetNavPage), {
       playerId: view.player.id,
@@ -60,11 +66,19 @@ function stepList(
     const doneHint = step.completed && !step.claimed
       ? `<span class="hint" data-testid="onboarding-claim-hint-${escapeAttr(step.id)}">Already done. Claim the reward.</span>`
       : "";
+    const ruleDesc = step.completed
+      ? ""
+      : `<span class="hint">${escapeHtml(step.description)}</span>`;
+    const energyHint =
+      step.id === "deutSynth1" && step.id === nextId && energyWouldGoNegative
+        ? `<span class="hint" data-testid="onboarding-energy-hint">Energy will run short. Raise the Solar Array first.</span>`
+        : "";
     return `<li class="onboarding-step${step.id === nextId ? " is-next" : ""}" data-testid="onboarding-step-${escapeAttr(step.id)}" data-completed="${step.completed ? "true" : "false"}" data-claimed="${step.claimed ? "true" : "false"}">
       <div class="onboarding-step-copy">
         <strong>${escapeHtml(step.title)}</strong>
-        <span class="hint">${escapeHtml(step.description)}</span>
+        ${ruleDesc}
         ${doneHint}
+        ${energyHint}
         <span class="hint">${escapeHtml(onboardingRewardText(step.reward))}</span>
       </div>
       <div class="onboarding-step-actions">
