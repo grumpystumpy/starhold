@@ -845,7 +845,7 @@ export function playerView(
     progress: playerProgressView(player),
     occupation: occupationForPlanet(universe, planet.id, now),
     alliance: allianceViewFor(universe, playerId, now),
-    pendingAllianceRequest: pendingAllianceRequestFor(universe, player),
+    pendingAllianceRequest: pendingAllianceRequestFor(universe, player, now),
     allianceDirectory: directory,
     openAcsGroups: listOpenAcsForAlliance(universe, player.allianceId),
     goals: goalsView(player, now),

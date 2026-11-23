@@ -98,6 +98,8 @@ export {
   cancelJoinRequest,
   allianceRankBoard,
   pendingAllianceRequestFor,
+  pruneExpiredJoinRequests,
+  isJoinRequestExpired,
   kickFromAlliance,
   leaveAlliance,
   normalizeAllianceName,
@@ -112,6 +114,8 @@ export {
   cancelAllianceRelation,
   declareAllianceWar,
   offerAllianceNap,
+  pruneExpiredAllianceDiplomacy,
+  isAllianceRelationExpired,
 } from "./world-alliance-diplomacy.js";
 export {
   leaveAcsFleet,

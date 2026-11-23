@@ -1,4 +1,4 @@
-import { ALLIANCE_RELATION_CAP } from "./catalog.js";
+import { ALLIANCE_RELATION_CAP, ALLIANCE_NAP_OFFER_TTL_MS } from "./catalog.js";
 import type {
   AllianceDiplomacyKind,
   AllianceRecord,
@@ -64,13 +64,42 @@ export function activeDiplomacyFor(
   return out;
 }
 
+export function isAllianceRelationExpired(
+  row: AllianceRelation,
+  now: number,
+): boolean {
+  if (row.kind !== "nap" || row.status !== "pending") return false;
+  if (typeof row.since !== "number") return false;
+  return now - row.since > ALLIANCE_NAP_OFFER_TTL_MS;
+}
+
+export function pruneExpiredAllianceDiplomacy(
+  universe: UniverseState,
+  alliance: AllianceRecord,
+  now: number,
+): void {
+  const rows = alliance.relations ?? [];
+  const expiredTargets: string[] = [];
+  for (const row of rows) {
+    if (row && isAllianceRelationExpired(row, now)) {
+      expiredTargets.push(row.allianceId);
+    }
+  }
+  for (const targetId of expiredTargets) {
+    dropPair(universe, alliance, targetId);
+  }
+}
+
 export function allianceRelationViews(
   universe: UniverseState,
   alliance: AllianceRecord,
   myRole: AllianceRole,
+  now?: number,
 ): AllianceRelationView[] {
   const founder = myRole === "founder";
-  const views = readableRelations(alliance).map((row) => {
+  const views = readableRelations(alliance)
+    .filter((row) => typeof now !== "number" || !isAllianceRelationExpired(row, now))
+    .map((row) => {
     const other = universe.alliances?.[row.allianceId];
     const canAccept =
       founder &&
@@ -232,6 +261,8 @@ export function offerAllianceNap(
   if (!gate.ok) return gate;
   const target = targetAlliance(universe, gate.alliance, targetAllianceId);
   if (!target.ok) return target;
+  pruneExpiredAllianceDiplomacy(universe, gate.alliance, now);
+  pruneExpiredAllianceDiplomacy(universe, target.other, now);
   const blocked = rejectIfLinked(gate.alliance, target.other);
   if (blocked) return blocked;
   writePair(universe, gate.alliance, target.other, "nap", "pending", gate.alliance.id, now);
@@ -250,6 +281,8 @@ export function acceptAllianceNap(
   if (!gate.ok) return gate;
   const target = targetAlliance(universe, gate.alliance, targetAllianceId);
   if (!target.ok) return target;
+  pruneExpiredAllianceDiplomacy(universe, gate.alliance, now);
+  pruneExpiredAllianceDiplomacy(universe, target.other, now);
   const row = readableRelations(gate.alliance).find(
     (item) => item.allianceId === target.other.id,
   );
@@ -283,6 +316,8 @@ export function declareAllianceWar(
   if (!gate.ok) return gate;
   const target = targetAlliance(universe, gate.alliance, targetAllianceId);
   if (!target.ok) return target;
+  pruneExpiredAllianceDiplomacy(universe, gate.alliance, now);
+  pruneExpiredAllianceDiplomacy(universe, target.other, now);
   const blocked = rejectIfLinked(gate.alliance, target.other);
   if (blocked) return blocked;
   writePair(universe, gate.alliance, target.other, "war", "active", gate.alliance.id, now);
@@ -299,6 +334,7 @@ export function cancelAllianceRelation(
   advanceUniverse(universe, now);
   const gate = leaderAlliance(universe, playerId);
   if (!gate.ok) return gate;
+  pruneExpiredAllianceDiplomacy(universe, gate.alliance, now);
   const allianceId = targetAllianceId.trim();
   if (!allianceId || allianceId === gate.alliance.id) {
     return { ok: false, error: "Cannot set diplomacy with your own alliance." };

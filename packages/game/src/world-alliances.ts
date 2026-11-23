@@ -7,6 +7,7 @@ import {
   ALLIANCE_NAME_MAX,
   ALLIANCE_NAME_MIN,
   ALLIANCE_PENDING_REQUEST_CAP,
+  ALLIANCE_JOIN_REQUEST_TTL_MS,
   ALLIANCE_RANK_CAP,
   ALLIANCE_RECRUITMENT_BLURB_MAX,
   ALLIANCE_TAG_MAX,
@@ -178,6 +179,51 @@ function clearPendingRequest(universe: UniverseState, playerId: string): void {
   universe.players[playerId] = player;
 }
 
+export function isJoinRequestExpired(
+  request: { requestedAt?: number | unknown },
+  now: number,
+): boolean {
+  if (typeof request.requestedAt !== "number") return false;
+  return now - request.requestedAt > ALLIANCE_JOIN_REQUEST_TTL_MS;
+}
+
+export function pruneExpiredJoinRequests(
+  universe: UniverseState,
+  alliance: AllianceRecord,
+  now: number,
+): void {
+  if (!alliance.pendingRequests || alliance.pendingRequests.length === 0) return;
+  const next: AlliancePendingRequest[] = [];
+  for (const req of alliance.pendingRequests) {
+    if (isJoinRequestExpired(req, now)) {
+      const p = universe.players[req.playerId];
+      if (p && p.pendingAllianceId === alliance.id) {
+        p.pendingAllianceId = null;
+        universe.players[p.id] = p;
+      }
+    } else {
+      next.push(req);
+    }
+  }
+  alliance.pendingRequests = next;
+  alliancesMap(universe)[alliance.id] = alliance;
+}
+
+function prunePlayerPendingRequest(
+  universe: UniverseState,
+  player: PlayerState,
+  now: number,
+): void {
+  if (!player.pendingAllianceId) return;
+  const currentPending = alliancesMap(universe)[player.pendingAllianceId];
+  if (currentPending) {
+    pruneExpiredJoinRequests(universe, currentPending, now);
+  } else {
+    player.pendingAllianceId = null;
+    universe.players[player.id] = player;
+  }
+}
+
 function clearAllianceRequesters(
   universe: UniverseState,
   alliance: AllianceRecord,
@@ -221,6 +267,8 @@ function storeJoinRequest(
   alliance: AllianceRecord,
   now: number,
 ): AllianceActionResult {
+  pruneExpiredJoinRequests(universe, alliance, now);
+  prunePlayerPendingRequest(universe, player, now);
   if (player.pendingAllianceId && player.pendingAllianceId !== alliance.id) {
     return { ok: false, error: "Cancel your other join request first." };
   }
@@ -397,6 +445,7 @@ export function allianceViewFor(
   const pendingRequests =
     myRole === "founder" || myRole === "officer"
       ? (alliance.pendingRequests ?? [])
+          .filter((request) => !isJoinRequestExpired(request, now))
           .slice(0, ALLIANCE_PENDING_REQUEST_CAP)
           .map((request) => {
             const p = universe.players[request.playerId];
@@ -425,7 +474,7 @@ export function allianceViewFor(
     intel: shared.intel,
     markers: shared.markers,
     allianceClass: alliance.allianceClass ?? null,
-    relations: allianceRelationViews(universe, alliance, myRole),
+    relations: allianceRelationViews(universe, alliance, myRole, now),
   };
 }
 
@@ -507,6 +556,7 @@ export function joinAlliance(
   if (player.allianceId) {
     return { ok: false, error: "Already in an alliance — leave first." };
   }
+  prunePlayerPendingRequest(universe, player, now);
   let alliance: AllianceRecord | null = null;
   if (opts.allianceId) {
     alliance = alliancesMap(universe)[opts.allianceId] ?? null;
@@ -514,6 +564,7 @@ export function joinAlliance(
     alliance = findAllianceByTag(universe, opts.tag);
   }
   if (!alliance) return { ok: false, error: "Alliance not found." };
+  pruneExpiredJoinRequests(universe, alliance, now);
   if (memberCount(alliance) >= ALLIANCE_MAX_MEMBERS) {
     return { ok: false, error: "Alliance is full." };
   }
@@ -559,6 +610,7 @@ export function leaveAlliance(
     universe.players[playerId] = player;
     return { ok: true };
   }
+  pruneExpiredJoinRequests(universe, alliance, now);
   const role = alliance.members[playerId].role;
   if (role === "founder") {
     const nextId = successorMemberId(alliance, playerId);
@@ -645,6 +697,7 @@ export function kickFromAlliance(
   if (!alliance || !me || !target) {
     return { ok: false, error: "Member not found." };
   }
+  pruneExpiredJoinRequests(universe, alliance, now);
   if (me.role === "member") {
     return { ok: false, error: "Only Founder or Officer can kick." };
   }
@@ -680,6 +733,7 @@ export function setAllianceRole(
   if (!alliance || !me || !target) {
     return { ok: false, error: "Member not found." };
   }
+  pruneExpiredJoinRequests(universe, alliance, now);
   if (me.role !== "founder") {
     return { ok: false, error: "Only the Founder can change roles." };
   }
@@ -831,6 +885,7 @@ export function approveJoinRequest(
   const gate = moderatedAlliance(universe, playerId);
   if (!gate.ok) return gate;
   const alliance = gate.alliance;
+  pruneExpiredJoinRequests(universe, alliance, now);
   const pending = (alliance.pendingRequests ?? []).some(
     (request) => request.playerId === targetPlayerId,
   );
@@ -876,6 +931,7 @@ export function rejectJoinRequest(
   const gate = moderatedAlliance(universe, playerId);
   if (!gate.ok) return gate;
   const alliance = gate.alliance;
+  pruneExpiredJoinRequests(universe, alliance, now);
   const pending = (alliance.pendingRequests ?? []).some(
     (request) => request.playerId === targetPlayerId,
   );
@@ -904,6 +960,10 @@ export function cancelJoinRequest(
   if (!player.pendingAllianceId) {
     return { ok: false, error: "No pending request." };
   }
+  prunePlayerPendingRequest(universe, player, now);
+  if (!player.pendingAllianceId) {
+    return { ok: false, error: "No pending request." };
+  }
   clearPendingRequest(universe, playerId);
   return { ok: true };
 }
@@ -911,6 +971,7 @@ export function cancelJoinRequest(
 export function pendingAllianceRequestFor(
   universe: UniverseState,
   player: PlayerState | undefined | null,
+  now?: number,
 ): PendingAllianceRequestView | null {
   if (!player?.pendingAllianceId) return null;
   const alliance = universe.alliances?.[player.pendingAllianceId];
@@ -919,6 +980,9 @@ export function pendingAllianceRequestFor(
     (row) => row.playerId === player.id,
   );
   if (!request) return null;
+  if (typeof now === "number" && isJoinRequestExpired(request, now)) {
+    return null;
+  }
   return {
     allianceId: alliance.id,
     name: alliance.name,

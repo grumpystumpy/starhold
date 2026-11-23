@@ -1855,6 +1855,10 @@ export const ALLIANCE_MAX_OFFICERS = 3;
 export const ALLIANCE_CREATE_MIN_POINTS = 0;
 /** Pending join requests stored on one alliance. */
 export const ALLIANCE_PENDING_REQUEST_CAP = 20;
+/** TTL for alliance join requests (7 days). */
+export const ALLIANCE_JOIN_REQUEST_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+/** TTL for pending alliance NAP offers (14 days). */
+export const ALLIANCE_NAP_OFFER_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 /** NAP and war rows stored on one alliance. */
 export const ALLIANCE_RELATION_CAP = 20;
 /** Alliance rank rows kept on the cached board. */
