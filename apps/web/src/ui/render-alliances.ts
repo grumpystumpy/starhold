@@ -2,6 +2,8 @@ import {
   ALLIANCE_APPLICATION_NOTE_MAX,
   ALLIANCE_CLASS_BONUSES,
   ALLIANCE_CLASS_ORDER,
+  ALLIANCE_JOIN_REQUEST_TTL_MS,
+  ALLIANCE_NAP_OFFER_TTL_MS,
   ALLIANCE_RECRUITMENT_BLURB_MAX,
   DEFENSES,
   SHIPS,
@@ -19,6 +21,10 @@ import { escapeAttr, escapeHtml } from "./render-escape";
 
 function canModerate(role: AllianceRole): boolean {
   return role === "founder" || role === "officer";
+}
+
+function expiryDays(until: number, now: number): number {
+  return Math.max(0, Math.ceil((until - now) / (24 * 60 * 60 * 1000)));
 }
 
 function stockLine(
@@ -338,6 +344,10 @@ function directoryHtml(
             a.joinMode === "request" &&
             a.memberCount < a.maxMembers;
           const sentHere = !view.alliance && pendingId === a.id;
+          const sentExpiry =
+            sentHere && typeof view.pendingAllianceRequest?.requestedAt === "number"
+              ? ` · Expires in ${expiryDays(view.pendingAllianceRequest.requestedAt + ALLIANCE_JOIN_REQUEST_TTL_MS, view.now)}d`
+              : "";
           const requestOpen = page?.requestAllianceId === a.id;
           const action = canJoin
             ? `<button type="button" data-alliance-join="${escapeAttr(a.id)}" data-testid="alliance-join-${escapeAttr(a.id)}" ${busy ? "disabled" : ""}>Join</button>`
@@ -346,7 +356,7 @@ function directoryHtml(
                 ? requestConfirmHtml(a, busy)
                 : `<button type="button" data-alliance-request="${escapeAttr(a.id)}" data-testid="alliance-request-${escapeAttr(a.id)}" ${busy ? "disabled" : ""}>Request</button>`
               : sentHere
-                ? `<span data-testid="alliance-request-sent-${escapeAttr(a.id)}">Request sent</span> <button type="button" data-alliance-request-cancel data-testid="alliance-request-cancel" ${busy ? "disabled" : ""}>Cancel</button>`
+                ? `<span data-testid="alliance-request-sent-${escapeAttr(a.id)}">Request sent${sentExpiry}</span> <button type="button" data-alliance-request-cancel data-testid="alliance-request-cancel" ${busy ? "disabled" : ""}>Cancel</button>`
                 : "";
           const recruiting = recruitingRow(a)
             ? `${recruitingFlagHtml(a)}${recruitingBlurbHtml(a)}`
@@ -418,15 +428,19 @@ function requestsHtml(view: PlayerView, busy: boolean): string {
   return `
     <ul class="alliance-roster" data-testid="alliance-requests">
       ${pending
-        .map(
-          (request) => `<li class="alliance-member" data-testid="alliance-request-row-${escapeAttr(request.playerId)}">
-            <span>${escapeHtml(request.name)}</span>
+        .map((request) => {
+          const expiryText =
+            typeof request.requestedAt === "number"
+              ? ` · Expires in ${expiryDays(request.requestedAt + ALLIANCE_JOIN_REQUEST_TTL_MS, view.now)}d`
+              : "";
+          return `<li class="alliance-member" data-testid="alliance-request-row-${escapeAttr(request.playerId)}">
+            <span>${escapeHtml(request.name)}${expiryText}</span>
             <span class="alliance-member-actions">
               <button type="button" data-alliance-request-approve="${escapeAttr(request.playerId)}" data-testid="alliance-approve-${escapeAttr(request.playerId)}" ${busy ? "disabled" : ""}>Approve</button>
               <button type="button" data-alliance-request-reject="${escapeAttr(request.playerId)}" data-testid="alliance-reject-${escapeAttr(request.playerId)}" ${busy ? "disabled" : ""}>Reject</button>
             </span>
-          </li>`,
-        )
+          </li>`;
+        })
         .join("")}
     </ul>`;
 }
@@ -460,8 +474,12 @@ function relationsHtml(view: PlayerView, busy: boolean): string {
           const cancel = row.canCancel
             ? `<button type="button" data-diplomacy-cancel="${escapeAttr(row.allianceId)}" data-testid="alliance-diplomacy-cancel-${escapeAttr(row.allianceId)}" ${busy ? "disabled" : ""}>Cancel</button>`
             : "";
+          const expiryText =
+            row.kind === "nap" && row.status === "pending" && typeof row.since === "number"
+              ? ` · Expires in ${expiryDays(row.since + ALLIANCE_NAP_OFFER_TTL_MS, view.now)}d`
+              : "";
           return `<li data-testid="alliance-relation-${escapeAttr(row.allianceId)}">
-            <span>[${escapeHtml(row.tag)}] ${escapeHtml(row.name)} · ${escapeHtml(relationLabel(row.kind, row.status))}</span>
+            <span>[${escapeHtml(row.tag)}] ${escapeHtml(row.name)} · ${escapeHtml(relationLabel(row.kind, row.status))}${expiryText}</span>
             ${accept || cancel ? `<span class="alliance-member-actions">${accept}${cancel}</span>` : ""}
           </li>`;
         })

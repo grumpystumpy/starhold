@@ -10,7 +10,7 @@ The Overview page shows a read-only empire resources strip for commanders with m
 
 Records live on the universe document (`alliances`). Membership is `player.allianceId`. Role id stays `founder`; the UI label is Leader. Join modes: `open` (anyone joins), `invite` (invited only), `request` (one pending ask, Leader or Officer approves). New alliances still default to `open`.
 
-Optional save fields (no schema bump, no migration): `alliance.pendingRequests[]` `{ playerId, requestedAt }` capped at 20, and `player.pendingAllianceId` (one outstanding request). Older saves omit both and still load.
+Optional save fields (no schema bump, no migration): `alliance.pendingRequests[]` `{ playerId, requestedAt }` capped at 20, and `player.pendingAllianceId` (one outstanding request). Older saves omit both and still load. Join requests expire after 7 days (`ALLIANCE_JOIN_REQUEST_TTL_MS`). Expired requests are pruned from `alliance.pendingRequests` and `player.pendingAllianceId` is cleared on alliance mutations and hidden in the alliance view, allowing the player to apply elsewhere immediately.
 
 Optional recruitment fields on the alliance record (no schema bump): `recruitmentBlurb` (max 160), `recruiting`, and `applicationNote` (max 400). Older saves omit them and still load. The Leader edits them on the Alliances page (`POST /api/alliance/set-recruiting`). The public blurb and Recruiting flag render on each directory row and on the alliance summary. The application note is shown when a commander opens a request-mode apply. Those fields are not on `GET /api/state`. The Alliances page loads them from `GET /api/alliance/list`.
 
@@ -36,7 +36,7 @@ Kick, leave, and disband detach that player's Joint Strike (ACS) fleets: outboun
 
 ## Alliance diplomacy
 
-The Leader (founder) can offer a non-aggression pact or declare war. Officers and members cannot. Relations are optional `alliance.relations[]` (`allianceId`, `kind` `nap` or `war`, `status` `pending` or `active`, `initiatedBy`, `since`), capped at `ALLIANCE_RELATION_CAP` (20) in `packages/game/src/data/tuning.ts`. Older saves omit the array and still load. One relation per other alliance: cancel it before offering or declaring another. A pact is stored on both alliances as `pending` until the other Leader accepts (`POST /api/alliance/diplomacy/nap`, then `POST /api/alliance/diplomacy/nap/accept`). The offering Leader cannot accept their own pact. War is one-sided and immediate (`POST /api/alliance/diplomacy/war`) and is active on both records. Either Leader can cancel a pact, including a pending offer (`POST /api/alliance/diplomacy/cancel`). Only the Leader of the alliance that declared a war can end it. Kick and an ordinary leave do not change relations. Disband, including the last member leaving, removes that alliance's relations from both records.
+The Leader (founder) can offer a non-aggression pact or declare war. Officers and members cannot. Relations are optional `alliance.relations[]` (`allianceId`, `kind` `nap` or `war`, `status` `pending` or `active`, `initiatedBy`, `since`), capped at `ALLIANCE_RELATION_CAP` (20) in `packages/game/src/data/tuning.ts`. Older saves omit the array and still load. One relation per other alliance: cancel it before offering or declaring another. A pact is stored on both alliances as `pending` until the other Leader accepts (`POST /api/alliance/diplomacy/nap`, then `POST /api/alliance/diplomacy/nap/accept`). Pending NAP offers expire after 14 days (`ALLIANCE_NAP_OFFER_TTL_MS`) and are removed from both alliances' relations when diplomacy actions run, and hidden in relation views. Active NAPs and wars never expire. The offering Leader cannot accept their own pact. War is one-sided and immediate (`POST /api/alliance/diplomacy/war`) and is active on both records. Either Leader can cancel a pact, including a pending offer (`POST /api/alliance/diplomacy/cancel`). Only the Leader of the alliance that declared a war can end it. Kick and an ordinary leave do not change relations. Disband, including the last member leaving, removes that alliance's relations from both records.
 
 The alliance page lists relations (`data-testid="alliance-relations"`). The Leader gets Offer NAP and Declare war (`data-testid="alliance-diplomacy-form"`). A pending pact shows Accept for the other Leader. Galaxy rows and mini planets show a small `NAP` or `WAR` tag (`data-testid="galaxy-diplomacy-<slot>"`) only for an active relation with the viewer's alliance. A pending pact has no tag.
 
@@ -102,8 +102,6 @@ A few times a week, exactly one galaxy hosts a 24-hour event. `tickGalaxyEvents`
 
 ## Open questions
 
-- Join requests do not expire.
-- Diplomacy relations do not expire.
 - Officer cap does not limit who may approve a request. Approval is independent of `ALLIANCE_MAX_OFFICERS`.
 - A pending request is kept when the alliance switches back to open. It is not auto-accepted. Approve still works. Switching to open still clears invites only.
 
