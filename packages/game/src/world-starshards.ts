@@ -10,6 +10,8 @@ import {
   DAILY_LOGIN_CRYSTAL,
   DAILY_LOGIN_DEUTERIUM,
   DAILY_LOGIN_METAL,
+  LOGIN_STREAK_DAY7_BONUS_STARSHARDS,
+  LOGIN_STREAK_MULTIPLIERS,
   OFFICER_MAX_LEVEL,
   SKILL_MAX_LEVEL,
   STARSHARDS_DAILY_LOGIN,
@@ -36,10 +38,35 @@ export type StarshardActionResult =
   | { ok: true; starshardsGranted?: number; resourcesGranted?: Resources }
   | { ok: false; error: string };
 
+export interface DailyLoginReward {
+  starshards: number;
+  resources: Resources;
+}
+
+export function dailyLoginRewardForCycleDay(cycleDay: number): DailyLoginReward {
+  const day = Math.min(7, Math.max(1, Math.floor(cycleDay)));
+  const mult = LOGIN_STREAK_MULTIPLIERS[day - 1] ?? 1;
+  const baseShards = Math.floor(STARSHARDS_DAILY_LOGIN * mult);
+  const bonusShards = day === 7 ? LOGIN_STREAK_DAY7_BONUS_STARSHARDS : 0;
+  return {
+    starshards: baseShards + bonusShards,
+    resources: {
+      metal: Math.floor(DAILY_LOGIN_METAL * mult),
+      crystal: Math.floor(DAILY_LOGIN_CRYSTAL * mult),
+      deuterium: Math.floor(DAILY_LOGIN_DEUTERIUM * mult),
+    },
+  };
+}
+
 export type ResourceTradeDirection = "buy" | "sell";
 
 const STARSHARDS_PER_RESOURCE_TRADE = 1500;
 const RESOURCES_PER_TRADE = { metal: 3000, crystal: 2000, deuterium: 1000 };
+
+export {
+  LOGIN_STREAK_DAY7_BONUS_STARSHARDS,
+  LOGIN_STREAK_MULTIPLIERS,
+} from "./catalog.js";
 
 export {
   canClaimDailyLogin,
@@ -54,7 +81,7 @@ export {
   type PlayerBoosts,
 } from "./world-boosts.js";
 
-/** Daily login earn: +15 Starshards and resource bundle once per UTC day. */
+/** Daily login earn: scaled Starshards and resource bundle once per UTC day based on login streak. */
 export function claimDailyLogin(
   universe: UniverseState,
   playerId: string,
@@ -66,27 +93,35 @@ export function claimDailyLogin(
   if (!canClaimDailyLogin(player, now)) {
     return { ok: false, error: "Daily Starshards already claimed today (UTC)." };
   }
-  player.lastDailyLoginUtc = utcDayKey(now);
-  grantStarshards(player, STARSHARDS_DAILY_LOGIN);
+
+  const todayKey = utcDayKey(now);
+  const yesterdayKey = utcDayKey(Date.parse(`${todayKey}T00:00:00.000Z`) - 86_400_000);
+  const prevCount = player.loginStreak?.count ?? 0;
+  const prevBest = player.loginStreak?.best ?? 0;
+
+  const count = player.lastDailyLoginUtc === yesterdayKey ? prevCount + 1 : 1;
+  const cycleDay = ((count - 1) % 7) + 1;
+  const best = Math.max(prevBest, count);
+
+  player.loginStreak = { count, best };
+  player.lastDailyLoginUtc = todayKey;
+
+  const rewards = dailyLoginRewardForCycleDay(cycleDay);
+  grantStarshards(player, rewards.starshards);
 
   const planetId =
     player.activePlanetId || player.homePlanetId || player.planetIds[0];
   const planet = planetId ? universe.planets[planetId] : null;
-  const bundle: Resources = {
-    metal: DAILY_LOGIN_METAL,
-    crystal: DAILY_LOGIN_CRYSTAL,
-    deuterium: DAILY_LOGIN_DEUTERIUM,
-  };
   if (planet) {
-    addCargoToPlanet(universe, planet, bundle, now);
+    addCargoToPlanet(universe, planet, rewards.resources, now);
     universe.planets[planet.id] = planet;
   }
 
   universe.players[player.id] = player;
   return {
     ok: true,
-    starshardsGranted: STARSHARDS_DAILY_LOGIN,
-    resourcesGranted: bundle,
+    starshardsGranted: rewards.starshards,
+    resourcesGranted: rewards.resources,
   };
 }
 

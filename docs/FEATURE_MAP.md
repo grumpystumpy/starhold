@@ -456,4 +456,15 @@ Optional save field `universe.invites` stores `{ code, playerId, createdAt, expi
 
 Expansionist commanders (`playerClass.classId` `"expansionist"`, the colonizing class in `PLAYER_CLASS_BONUSES`) see a colony preview on each empty galaxy slot (no planet). The line is `data-testid="galaxy-slot-climate-<slot>"` inside the slot label in `apps/web/src/ui/render-fleets-panels.ts`. It shows temperature from `temperatureKForSlot(slot)`, production multipliers from `productionMultForSlot(slot)` (metal, crystal, deuterium, energy), and the typical field band `FIELD_CENTER_BY_SLOT[slot] ± FIELD_BAND` floored at `FIELD_MIN`. That is the same band `rollPlanetFields` uses. The universe seed is not applied, so the line is the band, not one planet's rolled cap. Miner, Explorer, Fleeter, and a commander with no class see the empty slot unchanged. Occupied slots stay unchanged for every class. The numbers are computed in the client from `GalaxySlot.coords.slot` when the galaxy panel renders. They are not added to the 30s `/api/state` poll, and `galaxyViewFor` is unchanged. No save fields. This entry lives in `docs/FEATURE_MAP.md`.
 
+## Daily login streak
+
+Commanders earn scaling rewards for logging in on consecutive UTC days. Optional save field `player.loginStreak?: { count: number; best: number }` tracks the current streak count and personal best. Missing on older saves means count 0, best 0; older saves load unchanged with no migration.
+
+`claimDailyLogin` in `packages/game/src/world-starshards.ts` evaluates the streak server-side: if `lastDailyLoginUtc` equals the previous UTC day key of `now` (`utcDayKey`), `count += 1`; otherwise `count = 1`. The 7-day cycle day is `((count - 1) % 7) + 1`, and `best = Math.max(best, count)`. Base Starshards (`STARSHARDS_DAILY_LOGIN`) and resource bundles (`DAILY_LOGIN_METAL`, `DAILY_LOGIN_CRYSTAL`, `DAILY_LOGIN_DEUTERIUM`) are multiplied by `LOGIN_STREAK_MULTIPLIERS = [1, 1, 1.5, 1.5, 2, 2, 3]` (floored to integers). Cycle day 7 awards an additional `LOGIN_STREAK_DAY7_BONUS_STARSHARDS = 25` Starshards. Tuning constants live in `packages/game/src/data/tuning.ts`.
+
+Two one-time achievements in `ACHIEVEMENTS` are evaluated in `packages/game/src/world-achievements.ts` from `loginStreak.best`: `loginStreak7` (best >= 7, 20 Starshards) and `loginStreak30` (best >= 30, 30 Starshards).
+
+The resource bar claim button (`apps/web/src/ui/render-shell.ts` and `apps/web/src/ui/patch-chrome.ts`) displays the streak badge `Streak N/7` (`data-testid="login-streak"`), and its title states the next claim's reward. If yesterday was missed, the button label indicates the streak restarts. Layout fits 390px mobile viewports in `apps/web/src/ui/styles-shell.css`.
+
+
 

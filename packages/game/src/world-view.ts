@@ -67,6 +67,7 @@ import {
   playerBoosts,
   pruneExpiredOfficers,
   storageForPlanet,
+  utcDayKey,
 } from "./world-boosts.js";
 import {
   activePlanet,
@@ -731,6 +732,28 @@ export function playerView(
 
   const seasonView = seasonLeaderboardView(universe, player, now);
   const bossView = pirateBossSummary(universe, playerId, now);
+  const todayKey = utcDayKey(now);
+  const yesterdayKey = utcDayKey(Date.parse(`${todayKey}T00:00:00.000Z`) - 86_400_000);
+  const streakCount = player.loginStreak?.count ?? 0;
+  const streakBest = player.loginStreak?.best ?? 0;
+  const streakCycleDay = streakCount > 0 ? (((streakCount - 1) % 7) + 1) : 0;
+  const dailyAvailable = canClaimDailyLogin(player, now);
+
+  let streakNextCycleDay: number;
+  if (dailyAvailable) {
+    if (player.lastDailyLoginUtc === yesterdayKey) {
+      streakNextCycleDay = (streakCount % 7) + 1;
+    } else {
+      streakNextCycleDay = 1;
+    }
+  } else {
+    streakNextCycleDay = (streakCount % 7) + 1;
+  }
+  const streakMissedYesterday = dailyAvailable && (
+    (Boolean(player.lastDailyLoginUtc) && player.lastDailyLoginUtc !== yesterdayKey && player.lastDailyLoginUtc !== todayKey) ||
+    (streakCount > 0 && player.lastDailyLoginUtc !== yesterdayKey)
+  );
+
   const built = {
     now,
     universe: {
@@ -841,7 +864,15 @@ export function playerView(
     researchTimeMult,
     officerCatalog: OFFICER_CATALOG,
     skillCatalog: SKILL_CATALOG,
-    dailyLoginAvailable: canClaimDailyLogin(player, now),
+    dailyLoginAvailable: dailyAvailable,
+    loginStreak: {
+      count: streakCount,
+      best: streakBest,
+      cycleDay: streakCycleDay,
+      nextCycleDay: streakNextCycleDay,
+      missedYesterday: streakMissedYesterday,
+    },
+    loginStreakNextCycleDay: streakNextCycleDay,
     progress: playerProgressView(player),
     occupation: occupationForPlanet(universe, planet.id, now),
     alliance: allianceViewFor(universe, playerId, now),
