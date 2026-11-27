@@ -1882,6 +1882,42 @@ export const ALLIANCE_RESEARCH_COST_GROWTH = 1.45;
 /** Newest donations kept on one alliance. Older rows drop off. */
 export const ALLIANCE_DONATION_LOG_CAP = 50;
 
+const WAR_DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Scored war length. Either side can win when the clock runs out. */
+export const WAR_DURATION_MS = 7 * WAR_DAY_MS;
+/** |A − B| ≤ this × max(A, B) is a tie. 0–0 is a tie. */
+export const WAR_TIE_MARGIN = 0.05;
+/** Alliances on one side, including the original lead. */
+export const WAR_MAX_ALLIANCES_PER_SIDE = 4;
+/** Unanswered join requests drop off. */
+export const WAR_JOIN_REQUEST_TTL_MS = WAR_DAY_MS;
+/** War capitals drift on this interval instead of the 6h mini drift. */
+export const WAR_CAPITAL_DRIFT_INTERVAL_MS = 12 * 60 * 60 * 1000;
+/** Capturing or destroying a war capital scores this × invested cost once. */
+export const WAR_CAPITAL_LOSS_MULT = 20;
+/** Own members flying to their alliance capital during a war. Outbound only. */
+export const WAR_CAPITAL_FRIENDLY_SPEED_MULT = 1.5;
+/** Share of the losing lead alliance's treasury paid to the winning lead. */
+export const WAR_SPOILS_SHARE = 0.25;
+/** After any war, before that alliance may declare or join another. */
+export const WAR_DECLARE_COOLDOWN_MS = WAR_DAY_MS;
+/** Losing side cannot be declared on. Declaring a war clears it early. */
+export const WAR_LOSER_IMMUNITY_MS = 5 * WAR_DAY_MS;
+/** No hostile launch between the two sides. */
+export const WAR_POST_TRUCE_MS = 5 * WAR_DAY_MS;
+/** Membership stays locked this long after the war ends. */
+export const WAR_MEMBERSHIP_LOCK_AFTER_MS = 5 * WAR_DAY_MS;
+/** Losing-side research bonuses stay reduced until this long after the end. */
+export const WAR_DEFEAT_PENALTY_MS = 7 * WAR_DAY_MS;
+/** Scales the research bonus portion only. +10% becomes +7.5%. */
+export const WAR_DEFEAT_RESEARCH_FACTOR = 0.75;
+/** Newest finished wars kept on one alliance. */
+export const WAR_PAST_WARS_CAP = 10;
+/** Greatest-wars hall length. Wars under the battle minimum are omitted. */
+export const WAR_HALL_LIMIT = 5;
+export const WAR_HALL_MIN_BATTLES = 3;
+
 export const ALLIANCE_RESEARCH_ORDER = [
   "allianceWeapons",
   "allianceShields",

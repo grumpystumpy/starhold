@@ -441,21 +441,25 @@ describe("alliance diplomacy", () => {
     assert.equal(universe.alliances?.[betaId]?.relations, undefined);
   });
 
-  it("declares war immediately and lets only the declaring leader end it", () => {
+  it("declares war immediately and neither leader can cancel it", () => {
     const { universe, alpha, beta, alphaId, betaId } = pair();
     assert.equal(declareAllianceWar(universe, alpha.player.id, betaId, 60).ok, true);
     const war = playerView(universe, beta.player.id).alliance?.relations?.[0];
     assert.equal(war?.kind, "war");
     assert.equal(war?.status, "active");
     assert.equal(war?.canCancel, false);
-    assert.equal(cancelAllianceRelation(universe, beta.player.id, alphaId, 61).ok, false);
+    assert.equal(playerView(universe, alpha.player.id).alliance?.relations?.[0]?.canCancel, false);
+    const targetCancel = cancelAllianceRelation(universe, beta.player.id, alphaId, 61);
+    assert.equal(targetCancel.ok, false);
+    const declarerCancel = cancelAllianceRelation(universe, alpha.player.id, betaId, 62);
+    assert.equal(declarerCancel.ok, false);
+    if (!declarerCancel.ok) {
+      assert.equal(declarerCancel.error, "Wars end by surrender or when time runs out.");
+    }
     assert.equal(universe.alliances?.[betaId]?.relations?.length, 1);
-    assert.equal(cancelAllianceRelation(universe, alpha.player.id, betaId, 62).ok, true);
-    assert.equal(universe.alliances?.[alphaId]?.relations, undefined);
-    assert.equal(universe.alliances?.[betaId]?.relations, undefined);
+    assert.equal(universe.alliances?.[alphaId]?.relations?.length, 1);
 
     const home = universe.planets[beta.player.homePlanetId]!;
-    assert.equal(declareAllianceWar(universe, beta.player.id, alphaId, 63).ok, true);
     const galaxy = galaxyViewFor(
       universe,
       alpha.player.id,
@@ -478,7 +482,9 @@ describe("alliance diplomacy", () => {
     assert.equal(offerAllianceNap(universe, alpha.player.id, betaId, 70).ok, true);
     assert.equal(acceptAllianceNap(universe, beta.player.id, alphaId, 71).ok, true);
     assert.equal(declareAllianceWar(universe, alpha.player.id, gammaId, 72).ok, true);
-    assert.equal(kickFromAlliance(universe, alpha.player.id, recruit.player.id, 73).ok, true);
+    const kicked = kickFromAlliance(universe, alpha.player.id, recruit.player.id, 73);
+    assert.equal(kicked.ok, false);
+    if (!kicked.ok) assert.match(kicked.error, /Membership is locked/);
     assert.equal(universe.alliances?.[alphaId]?.relations?.length, 2);
     assert.equal(disbandAlliance(universe, beta.player.id, 74).ok, true);
     assert.equal(universe.alliances?.[betaId], undefined);
@@ -486,9 +492,13 @@ describe("alliance diplomacy", () => {
       universe.alliances?.[alphaId]?.relations?.map((row) => row.allianceId),
       [gammaId],
     );
-    assert.equal(leaveAlliance(universe, gamma.player.id, 75).ok, true);
-    assert.equal(universe.alliances?.[gammaId], undefined);
-    assert.equal(universe.alliances?.[alphaId]?.relations, undefined);
+    const left = leaveAlliance(universe, gamma.player.id, 75);
+    assert.equal(left.ok, false);
+    if (!left.ok) assert.match(left.error, /Membership is locked/);
+    const disbanded = disbandAlliance(universe, gamma.player.id, 76);
+    assert.equal(disbanded.ok, false);
+    if (!disbanded.ok) assert.match(disbanded.error, /Membership is locked/);
+    assert.equal(universe.alliances?.[gammaId]?.relations?.length, 1);
   });
 
   it("caps relations and leaves an older alliance without the field", () => {
@@ -505,12 +515,13 @@ describe("alliance diplomacy", () => {
         true,
       );
       const otherId = playerView(universe, other.player.id).alliance!.id;
-      assert.equal(declareAllianceWar(universe, leader.player.id, otherId, 80 + i).ok, true);
+      assert.equal(offerAllianceNap(universe, leader.player.id, otherId, 80 + i).ok, true);
+      assert.equal(acceptAllianceNap(universe, other.player.id, homeId, 80 + i).ok, true);
     }
     const extra = joinUniverse(universe, "CapExtra");
     assert.equal(createAlliance(universe, extra.player.id, "Cap Extra", "cxx").ok, true);
     const extraId = playerView(universe, extra.player.id).alliance!.id;
-    const overflow = declareAllianceWar(universe, leader.player.id, extraId, 200);
+    const overflow = offerAllianceNap(universe, leader.player.id, extraId, 200);
     assert.equal(overflow.ok, false);
     assert.equal(universe.alliances?.[homeId]?.relations?.length, ALLIANCE_RELATION_CAP);
     assert.equal(universe.alliances?.[extraId]?.relations, undefined);

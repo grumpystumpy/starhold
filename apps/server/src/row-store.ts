@@ -8,6 +8,8 @@ import {
   combatHallOfFame,
   combatHallOfShame,
   mergeCombatHallOfFame,
+  ensureAllianceWars,
+  greatestWarsHall,
   ensureSystemVisited,
   ensureUniverseShape,
   highscoresBoard,
@@ -1419,6 +1421,7 @@ function buildHighscoreCache(
     })),
     hallOfFame: includeCombatLists ? combatHallOfFame(universe) : [],
     hallOfShame: includeCombatLists ? combatHallOfShame(universe) : [],
+    hallOfWars: greatestWarsHall(universe),
   };
 }
 
@@ -3645,6 +3648,7 @@ async function saveWorkingSet(db: D1Like, loaded: LoadedRows, rebuildScores: boo
           rows: rerank([...kept, ...mine]),
           hallOfFame: halls.hallOfFame,
           hallOfShame: halls.hallOfShame,
+          hallOfWars: greatestWarsHall(universe),
         } satisfies HighscoreCache);
         // Merged into a cached board: keep its build time (-1) so the TTL rebuild
         // still happens. A board seeded from a partial working set gets time 0,
@@ -3715,6 +3719,7 @@ async function readScoreCache(db: D1Like): Promise<{
             rows: parsed.rows ?? [],
             hallOfFame: parsed.hallOfFame ?? [],
             hallOfShame: parsed.hallOfShame ?? [],
+            ...(parsed.hallOfWars ? { hallOfWars: parsed.hallOfWars } : {}),
           };
       board = { builtAt: row.built_at, cache };
     } else if (row.id === "alliances") {
@@ -4412,6 +4417,9 @@ export async function withRowUniverse<T>(
     const loaded = await loadWorkingSet(db, loadWork);
     if (job?.npc && loaded.legacyWorldFormat) loaded.forceSave = true;
     await attachBoard(db, job);
+    if (job?.maintenance && !job.fleetDrain) {
+      ensureAllianceWars(loaded.universe, Date.now());
+    }
     const result = await runGame(loaded.universe, fn);
     if (job?.messagePurge) {
       loaded.messagePurge = job.messagePurge;

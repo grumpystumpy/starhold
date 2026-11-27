@@ -117,6 +117,19 @@ export {
   offerAllianceNap,
 } from "./world-alliance-diplomacy.js";
 export {
+  allianceWarAftermathView,
+  allianceWarCapitalView,
+  allianceWarCards,
+  designateWarCapital,
+  ensureAllianceWars,
+  greatestWarsHall,
+  requestWarJoin,
+  resolveWar,
+  resolveWarJoin,
+  surrenderAllianceWar,
+  warCapitalSpeedMult,
+} from "./world-alliance-war.js";
+export {
   leaveAcsFleet,
   listOpenAcsForAlliance,
   lockAcsEarly,

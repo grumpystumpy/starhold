@@ -1280,6 +1280,60 @@ export async function buyAllianceResearchRequest(
   return parse<PlayerView>(res);
 }
 
+export async function joinAllianceWarRequest(
+  playerId: string,
+  warId: string,
+  side: string,
+): Promise<PlayerView> {
+  const res = await credFetch("/api/alliance/war/join", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ playerId, warId, side }),
+  });
+  return parse<PlayerView>(res);
+}
+
+export async function resolveAllianceWarJoinRequest(
+  playerId: string,
+  warId: string,
+  allianceId: string,
+  accept: boolean,
+): Promise<PlayerView> {
+  const res = await credFetch(
+    accept ? "/api/alliance/war/join/accept" : "/api/alliance/war/join/reject",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ playerId, warId, allianceId }),
+    },
+  );
+  return parse<PlayerView>(res);
+}
+
+export async function surrenderAllianceWarRequest(
+  playerId: string,
+  warId: string,
+): Promise<PlayerView> {
+  const res = await credFetch("/api/alliance/war/surrender", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ playerId, warId }),
+  });
+  return parse<PlayerView>(res);
+}
+
+export async function setWarCapitalRequest(
+  playerId: string,
+  planetId: string,
+): Promise<PlayerView> {
+  const res = await credFetch("/api/alliance/war-capital", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ playerId, planetId }),
+  });
+  return parse<PlayerView>(res);
+}
+
 async function allianceDiplomacyRequest(
   path: string,
   playerId: string,

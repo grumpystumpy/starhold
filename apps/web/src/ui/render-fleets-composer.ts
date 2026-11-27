@@ -359,7 +359,7 @@ export function fleetComposer(
 
   const sampleShips = normalizeFleetShips({ scout: 1 });
   const sampleTarget = rivals[0]?.coords ?? view.planet.coords;
-  const sample = flightPreview(view, sampleShips, sampleTarget, 100);
+  const sample = flightPreview(view, sampleShips, sampleTarget, 100, mission);
   const sampleEta = sample.eta ?? 0;
   const sampleFuel = sample.fuel ?? 0;
   const vacationOn = isVacationMode(view.player);
@@ -542,8 +542,8 @@ export function fleetComposer(
     const have = view.planet.ships[id] ?? 0;
     sentCounts[id] = Math.min(have, Math.max(0, Math.floor(held.counts[id] ?? 0)));
   }
-  const cruise = flightPreview(view, sentCounts, destination, 100);
-  const preview = flightPreview(view, sentCounts, destination, speedPercent);
+  const cruise = flightPreview(view, sentCounts, destination, 100, mission);
+  const preview = flightPreview(view, sentCounts, destination, speedPercent, mission);
   const deut = view.planet.resources?.deuterium;
   const fuelShort =
     typeof deut === "number" && preview.fuel != null && deut < preview.fuel;
@@ -758,6 +758,7 @@ export function flightPreview(
   counts: FleetDraft["counts"],
   destination: Coordinates | null,
   speedPercent: number,
+  mission?: MissionType,
 ): { eta: number | null; fuel: number | null; cap: number } {
   const ships = normalizeFleetShips(counts);
   const mods = allianceFlightMods(view);
@@ -767,7 +768,17 @@ export function flightPreview(
     mods.cargoMult,
   );
   if (!destination) return { eta: null, fuel: null, cap };
-  const fleetSpeed = (view.universe.fleetSpeed ?? view.universe.speed) * mods.fleetSpeed;
+  const capital = view.alliance?.warCapital;
+  const capitalMult =
+    mission === "jump" || !capital?.coords || !capital.speedMult
+      ? 1
+      : capital.coords.galaxy === destination.galaxy &&
+          capital.coords.system === destination.system &&
+          capital.coords.slot === destination.slot
+        ? capital.speedMult
+        : 1;
+  const fleetSpeed =
+    (view.universe.fleetSpeed ?? view.universe.speed) * mods.fleetSpeed * capitalMult;
   const baseEta = flightSecondsOneWay(
     view.planet.coords,
     destination,

@@ -110,6 +110,33 @@ describe("highscore combat halls", () => {
     assert.match(html, /data-testid="hall-of-shame"/);
     assert.match(html, /Lost/);
     assert.match(html, /9\.9K ship value lost/);
+    assert.doesNotMatch(html, /data-testid="hall-of-wars"/);
+  });
+
+  it("renders the greatest wars hall only when the board has rows", () => {
+    const view = {
+      player: { id: "p1" },
+      highscores: [],
+      roster: [],
+      hallOfFame: [],
+      hallOfShame: [],
+      hallOfWars: [
+        {
+          rank: 1,
+          warId: "war_hall",
+          tags: ["SOL", "BET"],
+          destroyed: 2_400_000,
+          battles: 4,
+          endedAt: 1_700_000_000_000,
+        },
+      ],
+    } as unknown as PlayerView;
+    const html = pageHtml("highscore", view, false, null);
+    assert.match(html, /data-testid="hall-of-wars"/);
+    assert.match(html, /data-testid="hall-of-wars-1"/);
+    assert.match(html, /\[SOL\] \[BET\]/);
+    assert.match(html, /2\.4M destroyed/);
+    assert.match(html, /4 battles/);
   });
 
   it("draws a 7-day sparkline on commander rows, including you, and omits it when history is missing", () => {

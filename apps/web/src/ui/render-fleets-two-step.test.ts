@@ -487,6 +487,62 @@ describe("fleet send two-step", () => {
     assert.match(html, new RegExp(`${fmt(preview.fuel!)} deuterium`));
   });
 
+  it("applies war-capital speed to the composer ETA and skips jumps", () => {
+    const origin = { galaxy: 1, system: 2, slot: 3 };
+    const destination = { galaxy: 1, system: 2, slot: 8 };
+    const flight = { fleetSpeed: 1.1, cargoMult: 1, fuelMult: 1, shipArmor: 1 };
+    const custom = {
+      ...view(),
+      planet: { ...view().planet, coords: origin },
+      universe: { id: "u", name: "U", speed: 1, fleetSpeed: 1 },
+      player: {
+        ...view().player,
+        research: { cargoHoldTech: 0, combustionDrive: 0, fleetSpeedTech: 0 },
+      },
+      alliance: {
+        ...view().alliance,
+        flight,
+        warCapital: {
+          planetId: "mini_1",
+          lockedName: "Keep",
+          coords: destination,
+          speedMult: 1.5,
+          canDesignate: false,
+          blockedReason: null,
+          choices: [],
+        },
+      },
+    } as PlayerView;
+    const ships = normalizeFleetShips({ hauler: 4 });
+    const preview = flightPreview(custom, { hauler: 4 }, destination, 100, "deploy");
+    assert.equal(
+      preview.eta,
+      flightSecondsOneWay(
+        origin,
+        destination,
+        ships,
+        custom.universe.fleetSpeed * flight.fleetSpeed * 1.5,
+        0,
+        undefined,
+        0,
+      ),
+    );
+    const jumped = flightPreview(custom, { hauler: 4 }, destination, 100, "jump");
+    assert.equal(
+      jumped.eta,
+      flightSecondsOneWay(
+        origin,
+        destination,
+        ships,
+        custom.universe.fleetSpeed * flight.fleetSpeed,
+        0,
+        undefined,
+        0,
+      ),
+    );
+    assert.ok((preview.eta ?? 0) < (jumped.eta ?? 0));
+  });
+
   it("disables launch and shows error hint when swarm units are selected without a Mothership", () => {
     const customView: PlayerView = {
       ...view(),

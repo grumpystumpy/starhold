@@ -907,9 +907,23 @@ a.message-title:hover {
   }
 }
 
-.alliance-blurb,
-.alliance-request-confirm {
-  flex-basis: 100%;
+.alliance-war-card,
+.alliance-war-aftermath,
+.alliance-war-capital,
+.alliance-war-side {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.alliance-war-card button,
+.alliance-war-capital button {
+  min-height: 2.75rem;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .alliance-request-confirm {
