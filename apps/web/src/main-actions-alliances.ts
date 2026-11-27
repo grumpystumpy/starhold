@@ -29,6 +29,8 @@ import {
   setAllianceRecruitingRequest,
   setAllianceClassRequest,
   setAllianceRoleRequest,
+  donateAllianceRequest,
+  buyAllianceResearchRequest,
   shareAllianceIntelRequest,
   upsertAllianceMarkerRequest,
 } from "./api";
@@ -528,6 +530,88 @@ export async function doSetAllianceRecruiting(
       failureFallback: "Recruiting update failed.",
       applied: () => false,
       successNotice: () => "Recruiting updated.",
+    });
+  } finally {
+    session.busy = false;
+    schedulePaint();
+  }
+}
+
+export async function doDonateAlliance(
+  planetId: string,
+  metal: number,
+  crystal: number,
+  deuterium: number,
+): Promise<void> {
+  if (!session.view) return;
+  if (session.busy) {
+    setFlash("error", "Still applying the last action — try again in a moment.");
+    schedulePaint();
+    return;
+  }
+  const gift = {
+    metal: Math.max(0, Math.floor(metal || 0)),
+    crystal: Math.max(0, Math.floor(crystal || 0)),
+    deuterium: Math.max(0, Math.floor(deuterium || 0)),
+  };
+  session.busy = true;
+  clearFlash();
+  schedulePaint();
+  try {
+    session.view = await donateAllianceRequest(session.view.player.id, {
+      planetId,
+      ...gift,
+    });
+    setFlash("notice", "Donation sent to the alliance treasury.");
+  } catch (err) {
+    const before = session.view.alliance?.treasury;
+    await settleMutation({
+      err,
+      failureFallback: "Donation failed.",
+      applied: (view) => {
+        const treasury = view.alliance?.treasury;
+        if (!treasury || !before) return false;
+        return (
+          treasury.metal === before.metal + gift.metal &&
+          treasury.crystal === before.crystal + gift.crystal &&
+          treasury.deuterium === before.deuterium + gift.deuterium
+        );
+      },
+      successNotice: () => "Donation sent to the alliance treasury.",
+    });
+  } finally {
+    session.busy = false;
+    schedulePaint();
+  }
+}
+
+export async function doBuyAllianceResearch(researchId: string): Promise<void> {
+  if (!session.view) return;
+  if (session.busy) {
+    setFlash("error", "Still applying the last action — try again in a moment.");
+    schedulePaint();
+    return;
+  }
+  const before =
+    session.view.alliance?.researchRows?.find((row) => row.id === researchId)
+      ?.level ?? 0;
+  session.busy = true;
+  clearFlash();
+  schedulePaint();
+  try {
+    session.view = await buyAllianceResearchRequest(
+      session.view.player.id,
+      researchId,
+    );
+    setFlash("notice", "Alliance research increased.");
+  } catch (err) {
+    await settleMutation({
+      err,
+      failureFallback: "Alliance research failed.",
+      applied: (view) =>
+        (view.alliance?.researchRows?.find((row) => row.id === researchId)
+          ?.level ?? 0) > before,
+      successNotice: () => "Alliance research increased.",
     });
   } finally {
     session.busy = false;

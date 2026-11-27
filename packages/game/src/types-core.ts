@@ -41,6 +41,15 @@ export type PlayerClassId =
 /** Alliance-wide class. Missing on old saves means no alliance bonus. */
 export type AllianceClassId = "destroyer" | "builder" | "explorer";
 
+/** Alliance research. Missing levels are 0. There is no max level. */
+export type AllianceResearchId =
+  | "allianceWeapons"
+  | "allianceShields"
+  | "allianceArmor"
+  | "allianceDrives"
+  | "allianceCargo"
+  | "allianceFuel";
+
 export interface PlayerClassState {
   classId: PlayerClassId | null;
   chosenAt: number | null;

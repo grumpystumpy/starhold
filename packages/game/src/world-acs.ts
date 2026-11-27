@@ -501,6 +501,7 @@ export function resolveAcsGroup(
       f.ownerPlayerId,
       f.originPlanetId,
       f.targetPlanetId,
+      now,
     );
     const returnSecs = origin
       ? flightSecondsOneWay(

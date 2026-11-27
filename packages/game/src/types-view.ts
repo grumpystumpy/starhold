@@ -20,6 +20,7 @@ import type {
   PirateBase,
   PlayerClassState,
   AllianceClassId,
+  AllianceResearchId,
   ResearchLevels,
   ResearchQueueItem,
   Resources,
@@ -286,6 +287,46 @@ export interface AllianceChatMessage {
   createdAt: number;
 }
 
+/** One gift of resources into the alliance treasury. Withdrawals are not stored. */
+export interface AllianceDonation {
+  playerId: string;
+  at: number;
+  metal: number;
+  crystal: number;
+  deuterium: number;
+}
+
+export interface AllianceTreasury {
+  metal: number;
+  crystal: number;
+  deuterium: number;
+}
+
+/** One research row on the alliance page. Levels start at 0. */
+export interface AllianceResearchView {
+  id: AllianceResearchId;
+  name: string;
+  category: "Combat" | "Fleet";
+  level: number;
+  /** Current bonus, for example "+2% ship weapons" or "Fuel ×0.833". */
+  bonusText: string;
+  nextCost: Resources;
+  /** Leader or Officer, and the treasury can pay the next level. */
+  canBuy: boolean;
+  blockedReason: string | null;
+}
+
+/**
+ * Alliance speed, cargo, and fuel already stacked with the alliance class.
+ * The fleet composer applies these. Missing means 1.
+ */
+export interface AllianceFlightMods {
+  fleetSpeed: number;
+  cargoMult: number;
+  fuelMult: number;
+  shipArmor: number;
+}
+
 /** Read-only copy of a spy outcome at the moment it was shared. */
 export interface AllianceIntelSnapshot {
   detail: number;
@@ -366,6 +407,15 @@ export interface AllianceRecord {
    * Missing on older saves. Not copied onto the 30s state poll.
    */
   applicationNote?: string;
+  /**
+   * Shared metal, crystal, and deuterium. Missing means all zeros.
+   * Only research spends it. Donations cannot be withdrawn.
+   */
+  treasury?: AllianceTreasury;
+  /** Newest donations first, capped at ALLIANCE_DONATION_LOG_CAP. */
+  donations?: AllianceDonation[];
+  /** Research id → level. Missing means every level is 0. No max level. */
+  research?: Partial<Record<AllianceResearchId, number>>;
 }
 
 export interface AllianceMemberView {
@@ -401,6 +451,14 @@ export interface AllianceView {
   allianceClass: AllianceClassId | null;
   /** Current diplomacy. Empty when the alliance has none. Older clients may omit it. */
   relations?: AllianceRelationView[];
+  /** Zeros when the save has no treasury. Members only; this view is members-only. */
+  treasury?: AllianceTreasury;
+  /** Newest first. The page shows the first 10. */
+  donations?: Array<AllianceDonation & { name: string }>;
+  /** One row per research, in catalog order. */
+  researchRows?: AllianceResearchView[];
+  /** Alliance class × research. Composer speed, cargo, and fuel use this. */
+  flight?: AllianceFlightMods;
 }
 
 export interface AllianceRelationView {

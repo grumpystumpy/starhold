@@ -275,15 +275,18 @@ export function fleetShipCount(ships: FleetShips): number {
 export function fleetCargoCapacity(
   ships: FleetShips,
   cargoHoldLevel = 0,
+  cargoMult = 1,
 ): number {
   let cap = 0;
   for (const id of SHIP_ORDER) {
     cap += (ships[id] ?? 0) * SHIPS[id].cargo;
   }
-  if (cargoHoldLevel <= 0) return cap;
-  return Math.floor(
-    cap * (1 + Math.max(0, cargoHoldLevel) * CARGO_HOLD_BONUS_PER_LEVEL),
-  );
+  const hold =
+    cargoHoldLevel <= 0
+      ? 1
+      : 1 + Math.max(0, cargoHoldLevel) * CARGO_HOLD_BONUS_PER_LEVEL;
+  const mult = cargoMult > 0 ? cargoMult : 1;
+  return Math.floor(cap * hold * mult);
 }
 
 /**
@@ -349,16 +352,18 @@ export function flightSecondsOneWay(
   return Math.max(MIN_FLIGHT_SECONDS, raw);
 }
 
-/** Deuterium fuel for one-way leg. */
+/** Deuterium fuel for one-way leg. `fuelMult` is applied before rounding up. */
 export function fuelCostOneWay(
   origin: Coordinates,
   target: Coordinates,
   ships: FleetShips,
+  fuelMult = 1,
 ): number {
   const distance = Math.max(1, coordDistance(origin, target));
   let fuel = 0;
   for (const id of SHIP_ORDER) {
     fuel += (ships[id] ?? 0) * SHIPS[id].fuelPerDistance * distance;
   }
-  return Math.max(1, Math.ceil(fuel));
+  const mult = fuelMult > 0 ? fuelMult : 1;
+  return Math.max(1, Math.ceil(fuel * mult));
 }

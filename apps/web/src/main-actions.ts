@@ -101,6 +101,8 @@ export {
   ensureAllianceRecruitingDirectory,
   doSetAllianceClass,
   doSetAllianceRole,
+  doDonateAlliance,
+  doBuyAllianceResearch,
   doShareAllianceIntel,
   doUpsertAllianceMarker,
   fleetStrikeTarget,

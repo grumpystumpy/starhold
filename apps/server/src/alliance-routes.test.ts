@@ -376,3 +376,145 @@ describe("alliance request routes", () => {
     assert.equal(pageRow?.applicationNote, "Say hi");
   });
 });
+
+describe("alliance treasury and research routes", () => {
+  beforeEach(() => {
+    resetMemoryAccounts();
+    resetMemoryUniverse();
+    delete process.env.VERCEL;
+    delete process.env.SESSION_SECRET;
+  });
+
+  async function join(name: string): Promise<string> {
+    const app = createApp();
+    const res = await app.request("/api/join", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { player: { id: string }; planet: { id: string } };
+    return body.player.id;
+  }
+
+  it("donates for a member and rejects a non-member and a short planet", async () => {
+    const app = createApp();
+    const leader = await join("VaultLead");
+    const outsider = await join("VaultOut");
+    const created = await app.request("/api/alliance/create", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ playerId: leader, name: "Vault Route", tag: "vlt" }),
+    });
+    assert.equal(created.status, 200);
+    const createdBody = (await created.json()) as {
+      planet: { id: string; resources: { metal: number } };
+      alliance: { treasury: { metal: number } };
+    };
+    const planetId = createdBody.planet.id;
+    const metal = createdBody.planet.resources.metal;
+    const outsiderView = await (
+      await app.request(`/api/alliance?playerId=${encodeURIComponent(outsider)}`)
+    ).json() as { planet: { id: string } };
+
+    const denied = await app.request("/api/alliance/donate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        playerId: outsider,
+        planetId: outsiderView.planet.id,
+        metal: 10,
+        crystal: 0,
+        deuterium: 0,
+      }),
+    });
+    assert.equal(denied.status, 400);
+
+    const short = await app.request("/api/alliance/donate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        playerId: leader,
+        planetId,
+        metal: metal + 100,
+        crystal: 0,
+        deuterium: 0,
+      }),
+    });
+    assert.equal(short.status, 400);
+    const afterShort = (await (
+      await app.request(`/api/alliance?playerId=${encodeURIComponent(leader)}`)
+    ).json()) as { alliance: { treasury: { metal: number } } };
+    assert.equal(afterShort.alliance.treasury.metal, 0);
+
+    const paid = await app.request("/api/alliance/donate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        playerId: leader,
+        planetId,
+        metal: 10,
+        crystal: 0,
+        deuterium: 0,
+      }),
+    });
+    assert.equal(paid.status, 200);
+    const paidBody = (await paid.json()) as {
+      alliance: {
+        treasury: { metal: number };
+        donations: Array<{ metal: number }>;
+      };
+      planet: { resources: { metal: number } };
+    };
+    assert.equal(paidBody.alliance.treasury.metal, 10);
+    assert.equal(paidBody.alliance.donations[0]?.metal, 10);
+    assert.ok(paidBody.planet.resources.metal < metal + 1);
+  });
+
+  it("rejects member research buys and a treasury that cannot pay", async () => {
+    const app = createApp();
+    const leader = await join("LabLead");
+    const member = await join("LabMem");
+    const created = await app.request("/api/alliance/create", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ playerId: leader, name: "Lab Route", tag: "lbr" }),
+    });
+    const allianceId = ((await created.json()) as { alliance: { id: string } }).alliance.id;
+    assert.equal(
+      (await app.request("/api/alliance/join", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ playerId: member, allianceId }),
+      })).status,
+      200,
+    );
+    const memberBuy = await app.request("/api/alliance/research/buy", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ playerId: member, researchId: "allianceWeapons" }),
+    });
+    assert.equal(memberBuy.status, 400);
+    const unknown = await app.request("/api/alliance/research/buy", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ playerId: leader, researchId: "notAResearch" }),
+    });
+    assert.equal(unknown.status, 400);
+    const broke = await app.request("/api/alliance/research/buy", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ playerId: leader, researchId: "allianceWeapons" }),
+    });
+    assert.equal(broke.status, 400);
+    const view = (await (
+      await app.request(`/api/alliance?playerId=${encodeURIComponent(leader)}`)
+    ).json()) as {
+      alliance: { researchRows: Array<{ id: string; level: number; canBuy: boolean }> };
+    };
+    const weapons = view.alliance.researchRows.find((row) => row.id === "allianceWeapons");
+    assert.equal(weapons?.level, 0);
+    assert.equal(weapons?.canBuy, false);
+  });
+});
+

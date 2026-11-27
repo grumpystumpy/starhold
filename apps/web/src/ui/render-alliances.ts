@@ -3,14 +3,18 @@ import {
   ALLIANCE_CLASS_BONUSES,
   ALLIANCE_CLASS_ORDER,
   ALLIANCE_RECRUITMENT_BLURB_MAX,
+  ALLIANCE_RESEARCH,
+  ALLIANCE_RESEARCH_ORDER,
   DEFENSES,
   SHIPS,
+  allianceResearchNextCost,
   type AllianceClassId,
   type AllianceGalaxyMarker,
   type AllianceIntelStamp,
   type AllianceJoinMode,
   type AllianceListEntry,
   type AllianceRecruitingEntry,
+  type AllianceResearchView,
   type AllianceRole,
   type PlayerView,
 } from "@starhold/game";
@@ -45,6 +49,113 @@ function intelSnapshotText(stamp: AllianceIntelStamp): string {
   const defenses = stockLine(snap.defenses, DEFENSES);
   if (defenses) bits.push(defenses);
   return bits.join(" · ");
+}
+
+function researchRowsFor(view: PlayerView): AllianceResearchView[] {
+  const alliance = view.alliance;
+  if (!alliance) return [];
+  if (alliance.researchRows && alliance.researchRows.length > 0) {
+    return alliance.researchRows;
+  }
+  const officer = canModerate(alliance.myRole);
+  return ALLIANCE_RESEARCH_ORDER.map((id) => {
+    const spec = ALLIANCE_RESEARCH[id];
+    const nextCost = allianceResearchNextCost(0);
+    return {
+      id,
+      name: spec.name,
+      category: spec.category,
+      level: 0,
+      bonusText:
+        spec.mode === "fuel"
+          ? `Fuel ×1`
+          : `+0% ${spec.appliesTo}`,
+      nextCost,
+      canBuy: false,
+      blockedReason: officer
+        ? "Treasury cannot pay this cost."
+        : "Only the Leader or an Officer can buy.",
+    };
+  });
+}
+
+function treasurySection(view: PlayerView, busy: boolean): string {
+  const alliance = view.alliance;
+  if (!alliance) return "";
+  const treasury = alliance.treasury ?? { metal: 0, crystal: 0, deuterium: 0 };
+  const donations = (alliance.donations ?? []).slice(0, 10);
+  const planets = view.ownedPlanets ?? [];
+  const planetOptions = planets
+    .map(
+      (planet) =>
+        `<option value="${escapeAttr(planet.id)}"${planet.isActive ? " selected" : ""}>${escapeHtml(planet.name)} · ${fmtCompact(planet.resources.metal)}m ${fmtCompact(planet.resources.crystal)}c ${fmtCompact(planet.resources.deuterium)}d</option>`,
+    )
+    .join("");
+  const donationLines = donations.length
+    ? donations
+        .map(
+          (row) =>
+            `<li data-testid="alliance-donation-${escapeAttr(String(row.at))}-${escapeAttr(row.playerId)}">${escapeHtml(row.name)} · ${fmt(row.metal)}m ${fmt(row.crystal)}c ${fmt(row.deuterium)}d</li>`,
+        )
+        .join("")
+    : `<li class="hint">No donations yet.</li>`;
+  return `
+    <section class="alliance-section" data-testid="alliance-treasury">
+      <h3>Treasury</h3>
+      <p class="hint" data-testid="alliance-treasury-balances">
+        <span data-testid="alliance-treasury-metal">Metal ${fmt(treasury.metal)}</span>
+        · <span data-testid="alliance-treasury-crystal">Crystal ${fmt(treasury.crystal)}</span>
+        · <span data-testid="alliance-treasury-deuterium">Deuterium ${fmt(treasury.deuterium)}</span>
+      </p>
+      <form id="alliance-donate-form" class="alliance-form alliance-donate-form" data-testid="alliance-donate-form">
+        <label>Planet
+          <select name="alliance-donate-planet" data-testid="alliance-donate-planet" ${busy || planets.length === 0 ? "disabled" : ""}>
+            ${planetOptions || `<option value="">No planet</option>`}
+          </select>
+        </label>
+        <label>Metal
+          <input type="number" name="alliance-donate-metal" data-testid="alliance-donate-metal" min="0" step="1" value="0" ${busy ? "disabled" : ""} />
+        </label>
+        <label>Crystal
+          <input type="number" name="alliance-donate-crystal" data-testid="alliance-donate-crystal" min="0" step="1" value="0" ${busy ? "disabled" : ""} />
+        </label>
+        <label>Deuterium
+          <input type="number" name="alliance-donate-deuterium" data-testid="alliance-donate-deuterium" min="0" step="1" value="0" ${busy ? "disabled" : ""} />
+        </label>
+        <button type="submit" data-testid="alliance-donate-btn" ${busy ? "disabled" : ""}>Donate</button>
+      </form>
+      <p class="hint">Donations are final. There is no withdrawal.</p>
+      <ul class="alliance-roster" data-testid="alliance-donations">${donationLines}</ul>
+    </section>`;
+}
+
+function researchSection(view: PlayerView, busy: boolean): string {
+  const alliance = view.alliance;
+  if (!alliance) return "";
+  const officer = canModerate(alliance.myRole);
+  const rows = researchRowsFor(view)
+    .map((row) => {
+      const cost = `${fmt(row.nextCost.metal)}m ${fmt(row.nextCost.crystal)}c ${fmt(row.nextCost.deuterium)}d`;
+      const buy = officer
+        ? `<button type="button" data-alliance-research-buy="${escapeAttr(row.id)}" data-testid="alliance-research-buy-${escapeAttr(row.id)}" ${busy || !row.canBuy ? "disabled" : ""}>Buy</button>`
+        : "";
+      const reason = row.blockedReason
+        ? `<span class="hint" data-testid="alliance-research-blocked-${escapeAttr(row.id)}">${escapeHtml(row.blockedReason)}</span>`
+        : "";
+      return `<li class="alliance-research-row" data-testid="alliance-research-${escapeAttr(row.id)}">
+        <span><strong>${escapeHtml(row.name)}</strong> · ${escapeHtml(row.category)} · level ${fmt(row.level)}</span>
+        <span data-testid="alliance-research-bonus-${escapeAttr(row.id)}">${escapeHtml(row.bonusText)}</span>
+        <span data-testid="alliance-research-cost-${escapeAttr(row.id)}">Next ${cost}</span>
+        ${buy}${reason}
+      </li>`;
+    })
+    .join("");
+  return `
+    <section class="alliance-section" data-testid="alliance-research">
+      <h3>Research</h3>
+      <p class="hint">Each level is instant. Cost rises. There is no max level. Ships only.</p>
+      <ul class="alliance-roster">${rows}</ul>
+    </section>`;
 }
 
 function chatSection(view: PlayerView, busy: boolean): string {
@@ -555,6 +666,8 @@ export function alliancesPageHtml(
       ${requestsHtml(view, busy)}
       ${relationsHtml(view, busy)}
       ${allianceClassSection(alliance, busy)}
+      ${treasurySection(view, busy)}
+      ${researchSection(view, busy)}
       ${chatSection(view, busy)}
       ${intelSection(view, busy)}
       ${markersSection(view, busy)}

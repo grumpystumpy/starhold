@@ -48,6 +48,8 @@ import {
   deleteFleetPreset,
   discoverMiniPlanet,
   disbandAlliance,
+  donateToAlliance,
+  buyAllianceResearch,
   empirePoints,
   emptyCategoryHighscores,
   emptyDefenses,
@@ -57,6 +59,7 @@ import {
   inviteToAlliance,
   isAllianceJoinMode,
   isAllianceClassId,
+  isAllianceResearchId,
   isAllianceRole,
   isPlayerClassId,
   joinAlliance,
@@ -168,6 +171,14 @@ function marketMutation(
   );
   if (note) market.note = note;
   return { ...view, market };
+}
+
+function readDonateAmount(value: unknown): number | null {
+  if (value == null) return 0;
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+    return null;
+  }
+  return value;
 }
 
 function allowedOrigins(): Set<string> {
@@ -1659,6 +1670,60 @@ export function createApp(): Hono {
       raw === null || raw === "" ? null : raw;
     return withUniverse((universe) => {
       const result = setAllianceClass(universe, body.playerId!, classId);
+      if (!result.ok) return c.json({ error: result.error }, 400);
+      return c.json(playerView(universe, body.playerId!));
+    }, { playerIds: [body.playerId] });
+  });
+
+  app.post("/api/alliance/donate", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      playerId?: string;
+      planetId?: string;
+      metal?: unknown;
+      crystal?: unknown;
+      deuterium?: unknown;
+    };
+    if (!body.playerId || !body.planetId) {
+      return c.json({ error: "playerId and planetId required." }, 400);
+    }
+    const metal = readDonateAmount(body.metal);
+    const crystal = readDonateAmount(body.crystal);
+    const deuterium = readDonateAmount(body.deuterium);
+    if (metal == null || crystal == null || deuterium == null) {
+      return c.json(
+        { error: "Donation amounts must be non-negative whole numbers." },
+        400,
+      );
+    }
+    return withUniverse((universe) => {
+      const result = donateToAlliance(
+        universe,
+        body.playerId!,
+        body.planetId!,
+        { metal, crystal, deuterium },
+      );
+      if (!result.ok) return c.json({ error: result.error }, 400);
+      return c.json(playerView(universe, body.playerId!));
+    }, { playerIds: [body.playerId] });
+  });
+
+  app.post("/api/alliance/research/buy", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      playerId?: string;
+      researchId?: string;
+    };
+    if (!body.playerId || !body.researchId) {
+      return c.json({ error: "playerId and researchId required." }, 400);
+    }
+    if (!isAllianceResearchId(body.researchId)) {
+      return c.json({ error: "Unknown alliance research." }, 400);
+    }
+    return withUniverse((universe) => {
+      const result = buyAllianceResearch(
+        universe,
+        body.playerId!,
+        body.researchId!,
+      );
       if (!result.ok) return c.json({ error: result.error }, 400);
       return c.json(playerView(universe, body.playerId!));
     }, { playerIds: [body.playerId] });

@@ -370,6 +370,7 @@ export function resolveFleetArrival(
       fleet.ownerPlayerId,
       origin.id,
       fleet.targetPlanetId,
+      now,
     );
     const returnSecs = flightSecondsOneWay(
       fleet.targetCoords,
@@ -443,8 +444,9 @@ export function resolveFleetArrival(
 export function fleetCargoCapacityForHarvest(
   ships: FleetShips,
   cargoHoldLevel = 0,
+  cargoMult = 1,
 ): number {
-  return fleetCargoCapacity(ships, cargoHoldLevel);
+  return fleetCargoCapacity(ships, cargoHoldLevel, cargoMult);
 }
 
 export function advanceFleets(universe: UniverseState, now: number): void {

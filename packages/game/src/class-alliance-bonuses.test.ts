@@ -7,6 +7,7 @@ import {
 import {
   buildingUpgradeCost,
   classBonuses,
+  allianceBonusesForPlayer,
   effectiveFieldsCap,
   empireExpeditionCap,
   maxExpeditions,
@@ -793,5 +794,43 @@ describe("alliance classes", () => {
       194,
     );
     assert.equal(next.planets[colony.id]!.fieldsCap, 144);
+  });
+
+  it("multiplies alliance research into the class weapon, shield, and speed bonuses", () => {
+    const universe = createUniverse("research-stack", 1);
+    const now = 12_000_000;
+    const founder = joinUniverse(universe, "Stack", now);
+    assert.equal(
+      createAlliance(universe, founder.player.id, "Stack Pact", "STK", "open", now).ok,
+      true,
+    );
+    assert.equal(
+      setAllianceClass(universe, founder.player.id, "destroyer", now + 1).ok,
+      true,
+    );
+    const alliance = universe.alliances![founder.player.allianceId!]!;
+    alliance.research = {
+      allianceWeapons: 10,
+      allianceShields: 10,
+      allianceArmor: 10,
+      allianceDrives: 10,
+      allianceCargo: 10,
+      allianceFuel: 10,
+    };
+    const bonuses = allianceBonusesForPlayer(universe, founder.player.id, now + 2);
+    assert.equal(bonuses.shipWeapon, 1 * 1.1);
+    assert.equal(bonuses.shipShield, 1.05 * 1.1);
+    assert.equal(bonuses.fleetSpeed, 1.05 * 1.1);
+    assert.equal(bonuses.shipArmor, 1.1);
+    assert.equal(bonuses.cargoMult, 1.2);
+    assert.ok(Math.abs(bonuses.fuelMult - 1 / 1.2) < 1e-12);
+    assert.equal(leaveAlliance(universe, founder.player.id, now + 3).ok, true);
+    const left = allianceBonusesForPlayer(universe, founder.player.id, now + 4);
+    assert.equal(left.shipWeapon, 1);
+    assert.equal(left.shipShield, 1);
+    assert.equal(left.fleetSpeed, 1);
+    assert.equal(left.shipArmor, 1);
+    assert.equal(left.cargoMult, 1);
+    assert.equal(left.fuelMult, 1);
   });
 });

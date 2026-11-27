@@ -359,20 +359,9 @@ export function fleetComposer(
 
   const sampleShips = normalizeFleetShips({ scout: 1 });
   const sampleTarget = rivals[0]?.coords ?? view.planet.coords;
-  const sampleEta = flightSecondsOneWay(
-    view.planet.coords,
-    sampleTarget,
-    sampleShips,
-    view.universe.fleetSpeed ?? view.universe.speed,
-    view.player.research.combustionDrive ?? 0,
-    undefined,
-    view.player.research.fleetSpeedTech ?? 0,
-  );
-  const sampleFuel = fuelCostOneWay(
-    view.planet.coords,
-    sampleTarget,
-    sampleShips,
-  );
+  const sample = flightPreview(view, sampleShips, sampleTarget, 100);
+  const sampleEta = sample.eta ?? 0;
+  const sampleFuel = sample.fuel ?? 0;
   const vacationOn = isVacationMode(view.player);
   const vacationReason = "Vacation mode is on. New fleets cannot launch.";
   const step: FleetStep = draft?.step === 2 ? 2 : 1;
@@ -752,19 +741,33 @@ function targetKind(mission: MissionType, selected: string, label: string): stri
   return "coordinates";
 }
 
-function flightPreview(
+function allianceFlightMods(view: PlayerView): {
+  fleetSpeed: number;
+  cargoMult: number;
+  fuelMult: number;
+} {
+  return {
+    fleetSpeed: view.alliance?.flight?.fleetSpeed ?? 1,
+    cargoMult: view.alliance?.flight?.cargoMult ?? 1,
+    fuelMult: view.alliance?.flight?.fuelMult ?? 1,
+  };
+}
+
+export function flightPreview(
   view: PlayerView,
   counts: FleetDraft["counts"],
   destination: Coordinates | null,
   speedPercent: number,
 ): { eta: number | null; fuel: number | null; cap: number } {
   const ships = normalizeFleetShips(counts);
+  const mods = allianceFlightMods(view);
   const cap = fleetCargoCapacity(
     ships,
     view.player.research.cargoHoldTech ?? 0,
+    mods.cargoMult,
   );
   if (!destination) return { eta: null, fuel: null, cap };
-  const fleetSpeed = view.universe.fleetSpeed ?? view.universe.speed;
+  const fleetSpeed = (view.universe.fleetSpeed ?? view.universe.speed) * mods.fleetSpeed;
   const baseEta = flightSecondsOneWay(
     view.planet.coords,
     destination,
@@ -774,7 +777,12 @@ function flightPreview(
     undefined,
     view.player.research.fleetSpeedTech ?? 0,
   );
-  const baseFuel = fuelCostOneWay(view.planet.coords, destination, ships);
+  const baseFuel = fuelCostOneWay(
+    view.planet.coords,
+    destination,
+    ships,
+    mods.fuelMult,
+  );
   const pct = clampFleetSpeed(speedPercent);
   return {
     eta: Math.max(1, Math.round(baseEta * (100 / pct))),

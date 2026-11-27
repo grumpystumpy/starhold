@@ -1256,6 +1256,30 @@ export async function setAllianceClassRequest(
   return parse<PlayerView>(res);
 }
 
+export async function donateAllianceRequest(
+  playerId: string,
+  input: { planetId: string; metal: number; crystal: number; deuterium: number },
+): Promise<PlayerView> {
+  const res = await credFetch("/api/alliance/donate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ playerId, ...input }),
+  });
+  return parse<PlayerView>(res);
+}
+
+export async function buyAllianceResearchRequest(
+  playerId: string,
+  researchId: string,
+): Promise<PlayerView> {
+  const res = await credFetch("/api/alliance/research/buy", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ playerId, researchId }),
+  });
+  return parse<PlayerView>(res);
+}
+
 async function allianceDiplomacyRequest(
   path: string,
   playerId: string,
