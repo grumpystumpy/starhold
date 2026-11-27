@@ -154,10 +154,22 @@ export interface HallOfShameEntry {
   lostValue: number;
 }
 
+/** One finished war on the highscore hall. Built from alliance pastWars. */
+export interface GreatestWarEntry {
+  rank: number;
+  warId: string;
+  tags: string[];
+  destroyed: number;
+  battles: number;
+  endedAt: number;
+}
+
 export interface HighscoreCache {
   rows: HighscoreEntry[];
   hallOfFame: HallOfFameEntry[];
   hallOfShame: HallOfShameEntry[];
+  /** Top finished wars. Missing on older boards — the page renders nothing. */
+  hallOfWars?: GreatestWarEntry[];
 }
 
 export interface EspionageReport {
@@ -327,6 +339,123 @@ export interface AllianceFlightMods {
   shipArmor: number;
 }
 
+export interface WarScore {
+  destroyed: number;
+  lost: number;
+  battles: number;
+  wins: number;
+}
+
+/** One side of a scored war. The lead alliance never changes. */
+export interface WarSide {
+  leadAllianceId: string;
+  allianceIds: string[];
+  joinedAt: Record<string, number>;
+  score: Record<string, WarScore>;
+}
+
+export interface AllianceWarJoinRequest {
+  allianceId: string;
+  side: "a" | "b";
+  requestedAt: number;
+}
+
+/** Optional scored-war record. Older saves omit `universe.wars`. */
+export interface AllianceWar {
+  id: string;
+  startedAt: number;
+  endsAt: number;
+  sides: { a: WarSide; b: WarSide };
+  pendingJoins?: AllianceWarJoinRequest[];
+  /** Combat reports that added a score. Past-war rows copy this. */
+  scoredReports?: number;
+  /** Times each alliance's capital was taken by the other side. */
+  capitalLosses?: Record<string, number>;
+}
+
+export interface AllianceWarAftermath {
+  lastWarEndedAt?: number;
+  declareCooldownUntil?: number;
+  immuneUntil?: number;
+  defeatedUntil?: number;
+  membershipLockUntil?: number;
+  truceWith?: { allianceId: string; until: number }[];
+}
+
+export interface AlliancePastWar {
+  warId: string;
+  enemyTags: string[];
+  startedAt: number;
+  endedAt: number;
+  sideDestroyed: number;
+  enemyDestroyed: number;
+  battles: number;
+  result: "win" | "loss" | "tie";
+  reason: "time" | "surrender";
+  spoils?: Resources;
+  capitalLosses: number;
+}
+
+export interface AllianceWarCapital {
+  planetId: string;
+  lockedName: string;
+  designatedAt: number;
+}
+
+export interface AllianceWarSideView {
+  leadAllianceId: string;
+  leadTag: string;
+  alliances: { id: string; tag: string; name: string }[];
+  destroyed: number;
+  battles: number;
+  wins: number;
+  capital: { tag: string; name: string; coords: Coordinates } | null;
+  capitalLosses: number;
+  standing: "Leading" | "Trailing" | "Tied";
+}
+
+export interface AllianceWarJoinView {
+  allianceId: string;
+  tag: string;
+  name: string;
+  side: "a" | "b";
+  requestedAt: number;
+  napWarning: string | null;
+}
+
+export interface AllianceWarCardView {
+  warId: string;
+  endsAt: number;
+  startedAt: number;
+  sideA: AllianceWarSideView;
+  sideB: AllianceWarSideView;
+  canSurrender: boolean;
+  surrenderNote: string | null;
+  canJoinA: boolean;
+  canJoinB: boolean;
+  joinNapWarning: string | null;
+  joinBlockedReason: string | null;
+  pendingJoins: AllianceWarJoinView[];
+}
+
+export interface AllianceWarAftermathView {
+  declareCooldownUntil: number | null;
+  immuneUntil: number | null;
+  researchPenaltyUntil: number | null;
+  membershipLockUntil: number | null;
+  truce: { allianceId: string; tag: string; until: number }[];
+}
+
+export interface AllianceWarCapitalView {
+  planetId: string | null;
+  lockedName: string | null;
+  coords: Coordinates | null;
+  speedMult: number;
+  canDesignate: boolean;
+  blockedReason: string | null;
+  choices: { planetId: string; name: string; coords: Coordinates }[];
+}
+
 /** Read-only copy of a spy outcome at the moment it was shared. */
 export interface AllianceIntelSnapshot {
   detail: number;
@@ -416,6 +545,17 @@ export interface AllianceRecord {
   donations?: AllianceDonation[];
   /** Research id → level. Missing means every level is 0. No max level. */
   research?: Partial<Record<AllianceResearchId, number>>;
+  /** Set when a scored war ends. Missing means no cooldown, lock, truce, or penalty. */
+  warAftermath?: AllianceWarAftermath;
+  /** Newest finished wars first, capped at WAR_PAST_WARS_CAP. */
+  pastWars?: AlliancePastWar[];
+  /** Mini planet designated as this alliance's war capital. */
+  warCapital?: AllianceWarCapital;
+  /**
+   * Set when a capital is lost during a war. Blocks a replacement until the war ends.
+   * Missing means the alliance may still designate one.
+   */
+  warCapitalVacated?: boolean;
 }
 
 export interface AllianceMemberView {
@@ -459,6 +599,14 @@ export interface AllianceView {
   researchRows?: AllianceResearchView[];
   /** Alliance class × research. Composer speed, cargo, and fuel use this. */
   flight?: AllianceFlightMods;
+  /** Active wars, including ones this alliance can still join. */
+  wars?: AllianceWarCardView[];
+  /** Cooldown, immunity, research cut, truce, and membership lock. */
+  warAftermath?: AllianceWarAftermathView;
+  /** Designate or inspect the war capital. */
+  warCapital?: AllianceWarCapitalView;
+  /** Newest finished wars first. */
+  pastWars?: AlliancePastWar[];
 }
 
 export interface AllianceRelationView {
@@ -525,7 +673,8 @@ export type EventLogKind =
   | "buildComplete"
   | "fleetReturn"
   | "raidAlert"
-  | "miniNearby";
+  | "miniNearby"
+  | "warEnded";
 
 export interface EventLogEntry {
   id: string;
@@ -998,6 +1147,11 @@ export interface UniverseState {
   miniPlanetIds?: string[];
   /** Alliances keyed by id (lazy; no tick). */
   alliances?: Record<string, AllianceRecord>;
+  /**
+   * Scored wars keyed by id. Missing on older saves.
+   * An active war relation with no record is adopted on the next alliance write.
+   */
+  wars?: Record<string, AllianceWar>;
   /** Active ACS / Joint Strike groups (lazy resolve on tick). */
   acsGroups?: Record<string, AcsGroup>;
   /** Sealed monthly snapshots. Absent until the first month roll. */
@@ -1253,6 +1407,8 @@ export interface PlayerView {
   allianceHighscores?: AllianceRankEntry[];
   hallOfFame?: HallOfFameEntry[];
   hallOfShame?: HallOfShameEntry[];
+  /** Present only on a highscore read. A missing field renders nothing. */
+  hallOfWars?: GreatestWarEntry[];
   galaxy: GalaxyView;
   /**
    * This commander's scanner moons. Set only on a Galaxy page state read.

@@ -602,6 +602,137 @@ function relationsHtml(view: PlayerView, busy: boolean): string {
   return `<h3>Relations</h3>${list}${form}`;
 }
 
+function warCardsHtml(view: PlayerView, busy: boolean): string {
+  const cards = view.alliance?.wars ?? [];
+  if (!cards.length) return "";
+  return cards
+    .map((war) => {
+      const side = (row: (typeof cards)[number]["sideA"]) =>
+        `<div class="alliance-war-side">
+          <strong>${escapeHtml(row.standing)}</strong>
+          ${row.alliances.map((item) => `<span>[${escapeHtml(item.tag)}] ${escapeHtml(item.name)}</span>`).join(" ")}
+          <span>${fmtCompact(row.destroyed)} destroyed · ${fmt(row.battles)} battles</span>
+          <span>${
+            row.capital
+              ? `Capital [${escapeHtml(row.capital.tag)}] ${escapeHtml(row.capital.name)} ${fmtCoords(row.capital.coords)} · losses ${fmt(row.capitalLosses)}`
+              : "No capital"
+          }</span>
+        </div>`;
+      const joins = war.pendingJoins
+        .map(
+          (row) =>
+            `<p>${escapeHtml(row.name)} [${escapeHtml(row.tag)}] wants side ${escapeHtml(row.side)}${row.napWarning ? ` · ${escapeHtml(row.napWarning)}` : ""}
+              <button type="button" data-war-join-accept="${escapeAttr(war.warId)}" data-war-join-alliance="${escapeAttr(row.allianceId)}" ${busy ? "disabled" : ""}>Accept</button>
+              <button type="button" data-war-join-reject="${escapeAttr(war.warId)}" data-war-join-alliance="${escapeAttr(row.allianceId)}" ${busy ? "disabled" : ""}>Reject</button>
+            </p>`,
+        )
+        .join("");
+      return `<article class="alliance-war-card" data-testid="alliance-war-${escapeAttr(war.warId)}">
+        <h3>War</h3>
+        <p class="hint">Ends ${escapeHtml(new Date(war.endsAt).toISOString().slice(0, 10))}</p>
+        ${side(war.sideA)}
+        ${side(war.sideB)}
+        ${joins}
+        ${
+          war.canSurrender
+            ? `<button type="button" data-war-surrender="${escapeAttr(war.warId)}" data-war-surrender-note="${escapeAttr(war.surrenderNote ?? "")}" ${busy ? "disabled" : ""}>Surrender</button>`
+            : ""
+        }
+        ${
+          war.joinNapWarning
+            ? `<p class="hint">${escapeHtml(war.joinNapWarning)}</p>`
+            : ""
+        }
+        ${
+          war.canJoinA
+            ? `<button type="button" data-war-join="a" data-war-id="${escapeAttr(war.warId)}" ${busy ? "disabled" : ""}>Join A</button>`
+            : ""
+        }
+        ${
+          war.canJoinB
+            ? `<button type="button" data-war-join="b" data-war-id="${escapeAttr(war.warId)}" ${busy ? "disabled" : ""}>Join B</button>`
+            : ""
+        }
+        ${
+          war.joinBlockedReason
+            ? `<p class="hint">${escapeHtml(war.joinBlockedReason)}</p>`
+            : ""
+        }
+      </article>`;
+    })
+    .join("");
+}
+
+function warAftermathHtml(view: PlayerView): string {
+  const row = view.alliance?.warAftermath;
+  if (!row) return "";
+  const active = Boolean(
+    row.declareCooldownUntil ||
+      row.immuneUntil ||
+      row.researchPenaltyUntil ||
+      row.membershipLockUntil ||
+      row.truce.length,
+  );
+  if (!active) return "";
+  const date = (ms: number | null) =>
+    ms == null ? "" : escapeHtml(new Date(ms).toISOString().slice(0, 10));
+  const truce =
+    row.truce.length === 0
+      ? ""
+      : row.truce
+          .map((item) => `[${escapeHtml(item.tag)}] until ${date(item.until)}`)
+          .join(", ");
+  return `<section class="alliance-section alliance-war-aftermath" data-testid="alliance-war-aftermath">
+    <h3>After the war</h3>
+    <p class="hint">${row.declareCooldownUntil ? `Declare cooldown until ${date(row.declareCooldownUntil)}. ` : ""}${row.immuneUntil ? `Immune until ${date(row.immuneUntil)}. ` : ""}${row.researchPenaltyUntil ? `Research -25% until ${date(row.researchPenaltyUntil)}. ` : ""}${row.membershipLockUntil ? `Membership locked until ${date(row.membershipLockUntil)}. ` : ""}${truce ? `Truce ${truce}.` : "No active truce."}</p>
+  </section>`;
+}
+
+function warCapitalHtml(view: PlayerView, busy: boolean): string {
+  const capital = view.alliance?.warCapital;
+  if (!capital) return "";
+  const choices = capital.choices
+    .map(
+      (choice) =>
+        `<option value="${escapeAttr(choice.planetId)}">${escapeHtml(choice.name)} ${fmtCoords(choice.coords)}</option>`,
+    )
+    .join("");
+  return `<section class="alliance-section alliance-war-capital" data-testid="alliance-war-capital">
+    <h3>War capital</h3>
+    <p class="hint">${
+      capital.lockedName
+        ? `${escapeHtml(capital.lockedName)}${capital.coords ? ` ${fmtCoords(capital.coords)}` : ""} · speed ×${capital.speedMult}`
+        : "No war capital"
+    }</p>
+    ${
+      capital.canDesignate
+        ? `<form id="alliance-war-capital-form" class="alliance-form">
+            <select name="alliance-war-capital-planet" data-testid="alliance-war-capital-planet" ${busy ? "disabled" : ""}>
+              <option value="">Choose a mini planet</option>
+              ${choices}
+            </select>
+            <button type="submit" data-testid="alliance-war-capital-set" ${busy ? "disabled" : ""}>Set capital</button>
+          </form>`
+        : capital.blockedReason
+          ? `<p class="hint">${escapeHtml(capital.blockedReason)}</p>`
+          : ""
+    }
+  </section>`;
+}
+
+function pastWarsHtml(view: PlayerView): string {
+  const rows = view.alliance?.pastWars ?? [];
+  const items = rows.length
+    ? `<ul>${rows
+        .map(
+          (row) =>
+            `<li>${escapeHtml(row.result)} vs ${row.enemyTags.map((tag) => `[${escapeHtml(tag)}]`).join(" ")} · ${fmtCompact(row.sideDestroyed)} vs ${fmtCompact(row.enemyDestroyed)} · ${escapeHtml(row.reason)}</li>`,
+        )
+        .join("")}</ul>`
+    : `<p class="hint">No finished wars.</p>`;
+  return `<section class="alliance-section" data-testid="alliance-past-wars"><h3>Past wars</h3>${items}</section>`;
+}
+
 export function alliancesPageHtml(
   view: PlayerView,
   busy: boolean,
@@ -665,6 +796,10 @@ export function alliancesPageHtml(
       ${rosterHtml(view, busy)}
       ${requestsHtml(view, busy)}
       ${relationsHtml(view, busy)}
+      ${warCardsHtml(view, busy)}
+      ${warAftermathHtml(view)}
+      ${warCapitalHtml(view, busy)}
+      ${pastWarsHtml(view)}
       ${allianceClassSection(alliance, busy)}
       ${treasurySection(view, busy)}
       ${researchSection(view, busy)}

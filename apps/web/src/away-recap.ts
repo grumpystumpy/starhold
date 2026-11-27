@@ -120,6 +120,7 @@ export function awayRecapCounts(
         minis += 1;
         break;
       case "buildComplete":
+      case "warEnded":
         break;
       default: {
         const _exhaustive: never = entry.kind;

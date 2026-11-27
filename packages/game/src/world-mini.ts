@@ -1,5 +1,7 @@
 import {
   BUILDING_ORDER,
+  DEFENSE_ORDER,
+  DEFENSES,
   MAP_GALAXIES,
   MAP_SYSTEMS,
   MINI_DESTROY_DEBRIS_FRAC,
@@ -23,6 +25,7 @@ import {
   MINI_SLOT_MIN,
   MINI_SYSTEMS_PER,
   MINI_WORLD_EATER_MIN,
+  WAR_CAPITAL_DRIFT_INTERVAL_MS,
 } from "./catalog.js";
 import {
   buildingUpgradeCost,
@@ -35,6 +38,7 @@ import {
 } from "./formulas.js";
 import { hashSeed } from "./formulas-position.js";
 import { consumeTickBudget } from "./tick-budget.js";
+import { noteWarCapitalLoss } from "./world-alliance-war.js";
 import {
   notePlanetAdded,
   notePlanetMoved,
@@ -471,11 +475,39 @@ export function vacateMiniPlanet(
   universe.planets[planet.id] = planet;
 }
 
+export function defenseStockValue(defenses: PlanetState["defenses"] | undefined): number {
+  let total = 0;
+  for (const id of DEFENSE_ORDER) {
+    const cost = DEFENSES[id].cost;
+    total += (defenses?.[id] ?? 0) * (cost.metal + cost.crystal + cost.deuterium);
+  }
+  return total;
+}
+
+function capitalInvested(planet: PlanetState, defenseCostBefore?: number): number {
+  const buildings = buildingResidualCost(planet);
+  return (
+    buildings.metal +
+    buildings.crystal +
+    buildings.deuterium +
+    (defenseCostBefore ?? defenseStockValue(planet.defenses))
+  );
+}
+
 export function captureMiniPlanet(
   universe: UniverseState,
   attackerPlayerId: string,
   planet: PlanetState,
+  defenseCostBefore?: number,
+  now = Date.now(),
 ): { ok: true } | { ok: false; error: string } {
+  noteWarCapitalLoss(
+    universe,
+    planet.id,
+    attackerPlayerId,
+    capitalInvested(planet, defenseCostBefore),
+    now,
+  );
   const kind = miniKindOf(planet);
   if (
     (kind === "fortress" || kind === "relic") &&
@@ -578,7 +610,19 @@ export function destroyMiniPlanet(
   planet: PlanetState,
   keepFleetId?: string,
   cargoHoldLevel = 0,
+  attackerPlayerId?: string,
+  defenseCostBefore?: number,
+  now = Date.now(),
 ): Resources {
+  if (attackerPlayerId) {
+    noteWarCapitalLoss(
+      universe,
+      planet.id,
+      attackerPlayerId,
+      capitalInvested(planet, defenseCostBefore),
+      now,
+    );
+  }
   const payout: Resources = {
     metal: Math.floor(planet.resources.metal * MINI_DESTROY_RESOURCE_MULT),
     crystal: Math.floor(planet.resources.crystal * MINI_DESTROY_RESOURCE_MULT),
@@ -699,6 +743,9 @@ export function applyMiniPlanetResolve(
       planet,
       fleet.id,
       attacker?.research?.cargoHoldTech ?? 0,
+      fleet.ownerPlayerId,
+      defenseStockValue(report.defensesBefore),
+      report.at,
     );
     reseedMiniAfterDestroy(
       universe,
@@ -793,10 +840,16 @@ export function tickMiniDrift(universe: UniverseState, now: number): void {
     if (budgetHit) break;
     const planet = universe.planets[id];
     if (!planet || !isMiniPlanet(planet)) continue;
+    const capital = Object.values(universe.alliances ?? {}).find(
+      (alliance) => alliance.warCapital?.planetId === id,
+    );
+    const interval = capital
+      ? WAR_CAPITAL_DRIFT_INTERVAL_MS
+      : MINI_DRIFT_INTERVAL_MS;
     const last = planet.lastDriftAt ?? planet.lastTickAt ?? now;
-    if (now - last < MINI_DRIFT_INTERVAL_MS) continue;
+    if (now - last < interval) continue;
 
-    const steps = Math.floor((now - last) / MINI_DRIFT_INTERVAL_MS);
+    const steps = Math.floor((now - last) / interval);
     let system = planet.coords.system;
     let drifted = false;
     let done = 0;
@@ -824,7 +877,7 @@ export function tickMiniDrift(universe: UniverseState, now: number): void {
       drifted = true;
     }
     // Unfinished steps stay due: lastDriftAt only covers steps actually taken.
-    planet.lastDriftAt = last + done * MINI_DRIFT_INTERVAL_MS;
+    planet.lastDriftAt = last + done * interval;
     if (drifted) {
       const prev = { ...planet.coords };
       planet.coords = {
@@ -833,12 +886,16 @@ export function tickMiniDrift(universe: UniverseState, now: number): void {
         slot: planet.coords.slot,
       };
       notePlanetMoved(universe, planet, prev);
-      planet.name = displayNameForKind(
-        miniKindOf(planet),
-        planet.coords.galaxy,
-        planet.coords.system,
-        planet.coords.slot,
-      );
+      if (capital?.warCapital) {
+        planet.name = capital.warCapital.lockedName;
+      } else {
+        planet.name = displayNameForKind(
+          miniKindOf(planet),
+          planet.coords.galaxy,
+          planet.coords.system,
+          planet.coords.slot,
+        );
+      }
     }
     universe.planets[id] = planet;
     if (done < steps) budgetHit = true;
@@ -896,6 +953,13 @@ export function relocateMovingFortress(
   }
   if (planet.ownerPlayerId !== playerId) {
     return { ok: false, error: "You do not own this fortress." };
+  }
+  if (
+    Object.values(universe.alliances ?? {}).some(
+      (alliance) => alliance.warCapital?.planetId === planet.id,
+    )
+  ) {
+    return { ok: false, error: "A war capital cannot be moved." };
   }
   const aimG = Math.floor(targetGalaxy);
   const aimS = Math.floor(targetSystem);

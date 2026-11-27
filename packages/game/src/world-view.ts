@@ -1,4 +1,5 @@
 import { combatHallOfFame, combatHallOfShame } from "./combat-share.js";
+import { greatestWarsHall } from "./world-alliance-war.js";
 import {
   DEEP_SPACE_SLOT,
   MAP_GALAXIES,
@@ -594,6 +595,9 @@ export function playerView(
   const hallOfShame = wantHighscores
     ? (cachedBoard?.hallOfShame ?? combatHallOfShame(universe))
     : [];
+  const hallOfWars = wantHighscores
+    ? (cachedBoard?.hallOfWars ?? greatestWarsHall(universe))
+    : [];
   const achievementRows = cachedBoard?.rows ?? (wantHighscores ? highscores : highscoresBoard(universe));
   const achievementCtx = {
     rank: achievementRows.find((row) => row.playerId === playerId)?.rank ?? null,
@@ -816,6 +820,7 @@ export function playerView(
     allianceHighscores,
     hallOfFame,
     hallOfShame,
+    ...(wantHighscores ? { hallOfWars } : {}),
     galaxy: galaxySlice,
     ...(options?.includeScannerMoons
       ? { scannerMoons: ownScannerMoons(universe, player) }

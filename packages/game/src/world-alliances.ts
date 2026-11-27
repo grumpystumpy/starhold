@@ -53,6 +53,13 @@ import {
   allianceRelationViews,
   clearAllianceDiplomacy,
 } from "./world-alliance-diplomacy.js";
+import {
+  allianceWarAftermathView,
+  allianceWarCapitalView,
+  allianceWarCards,
+  ensureAllianceWars,
+  membershipLockError,
+} from "./world-alliance-war.js";
 import { releasePlayerAcsFleets } from "./world-acs.js";
 import { ensureUniverseShape } from "./world-bootstrap.js";
 
@@ -77,6 +84,16 @@ function playerPointsHint(
 export type AllianceActionResult =
   | { ok: true; requested?: boolean }
   | { ok: false; error: string };
+
+function refuseMembershipLock(
+  universe: UniverseState,
+  allianceId: string,
+  now: number,
+): AllianceActionResult | null {
+  const error = membershipLockError(universe, allianceId, now);
+  if (!error) return null;
+  return { ok: false, error };
+}
 
 function alliancesMap(universe: UniverseState): Record<string, AllianceRecord> {
   if (!universe.alliances) universe.alliances = {};
@@ -399,6 +416,7 @@ export function donateToAlliance(
   now = Date.now(),
 ): AllianceActionResult {
   ensureUniverseShape(universe);
+  ensureAllianceWars(universe, now);
   const metal = amounts.metal ?? 0;
   const crystal = amounts.crystal ?? 0;
   const deuterium = amounts.deuterium ?? 0;
@@ -443,6 +461,7 @@ export function buyAllianceResearch(
   _now = Date.now(),
 ): AllianceActionResult {
   ensureUniverseShape(universe);
+  ensureAllianceWars(universe, _now);
   if (!isAllianceResearchId(researchId)) {
     return { ok: false, error: "Unknown alliance research." };
   }
@@ -602,6 +621,10 @@ export function allianceViewFor(
       fuelMult: bonuses.fuelMult,
       shipArmor: bonuses.shipArmor,
     },
+    wars: allianceWarCards(universe, alliance, myRole, now),
+    warAftermath: allianceWarAftermathView(universe, alliance, now),
+    warCapital: allianceWarCapitalView(universe, alliance, myRole, now),
+    pastWars: alliance.pastWars ?? [],
   };
 }
 
@@ -678,6 +701,7 @@ export function joinAlliance(
 ): AllianceActionResult {
   ensureUniverseShape(universe);
   advanceUniverse(universe, now);
+  ensureAllianceWars(universe, now);
   const player = universe.players[playerId];
   if (!player) return { ok: false, error: "Unknown player." };
   if (player.allianceId) {
@@ -690,6 +714,8 @@ export function joinAlliance(
     alliance = findAllianceByTag(universe, opts.tag);
   }
   if (!alliance) return { ok: false, error: "Alliance not found." };
+  const locked = refuseMembershipLock(universe, alliance.id, now);
+  if (locked) return locked;
   if (memberCount(alliance) >= ALLIANCE_MAX_MEMBERS) {
     return { ok: false, error: "Alliance is full." };
   }
@@ -724,11 +750,14 @@ export function leaveAlliance(
 ): AllianceActionResult {
   ensureUniverseShape(universe);
   advanceUniverse(universe, now);
+  ensureAllianceWars(universe, now);
   const player = universe.players[playerId];
   if (!player) return { ok: false, error: "Unknown player." };
   if (!player.allianceId) {
     return { ok: false, error: "Not in an alliance." };
   }
+  const locked = refuseMembershipLock(universe, player.allianceId, now);
+  if (locked) return locked;
   const alliance = alliancesMap(universe)[player.allianceId];
   if (!alliance || !alliance.members[playerId]) {
     player.allianceId = null;
@@ -767,6 +796,7 @@ export function inviteToAlliance(
 ): AllianceActionResult {
   ensureUniverseShape(universe);
   advanceUniverse(universe, now);
+  ensureAllianceWars(universe, now);
   const player = universe.players[playerId];
   if (!player?.allianceId) {
     return { ok: false, error: "Not in an alliance." };
@@ -774,6 +804,8 @@ export function inviteToAlliance(
   const alliance = alliancesMap(universe)[player.allianceId];
   const me = alliance?.members[playerId];
   if (!alliance || !me) return { ok: false, error: "Not in an alliance." };
+  const locked = refuseMembershipLock(universe, alliance.id, now);
+  if (locked) return locked;
   if (me.role !== "founder" && me.role !== "officer") {
     return { ok: false, error: "Only Founder or Officer can invite." };
   }
@@ -808,6 +840,7 @@ export function kickFromAlliance(
 ): AllianceActionResult {
   ensureUniverseShape(universe);
   advanceUniverse(universe, now);
+  ensureAllianceWars(universe, now);
   if (playerId === targetPlayerId) {
     return { ok: false, error: "Use leave to leave the alliance." };
   }
@@ -821,6 +854,8 @@ export function kickFromAlliance(
   if (!alliance || !me || !target) {
     return { ok: false, error: "Member not found." };
   }
+  const locked = refuseMembershipLock(universe, alliance.id, now);
+  if (locked) return locked;
   if (me.role === "member") {
     return { ok: false, error: "Only Founder or Officer can kick." };
   }
@@ -958,6 +993,7 @@ export function disbandAlliance(
 ): AllianceActionResult {
   ensureUniverseShape(universe);
   advanceUniverse(universe, now);
+  ensureAllianceWars(universe, now);
   const player = universe.players[playerId];
   if (!player?.allianceId) {
     return { ok: false, error: "Not in an alliance." };
@@ -968,6 +1004,8 @@ export function disbandAlliance(
   if (me.role !== "founder") {
     return { ok: false, error: "Only the Founder can disband." };
   }
+  const locked = refuseMembershipLock(universe, alliance.id, now);
+  if (locked) return locked;
   const memberIds = Object.keys(alliance.members);
   clearAllianceRequesters(universe, alliance);
   clearAllianceDiplomacy(universe, alliance.id);
@@ -1004,9 +1042,12 @@ export function approveJoinRequest(
 ): AllianceActionResult {
   ensureUniverseShape(universe);
   advanceUniverse(universe, now);
+  ensureAllianceWars(universe, now);
   const gate = moderatedAlliance(universe, playerId);
   if (!gate.ok) return gate;
   const alliance = gate.alliance;
+  const locked = refuseMembershipLock(universe, alliance.id, now);
+  if (locked) return locked;
   const pending = (alliance.pendingRequests ?? []).some(
     (request) => request.playerId === targetPlayerId,
   );

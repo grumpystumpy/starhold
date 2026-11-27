@@ -4,6 +4,7 @@ import {
   BUILDINGS,
   MINI_BUILDING_ORDER,
   MINI_DRIFT_INTERVAL_MS,
+  WAR_CAPITAL_DRIFT_INTERVAL_MS,
   MINI_IRONWATER_DEUT_MULT,
   MINI_RICH_MINE_MULT,
   MINI_SLOT_MIN,
@@ -24,7 +25,9 @@ import {
 } from "./formulas.js";
 import {
   advanceUniverse,
+  createAlliance,
   createUniverse,
+  designateWarCapital,
   joinUniverse,
   launchFleet,
   queueBuildingUpgrade,
@@ -462,6 +465,28 @@ describe("mini planets (Micah revision)", () => {
     // Drift is stochastic; at least lastDriftAt advanced.
     assert.ok((universe.planets[miniId]!.lastDriftAt ?? 0) > 306_000_000);
     void before;
+  });
+
+  it("drifts a war capital every 12h and keeps the locked name", () => {
+    const universe = createUniverse("War Capital Drift", 8);
+    const now = 306_500_000;
+    const leader = joinUniverse(universe, "Capital Lead", now);
+    assert.equal(createAlliance(universe, leader.player.id, "Drift Pact", "dft", "open", now).ok, true);
+    const miniId = universe.miniPlanetIds![0]!;
+    const mini = universe.planets[miniId]!;
+    mini.ownerPlayerId = leader.player.id;
+    mini.name = "Before lock";
+    mini.lastDriftAt = now;
+    universe.players[leader.player.id]!.planetIds.push(miniId);
+    assert.equal(designateWarCapital(universe, leader.player.id, miniId, now).ok, true);
+    const locked = universe.alliances![leader.player.allianceId!]!.warCapital!.lockedName;
+    tickMiniDrift(universe, now + MINI_DRIFT_INTERVAL_MS);
+    assert.equal(universe.planets[miniId]!.lastDriftAt, now);
+    assert.equal(universe.planets[miniId]!.name, locked);
+    tickMiniDrift(universe, now + WAR_CAPITAL_DRIFT_INTERVAL_MS);
+    assert.ok((universe.planets[miniId]!.lastDriftAt ?? 0) >= now + WAR_CAPITAL_DRIFT_INTERVAL_MS);
+    assert.equal(universe.planets[miniId]!.name, locked);
+    assert.equal(universe.planets[miniId]!.ownerPlayerId, leader.player.id);
   });
 
   it("xp for mini discovery is 10", () => {

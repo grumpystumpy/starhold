@@ -3,6 +3,7 @@ import {
   ALLIANCE_RESEARCH_BASE_COST,
   ALLIANCE_RESEARCH_COST_GROWTH,
   ALLIANCE_RESEARCH_ORDER,
+  WAR_DEFEAT_RESEARCH_FACTOR,
 } from "./catalog.js";
 import type {
   AllianceRecord,
@@ -15,13 +16,16 @@ export function isAllianceResearchId(id: string): id is AllianceResearchId {
 }
 
 /**
- * Scales every alliance-research bonus. This build always returns 1.
- * B7-137 multiplies a loss penalty through this function (0.75 for 7 days).
+ * Scales the bonus portion of every alliance research.
+ * Returns 0.75 while `warAftermath.defeatedUntil` is still in the future.
+ * Class bonuses are not scaled.
  */
 export function allianceResearchFactor(
-  _alliance: AllianceRecord | null | undefined,
-  _now: number,
+  alliance: AllianceRecord | null | undefined,
+  now: number,
 ): number {
+  const until = alliance?.warAftermath?.defeatedUntil ?? 0;
+  if (until > now) return WAR_DEFEAT_RESEARCH_FACTOR;
   return 1;
 }
 

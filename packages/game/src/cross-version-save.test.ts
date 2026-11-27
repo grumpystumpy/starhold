@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { MINI_DRIFT_INTERVAL_MS, SPY_REPORT_TTL_MS, UNIVERSE_SCHEMA_VERSION } from "./catalog.js";
+import { MINI_DRIFT_INTERVAL_MS, SPY_REPORT_TTL_MS, UNIVERSE_SCHEMA_VERSION, WAR_DURATION_MS } from "./catalog.js";
 import { allianceBonusesForPlayer, emptyDefenses, flightSecondsOneWay, fuelCostOneWay, resolveCombat, effectiveCombatResearch } from "./formulas.js";
 import { advanceUniverse, playerStateTickDue } from "./world-arrival.js";
-import { createAlliance, createUniverse, joinUniverse, launchFleet, playerView } from "./world.js";
+import { createAlliance, createUniverse, ensureAllianceWars, joinUniverse, launchFleet, leaveAlliance, playerView } from "./world.js";
 import { migrateOrResetUniverse } from "./world-migrate.js";
 import { galaxyEventDebrisMult, galaxyEventShieldMods } from "./world-galaxy-events.js";
 import { goalsView, utcWeekKey } from "./world-goals.js";
@@ -555,5 +555,83 @@ describe("quiet state tick", () => {
     assert.equal(loaded.universe.fleets[fleetId]!.ships.scout, 1);
     assert.ok(loaded.universe.planets[homeId]!.resources.metal >= metalBefore);
     assert.equal(loaded.universe.planets[homeId]!.buildings.metalMine, mineBefore);
+  });
+
+  it("adopts legacy war tags and loads an alliance with none of the war fields", () => {
+    const now = 9_500_000;
+    const universe = createUniverse("old-war-fields", 1);
+    const alpha = joinUniverse(universe, "OldWarA", now);
+    const beta = joinUniverse(universe, "OldWarB", now + 1);
+    const gamma = joinUniverse(universe, "OldWarC", now + 2);
+    assert.equal(createAlliance(universe, alpha.player.id, "Old War A", "owa", "open", now).ok, true);
+    assert.equal(createAlliance(universe, beta.player.id, "Old War B", "owb", "open", now + 1).ok, true);
+    assert.equal(createAlliance(universe, gamma.player.id, "Old War C", "owc", "open", now + 2).ok, true);
+    const alphaId = alpha.player.allianceId!;
+    const betaId = beta.player.allianceId!;
+    const gammaId = gamma.player.allianceId!;
+    const link = (left: string, right: string, since: number) => {
+      const row = {
+        allianceId: right,
+        kind: "war" as const,
+        status: "active" as const,
+        initiatedBy: alphaId,
+        since,
+      };
+      const back = { ...row, allianceId: left };
+      const leftAlliance = universe.alliances![left]!;
+      const rightAlliance = universe.alliances![right]!;
+      leftAlliance.relations = [...(leftAlliance.relations ?? []), row];
+      rightAlliance.relations = [...(rightAlliance.relations ?? []), back];
+    };
+    link(alphaId, betaId, now - 5_000);
+    link(alphaId, gammaId, now - 1_000);
+    delete universe.wars;
+    for (const id of [alphaId, betaId, gammaId]) {
+      const record = universe.alliances![id]!;
+      delete record.warAftermath;
+      delete record.pastWars;
+      delete record.warCapital;
+      delete record.warCapitalVacated;
+      delete record.treasury;
+      delete record.research;
+    }
+    const loaded = migrateOrResetUniverse(structuredClone(universe));
+    assert.equal(loaded.didReset, false);
+    assert.equal(loaded.universe.wars, undefined);
+    const loadedAlpha = loaded.universe.alliances![alphaId]!;
+    assert.equal(loadedAlpha.warAftermath, undefined);
+    assert.equal(loadedAlpha.pastWars, undefined);
+    assert.equal(loadedAlpha.warCapital, undefined);
+    const bonuses = allianceBonusesForPlayer(loaded.universe, alpha.player.id, now + 5);
+    assert.equal(bonuses.shipWeapon, 1);
+    assert.equal(bonuses.fleetSpeed, 1);
+    assert.equal(bonuses.cargoMult, 1);
+    assert.equal(bonuses.fuelMult, 1);
+    ensureAllianceWars(loaded.universe, now + 10);
+    const wars = Object.values(loaded.universe.wars ?? {});
+    assert.equal(wars.length, 1);
+    assert.equal(wars[0]!.startedAt, now - 5_000);
+    assert.equal(wars[0]!.endsAt, now + 10 + WAR_DURATION_MS);
+    assert.equal(
+      loaded.universe.alliances![alphaId]!.relations?.some((row) => row.allianceId === betaId),
+      true,
+    );
+    assert.equal(
+      loaded.universe.alliances![gammaId]!.pastWars?.[0]?.result,
+      "tie",
+    );
+    assert.equal(loaded.universe.alliances![gammaId]!.warAftermath, undefined);
+    assert.equal(loaded.universe.alliances![gammaId]!.pastWars?.[0]?.spoils, undefined);
+    assert.equal(
+      loaded.universe.players[gamma.player.id]!.eventLog?.some((row) => row.kind === "warEnded") ?? false,
+      false,
+    );
+    const quiet = allianceBonusesForPlayer(loaded.universe, beta.player.id, now + 10);
+    assert.equal(quiet.shipWeapon, 1);
+    assert.equal(quiet.shipArmor, 1);
+    const locked = leaveAlliance(loaded.universe, alpha.player.id, now + 20);
+    assert.equal(locked.ok, false);
+    if (!locked.ok) assert.match(locked.error, /Membership is locked by war until /);
+    assert.equal(loaded.universe.alliances![gammaId]!.warAftermath, undefined);
   });
 });

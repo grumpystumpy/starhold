@@ -228,14 +228,27 @@ describe("alliance request routes", () => {
       body: JSON.stringify({ playerId: beta, allianceId: alphaId }),
     });
     assert.equal(targetCancel.status, 400);
-    assert.equal(
-      (await app.request("/api/alliance/diplomacy/cancel", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ playerId: alpha, allianceId: betaId }),
-      })).status,
-      200,
-    );
+    const declarerCancel = await app.request("/api/alliance/diplomacy/cancel", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ playerId: alpha, allianceId: betaId }),
+    });
+    assert.equal(declarerCancel.status, 400);
+    const warView = (await (
+      await app.request(`/api/alliance?playerId=${alpha}`)
+    ).json()) as { alliance: { wars?: { warId: string }[] } };
+    const warId = warView.alliance.wars?.[0]?.warId ?? "";
+    assert.ok(warId);
+    const surrendered = await app.request("/api/alliance/war/surrender", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ playerId: alpha, warId }),
+    });
+    assert.equal(surrendered.status, 200);
+    const afterSurrender = (await (
+      await app.request(`/api/alliance?playerId=${beta}`)
+    ).json()) as { alliance: { relations?: unknown[] } };
+    assert.deepEqual(afterSurrender.alliance.relations ?? [], []);
 
     assert.equal(
       (await app.request("/api/alliance/diplomacy/nap", {
@@ -258,12 +271,22 @@ describe("alliance request routes", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ playerId: alpha }),
     });
-    assert.equal(disbanded.status, 200);
-    const betaView = await app.request(`/api/alliance?playerId=${beta}`);
-    const betaBody = (await betaView.json()) as {
-      alliance: { relations?: unknown[] } | null;
-    };
-    assert.deepEqual(betaBody.alliance?.relations ?? [], []);
+    assert.equal(disbanded.status, 400);
+    const fresh = await join("Unlocked");
+    const freshAlliance = await app.request("/api/alliance/create", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ playerId: fresh, name: "Free Ring", tag: "free" }),
+    });
+    assert.equal(freshAlliance.status, 200);
+    assert.equal(
+      (await app.request("/api/alliance/disband", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ playerId: fresh }),
+      })).status,
+      200,
+    );
   });
 
   it("lets only the Leader set recruiting and keeps it off /api/state", async () => {

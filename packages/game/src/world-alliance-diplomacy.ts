@@ -10,6 +10,12 @@ import type {
 } from "./types.js";
 import { advanceUniverse } from "./world-arrival.js";
 import { ensureUniverseShape } from "./world-bootstrap.js";
+import {
+  commitScoredWar,
+  ensureAllianceWars,
+  scoredWarGate,
+  warCancelError,
+} from "./world-alliance-war.js";
 
 type AllianceActionResult =
   | { ok: true }
@@ -77,9 +83,7 @@ export function allianceRelationViews(
       row.kind === "nap" &&
       row.status === "pending" &&
       row.initiatedBy !== alliance.id;
-    const canCancel =
-      founder &&
-      (other == null || row.kind === "nap" || row.initiatedBy === alliance.id);
+    const canCancel = founder && row.kind === "nap";
     return {
       allianceId: row.allianceId,
       name: other?.name ?? "Unknown",
@@ -228,6 +232,7 @@ export function offerAllianceNap(
 ): AllianceActionResult {
   ensureUniverseShape(universe);
   advanceUniverse(universe, now);
+  ensureAllianceWars(universe, now);
   const gate = leaderAlliance(universe, playerId);
   if (!gate.ok) return gate;
   const target = targetAlliance(universe, gate.alliance, targetAllianceId);
@@ -246,6 +251,7 @@ export function acceptAllianceNap(
 ): AllianceActionResult {
   ensureUniverseShape(universe);
   advanceUniverse(universe, now);
+  ensureAllianceWars(universe, now);
   const gate = leaderAlliance(universe, playerId);
   if (!gate.ok) return gate;
   const target = targetAlliance(universe, gate.alliance, targetAllianceId);
@@ -279,13 +285,17 @@ export function declareAllianceWar(
 ): AllianceActionResult {
   ensureUniverseShape(universe);
   advanceUniverse(universe, now);
+  ensureAllianceWars(universe, now);
   const gate = leaderAlliance(universe, playerId);
   if (!gate.ok) return gate;
   const target = targetAlliance(universe, gate.alliance, targetAllianceId);
   if (!target.ok) return target;
+  const gated = scoredWarGate(universe, gate.alliance, target.other, now);
+  if (gated) return gated;
   const blocked = rejectIfLinked(gate.alliance, target.other);
   if (blocked) return blocked;
   writePair(universe, gate.alliance, target.other, "war", "active", gate.alliance.id, now);
+  commitScoredWar(universe, gate.alliance, target.other, now);
   return { ok: true };
 }
 
@@ -297,6 +307,7 @@ export function cancelAllianceRelation(
 ): AllianceActionResult {
   ensureUniverseShape(universe);
   advanceUniverse(universe, now);
+  ensureAllianceWars(universe, now);
   const gate = leaderAlliance(universe, playerId);
   if (!gate.ok) return gate;
   const allianceId = targetAllianceId.trim();
@@ -305,15 +316,7 @@ export function cancelAllianceRelation(
   }
   const row = (gate.alliance.relations ?? []).find((item) => item?.allianceId === allianceId);
   if (!row) return { ok: false, error: "No relation with that alliance." };
-  const other = alliances(universe)[allianceId];
-  const war =
-    row.kind === "war" ||
-    readableRelations(gate.alliance).some(
-      (item) => item.allianceId === allianceId && item.kind === "war",
-    );
-  if (war && other && row.initiatedBy !== gate.alliance.id) {
-    return { ok: false, error: "Only the alliance that declared the war can end it." };
-  }
+  if (row.kind === "war") return { ok: false, error: warCancelError() };
   dropPair(universe, gate.alliance, allianceId);
   return { ok: true };
 }

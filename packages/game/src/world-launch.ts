@@ -34,6 +34,7 @@ import { attachFleetToAcs } from "./world-acs.js";
 import { isVacationMode, VACATION_SEND_BLOCKED } from "./world-accounts.js";
 import { resolveLaunchTarget } from "./world-launch-target.js";
 import { empireDriftBeaconCount } from "./world-mini.js";
+import { warCapitalSpeedMult } from "./world-alliance-war.js";
 
 const MISSIONS: MissionType[] = [
   "deploy",
@@ -161,6 +162,7 @@ export function launchFleet(
     opts.pirateBaseId,
     opts.alienBaseId,
     opts.acsGroupId,
+    now,
   );
   if (!target.ok) return target;
   const {
@@ -270,6 +272,14 @@ export function launchFleet(
     now,
   );
   fleetSpeedMult *= travel.fleetSpeed;
+  if (opts.mission !== "jump" && targetPlanet) {
+    fleetSpeedMult *= warCapitalSpeedMult(
+      universe,
+      player.id,
+      targetPlanet.id,
+      now,
+    );
+  }
   const hullScale = recyclerHullScale(travel.recyclerSpeed);
   const oneWay =
     opts.mission === "jump"

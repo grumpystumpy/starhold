@@ -52,6 +52,7 @@ import { resolveEspionage } from "./world-espionage.js";
 import { resolveExpeditionArrival } from "./world-expedition.js";
 import {
   captureMiniPlanet,
+  defenseStockValue,
   isMiniPlanet,
   isUnclaimedMini,
   miniKindOf,
@@ -182,7 +183,15 @@ export function resolveFleetArrival(
         won = true;
       }
       if (won && (fleet.ships.swarmMothership ?? 0) >= 1) {
-        const cap = captureMiniPlanet(universe, fleet.ownerPlayerId, target);
+        const report = fleet.reportId ? universe.reports[fleet.reportId] : null;
+        const defenseBefore = report ? defenseStockValue(report.defensesBefore) : undefined;
+        const cap = captureMiniPlanet(
+          universe,
+          fleet.ownerPlayerId,
+          target,
+          defenseBefore,
+          now,
+        );
         if (cap.ok) {
           startOccupation(universe, fleet.ownerPlayerId, fleet.id, now);
         }

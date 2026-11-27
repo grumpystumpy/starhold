@@ -102,6 +102,123 @@ describe("alliances panel", () => {
       assert.match(html, new RegExp(`data-testid="alliance-research-${id}"`));
     }
     assert.match(html, /data-testid="alliance-research-buy-allianceWeapons"/);
+    assert.match(html, /data-testid="alliance-past-wars"/);
+    assert.doesNotMatch(html, /data-testid="alliance-war-/);
+    assert.doesNotMatch(html, /data-testid="alliance-war-aftermath"/);
+  });
+
+  it("renders war cards, aftermath, capital, and past wars", () => {
+    const html = alliancesPageHtml(
+      baseView({
+        alliance: {
+          id: "ally_1",
+          name: "Solar Guard",
+          tag: "SOL",
+          joinMode: "open",
+          createdAt: 1,
+          founderPlayerId: "p1",
+          myRole: "founder",
+          members: [
+            {
+              playerId: "p1",
+              name: "Alpha",
+              role: "founder",
+              joinedAt: 1,
+              pointsHint: 100,
+            },
+          ],
+          pendingInvites: [],
+          memberCount: 1,
+          maxMembers: 16,
+          chat: [],
+          intel: [],
+          markers: [],
+          relations: [],
+          wars: [
+            {
+              warId: "war_test",
+              endsAt: Date.UTC(2026, 10, 22),
+              startedAt: 1,
+              canSurrender: true,
+              surrenderNote: "Surrendering loses the war for your whole side.",
+              canJoinA: false,
+              canJoinB: false,
+              joinNapWarning: null,
+              joinBlockedReason: null,
+              pendingJoins: [],
+              sideA: {
+                leadAllianceId: "ally_1",
+                leadTag: "SOL",
+                alliances: [{ id: "ally_1", tag: "SOL", name: "Solar Guard" }],
+                destroyed: 1_200_000,
+                battles: 3,
+                wins: 2,
+                capital: {
+                  tag: "SOL",
+                  name: "Locked Keep",
+                  coords: { galaxy: 1, system: 2, slot: 20 },
+                },
+                capitalLosses: 1,
+                standing: "Leading",
+              },
+              sideB: {
+                leadAllianceId: "ally_foe",
+                leadTag: "BET",
+                alliances: [{ id: "ally_foe", tag: "BET", name: "Beta Pact" }],
+                destroyed: 800_000,
+                battles: 3,
+                wins: 1,
+                capital: null,
+                capitalLosses: 0,
+                standing: "Trailing",
+              },
+            },
+          ],
+          warAftermath: {
+            declareCooldownUntil: Date.UTC(2026, 10, 23),
+            immuneUntil: null,
+            researchPenaltyUntil: Date.UTC(2026, 10, 29),
+            membershipLockUntil: Date.UTC(2026, 10, 27),
+            truce: [{ allianceId: "ally_foe", tag: "BET", until: Date.UTC(2026, 10, 27) }],
+          },
+          warCapital: {
+            planetId: "mini_1",
+            lockedName: "Locked Keep",
+            coords: { galaxy: 1, system: 2, slot: 20 },
+            speedMult: 1.5,
+            canDesignate: false,
+            blockedReason: "The war capital cannot be changed during a war.",
+            choices: [],
+          },
+          pastWars: [
+            {
+              warId: "war_old",
+              enemyTags: ["BET"],
+              startedAt: 1,
+              endedAt: 2,
+              sideDestroyed: 10,
+              enemyDestroyed: 4,
+              battles: 3,
+              result: "win",
+              reason: "time",
+              capitalLosses: 0,
+            },
+          ],
+        },
+      }),
+      false,
+    );
+    assert.match(html, /data-testid="alliance-war-war_test"/);
+    assert.match(html, /Leading/);
+    assert.match(html, /Trailing/);
+    assert.match(html, /Locked Keep/);
+    assert.match(html, /data-war-surrender="war_test"/);
+    assert.match(html, /data-testid="alliance-war-aftermath"/);
+    assert.match(html, /Research -25% until 2026-11-29/);
+    assert.match(html, /data-testid="alliance-war-capital"/);
+    assert.match(html, /speed ×1.5/);
+    assert.match(html, /data-testid="alliance-past-wars"/);
+    assert.match(html, /win vs \[BET\]/);
   });
 
   it("shows NAP and war rows, and leader controls to offer, accept, or cancel", () => {

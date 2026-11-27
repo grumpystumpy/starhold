@@ -16,6 +16,7 @@ import type {
   UniverseState,
 } from "./types.js";
 import { noteAchievementCount } from "./world-achievements.js";
+import { scoreActiveWarCombat } from "./world-alliance-war.js";
 
 function fmtNum(n: number): string {
   return Math.floor(n).toLocaleString("en-US");
@@ -202,6 +203,16 @@ export function recordCombatReport(
       if (hullShare > 0) noteAchievementCount(player, "shipsDestroyed", hullShare);
     });
   }
+  scoreActiveWarCombat(
+    universe,
+    report.at,
+    sides.map((side) => ({
+      ids: side.ids,
+      lost: side.lost,
+      destroyed: side.destroyed,
+      won: side.won,
+    })),
+  );
 }
 
 /** Explicit allowlist prevents private report fields from crossing the API. */

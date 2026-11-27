@@ -77,6 +77,10 @@ import {
   doDeleteAllianceIntel,
   doDonateAlliance,
   doBuyAllianceResearch,
+  doSurrenderWar,
+  doJoinWar,
+  doResolveWarJoin,
+  doSetWarCapital,
   doOfferAllianceNap,
   doDeleteAllianceMarker,
   doDeleteFleetPreset,
@@ -1439,6 +1443,44 @@ export function bindClickHandlers(): void {
         return;
       }
 
+      const surrender = closestActionEl(target, "[data-war-surrender]");
+      if (surrender) {
+        ev.preventDefault();
+        const warId = surrender.getAttribute("data-war-surrender");
+        const note = surrender.getAttribute("data-war-surrender-note") ?? "";
+        if (warId && window.confirm(note || "Surrender this war?")) {
+          void doSurrenderWar(warId);
+        }
+        return;
+      }
+
+      const join = closestActionEl(target, "[data-war-join]");
+      if (join) {
+        ev.preventDefault();
+        const warId = join.getAttribute("data-war-id");
+        const side = join.getAttribute("data-war-join");
+        if (warId && side) void doJoinWar(warId, side);
+        return;
+      }
+
+      const acceptJoin = closestActionEl(target, "[data-war-join-accept]");
+      if (acceptJoin) {
+        ev.preventDefault();
+        const warId = acceptJoin.getAttribute("data-war-join-accept");
+        const allianceId = acceptJoin.getAttribute("data-war-join-alliance");
+        if (warId && allianceId) void doResolveWarJoin(warId, allianceId, true);
+        return;
+      }
+
+      const rejectJoin = closestActionEl(target, "[data-war-join-reject]");
+      if (rejectJoin) {
+        ev.preventDefault();
+        const warId = rejectJoin.getAttribute("data-war-join-reject");
+        const allianceId = rejectJoin.getAttribute("data-war-join-alliance");
+        if (warId && allianceId) void doResolveWarJoin(warId, allianceId, false);
+        return;
+      }
+
       if (closestActionEl(target, "[data-alliance-disband]")) {
         ev.preventDefault();
         void doDisbandAlliance();
@@ -1964,6 +2006,15 @@ export function bindClickHandlers(): void {
         '[name="alliance-chat-body"]',
       );
       void doPostAllianceChat(input?.value ?? "");
+      return;
+    }
+
+    if (form.id === "alliance-war-capital-form") {
+      ev.preventDefault();
+      const planetId =
+        form.querySelector<HTMLSelectElement>('[name="alliance-war-capital-planet"]')
+          ?.value ?? "";
+      if (planetId) void doSetWarCapital(planetId);
       return;
     }
 

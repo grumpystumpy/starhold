@@ -31,6 +31,10 @@ import {
   setAllianceRoleRequest,
   donateAllianceRequest,
   buyAllianceResearchRequest,
+  joinAllianceWarRequest,
+  resolveAllianceWarJoinRequest,
+  surrenderAllianceWarRequest,
+  setWarCapitalRequest,
   shareAllianceIntelRequest,
   upsertAllianceMarkerRequest,
 } from "./api";
@@ -1048,6 +1052,100 @@ export async function doInviteAlliance(targetPlayerId: string): Promise<void> {
           (i) => i.playerId === targetPlayerId && !beforeInvites.has(i.playerId),
         ) ?? false,
       successNotice: () => "Invite sent.",
+    });
+  } finally {
+    session.busy = false;
+    schedulePaint();
+  }
+}
+
+function armAllianceAction(): boolean {
+  if (!session.view) return false;
+  if (session.busy) {
+    setFlash("error", "Still applying the last action — try again in a moment.");
+    schedulePaint();
+    return false;
+  }
+  session.busy = true;
+  clearFlash();
+  schedulePaint();
+  return true;
+}
+
+export async function doSurrenderWar(warId: string): Promise<void> {
+  if (!armAllianceAction() || !session.view) return;
+  try {
+    session.view = await surrenderAllianceWarRequest(session.view.player.id, warId);
+    setFlash("notice", "War surrendered.");
+  } catch (err) {
+    await settleMutation({
+      err,
+      failureFallback: "Surrender failed.",
+      applied: (view) => !view.alliance?.wars?.some((war) => war.warId === warId),
+      successNotice: () => "War surrendered.",
+    });
+  } finally {
+    session.busy = false;
+    schedulePaint();
+  }
+}
+
+export async function doJoinWar(warId: string, side: string): Promise<void> {
+  if (!armAllianceAction() || !session.view) return;
+  try {
+    session.view = await joinAllianceWarRequest(session.view.player.id, warId, side);
+    setFlash("notice", "Join request sent.");
+  } catch (err) {
+    await settleMutation({
+      err,
+      failureFallback: "Join request failed.",
+      applied: () => false,
+      successNotice: () => "Join request sent.",
+    });
+  } finally {
+    session.busy = false;
+    schedulePaint();
+  }
+}
+
+export async function doResolveWarJoin(
+  warId: string,
+  allianceId: string,
+  accept: boolean,
+): Promise<void> {
+  if (!armAllianceAction() || !session.view) return;
+  try {
+    session.view = await resolveAllianceWarJoinRequest(
+      session.view.player.id,
+      warId,
+      allianceId,
+      Boolean(accept),
+    );
+    setFlash("notice", accept ? "Ally joined the war." : "Join request rejected.");
+  } catch (err) {
+    await settleMutation({
+      err,
+      failureFallback: "Join answer failed.",
+      applied: () => false,
+      successNotice: () => (accept ? "Ally joined the war." : "Join request rejected."),
+    });
+  } finally {
+    session.busy = false;
+    schedulePaint();
+  }
+}
+
+export async function doSetWarCapital(planetId: string): Promise<void> {
+  if (!armAllianceAction() || !session.view) return;
+  try {
+    session.view = await setWarCapitalRequest(session.view.player.id, planetId);
+    setFlash("notice", "War capital set.");
+  } catch (err) {
+    await settleMutation({
+      err,
+      failureFallback: "War capital failed.",
+      applied: (view) => view.alliance?.warCapital?.planetId === planetId,
+      successNotice: () => "War capital set.",
     });
   } finally {
     session.busy = false;

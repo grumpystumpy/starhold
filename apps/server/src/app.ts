@@ -50,6 +50,11 @@ import {
   disbandAlliance,
   donateToAlliance,
   buyAllianceResearch,
+  ensureAllianceWars,
+  requestWarJoin,
+  resolveWarJoin,
+  surrenderAllianceWar,
+  designateWarCapital,
   empirePoints,
   emptyCategoryHighscores,
   emptyDefenses,
@@ -1772,6 +1777,101 @@ export function createApp(): Hono {
     }
     return withUniverse((universe) => {
       const result = declareAllianceWar(universe, body.playerId!, body.allianceId!);
+      if (!result.ok) return c.json({ error: result.error }, 400);
+      return c.json(playerView(universe, body.playerId!));
+    }, { playerIds: [body.playerId] });
+  });
+
+  app.post("/api/alliance/war/join", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      playerId?: string;
+      warId?: string;
+      side?: string;
+    };
+    if (!body.playerId || !body.warId || !body.side) {
+      return c.json({ error: "playerId, warId, and side required." }, 400);
+    }
+    return withUniverse((universe) => {
+      const result = requestWarJoin(
+        universe,
+        body.playerId!,
+        body.warId!,
+        body.side!,
+      );
+      if (!result.ok) return c.json({ error: result.error }, 400);
+      return c.json(playerView(universe, body.playerId!));
+    }, { playerIds: [body.playerId] });
+  });
+
+  app.post("/api/alliance/war/join/accept", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      playerId?: string;
+      warId?: string;
+      allianceId?: string;
+    };
+    if (!body.playerId || !body.warId || !body.allianceId) {
+      return c.json({ error: "playerId, warId, and allianceId required." }, 400);
+    }
+    return withUniverse((universe) => {
+      const result = resolveWarJoin(
+        universe,
+        body.playerId!,
+        body.warId!,
+        body.allianceId!,
+        true,
+      );
+      if (!result.ok) return c.json({ error: result.error }, 400);
+      return c.json(playerView(universe, body.playerId!));
+    }, { playerIds: [body.playerId] });
+  });
+
+  app.post("/api/alliance/war/join/reject", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      playerId?: string;
+      warId?: string;
+      allianceId?: string;
+    };
+    if (!body.playerId || !body.warId || !body.allianceId) {
+      return c.json({ error: "playerId, warId, and allianceId required." }, 400);
+    }
+    return withUniverse((universe) => {
+      const result = resolveWarJoin(
+        universe,
+        body.playerId!,
+        body.warId!,
+        body.allianceId!,
+        false,
+      );
+      if (!result.ok) return c.json({ error: result.error }, 400);
+      return c.json(playerView(universe, body.playerId!));
+    }, { playerIds: [body.playerId] });
+  });
+
+  app.post("/api/alliance/war/surrender", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      playerId?: string;
+      warId?: string;
+    };
+    if (!body.playerId || !body.warId) {
+      return c.json({ error: "playerId and warId required." }, 400);
+    }
+    return withUniverse((universe) => {
+      const result = surrenderAllianceWar(universe, body.playerId!, body.warId!);
+      if (!result.ok) return c.json({ error: result.error }, 400);
+      return c.json(playerView(universe, body.playerId!));
+    }, { playerIds: [body.playerId] });
+  });
+
+  app.post("/api/alliance/war-capital", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      playerId?: string;
+      planetId?: string;
+    };
+    if (!body.playerId || !body.planetId) {
+      return c.json({ error: "playerId and planetId required." }, 400);
+    }
+    return withUniverse((universe) => {
+      const result = designateWarCapital(universe, body.playerId!, body.planetId!);
       if (!result.ok) return c.json({ error: result.error }, 400);
       return c.json(playerView(universe, body.playerId!));
     }, { playerIds: [body.playerId] });

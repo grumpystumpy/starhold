@@ -628,6 +628,19 @@ function highscorePage(view: PlayerView): string {
           </ol>`
         : `<p class="hint">No recorded battles yet.</p>`}
     </section>
+    ${(view.hallOfWars ?? []).length
+      ? `<section class="panel" data-testid="hall-of-wars">
+      <h2>Greatest wars</h2>
+      <ol class="highscores">
+        ${(view.hallOfWars ?? [])
+          .map(
+            (war) =>
+              `<li data-testid="hall-of-wars-${war.rank}"><span>#${fmt(war.rank)} ${war.tags.map((tag) => `[${escapeHtml(tag)}]`).join(" ")}</span><span>${fmtCompact(war.destroyed)} destroyed · ${fmt(war.battles)} battles</span></li>`,
+          )
+          .join("")}
+      </ol>
+    </section>`
+      : ""}
     <section class="panel" data-testid="hall-of-shame">
       <h2>Hall of Shame</h2>
       <p class="hint">Commanders ranked by the lifetime value of ships lost in combat.</p>

@@ -1,4 +1,5 @@
 import type { UniverseState } from "./types.js";
+import { isWarCapitalPlanet } from "./world-alliance-war.js";
 import { advanceUniverse } from "./world-arrival.js";
 import type { ActionResult } from "./world-queues.js";
 
@@ -65,6 +66,9 @@ export function renamePlanet(
   }
   const planet = universe.planets[planetId];
   if (!planet) return { ok: false, error: "Planet missing." };
+  if (isWarCapitalPlanet(universe, planet.id)) {
+    return { ok: false, error: "A war capital cannot be renamed." };
+  }
   const checked = validatePlanetName(rawName);
   if (!checked.ok) return { ok: false, error: checked.error };
   planet.name = checked.name;

@@ -38,6 +38,7 @@ import {
 import { alienBaseAtCoords, pirateBaseAtCoords } from "./world-pirates.js";
 import { isNewbieProtected } from "./world-protection.js";
 import { getDebris } from "./world-tick.js";
+import { postWarTruceError } from "./world-alliance-war.js";
 
 function vacationAttackBlock(
   universe: UniverseState,
@@ -76,6 +77,7 @@ export function resolveLaunchTarget(
   targetPirateBaseIdOpt?: string,
   targetAlienBaseIdOpt?: string,
   acsGroupId?: string,
+  now = Date.now(),
 ): LaunchTargetResult {
   let targetCoords: Coordinates;
   let targetPlanet: PlanetState | null = null;
@@ -307,6 +309,13 @@ export function resolveLaunchTarget(
         };
       }
       const defender = universe.players[targetPlanet.ownerPlayerId];
+      const truce = postWarTruceError(
+        universe,
+        player.id,
+        targetPlanet.ownerPlayerId,
+        now,
+      );
+      if (truce) return { ok: false, error: truce };
       if (defender && isNewbieProtected(universe, defender)) {
         const cap = NEWBIE_PROTECTION_POINTS.toLocaleString("en-US");
         return {
@@ -365,6 +374,13 @@ export function resolveLaunchTarget(
         return { ok: false, error: "Cannot occupy your own body." };
       }
       const defender = universe.players[targetPlanet.ownerPlayerId];
+      const truce = postWarTruceError(
+        universe,
+        player.id,
+        targetPlanet.ownerPlayerId,
+        now,
+      );
+      if (truce) return { ok: false, error: truce };
       if (defender && isNewbieProtected(universe, defender)) {
         const cap = NEWBIE_PROTECTION_POINTS.toLocaleString("en-US");
         return {
