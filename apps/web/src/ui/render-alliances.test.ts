@@ -87,6 +87,21 @@ describe("alliances panel", () => {
     assert.match(html, /data-testid="alliance-class-select"/);
     assert.match(html, /data-testid="alliance-class-label"/);
     assert.match(html, /No alliance class/);
+    assert.match(html, /data-testid="alliance-treasury"/);
+    assert.match(html, /data-testid="alliance-donate-form"/);
+    assert.match(html, /data-testid="alliance-donations"/);
+    assert.match(html, /data-testid="alliance-research"/);
+    for (const id of [
+      "allianceWeapons",
+      "allianceShields",
+      "allianceArmor",
+      "allianceDrives",
+      "allianceCargo",
+      "allianceFuel",
+    ]) {
+      assert.match(html, new RegExp(`data-testid="alliance-research-${id}"`));
+    }
+    assert.match(html, /data-testid="alliance-research-buy-allianceWeapons"/);
   });
 
   it("shows NAP and war rows, and leader controls to offer, accept, or cancel", () => {

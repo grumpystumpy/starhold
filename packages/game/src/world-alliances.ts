@@ -1,6 +1,7 @@
 import {
   ALLIANCE_CREATE_MIN_POINTS,
   ALLIANCE_APPLICATION_NOTE_MAX,
+  ALLIANCE_DONATION_LOG_CAP,
   ALLIANCE_JOIN_MODE_DEFAULT,
   ALLIANCE_MAX_MEMBERS,
   ALLIANCE_MAX_OFFICERS,
@@ -9,15 +10,26 @@ import {
   ALLIANCE_PENDING_REQUEST_CAP,
   ALLIANCE_RANK_CAP,
   ALLIANCE_RECRUITMENT_BLURB_MAX,
+  ALLIANCE_RESEARCH,
+  ALLIANCE_RESEARCH_ORDER,
   ALLIANCE_TAG_MAX,
   ALLIANCE_TAG_MIN,
   ALLIANCE_CLASS_ORDER,
 } from "./catalog.js";
 import {
+  allianceResearchBonusText,
+  allianceResearchLevel,
+  allianceResearchNextCost,
+  isAllianceResearchId,
+} from "./alliance-research.js";
+import {
+  allianceBonusesForPlayer,
+  canAfford,
   empirePoints,
   planetPoints,
   researchPoints,
   shipStockPoints,
+  spend,
 } from "./formulas.js";
 import type {
   AllianceJoinMode,
@@ -26,7 +38,9 @@ import type {
   AllianceMemberView,
   AllianceRankEntry,
   AllianceRecord,
+  AllianceResearchView,
   AllianceRole,
+  AllianceTreasury,
   AllianceView,
   AllianceClassId,
   PendingAllianceRequestView,
@@ -353,6 +367,153 @@ export function setAllianceRecruiting(
   return { ok: true };
 }
 
+function wholeResource(n: number): boolean {
+  return Number.isFinite(n) && n >= 0 && Math.floor(n) === n;
+}
+
+export function allianceTreasuryOf(alliance: AllianceRecord): AllianceTreasury {
+  return {
+    metal: Math.max(0, Math.floor(alliance.treasury?.metal ?? 0)),
+    crystal: Math.max(0, Math.floor(alliance.treasury?.crystal ?? 0)),
+    deuterium: Math.max(0, Math.floor(alliance.treasury?.deuterium ?? 0)),
+  };
+}
+
+function memberAlliance(
+  universe: UniverseState,
+  playerId: string,
+): { alliance: AllianceRecord; role: AllianceRole } | { error: string } {
+  const player = universe.players[playerId];
+  if (!player?.allianceId) return { error: "Not in an alliance." };
+  const alliance = alliancesMap(universe)[player.allianceId];
+  const member = alliance?.members[playerId];
+  if (!alliance || !member) return { error: "Not in an alliance." };
+  return { alliance, role: member.role };
+}
+
+export function donateToAlliance(
+  universe: UniverseState,
+  playerId: string,
+  planetId: string,
+  amounts: { metal?: number; crystal?: number; deuterium?: number },
+  now = Date.now(),
+): AllianceActionResult {
+  ensureUniverseShape(universe);
+  const metal = amounts.metal ?? 0;
+  const crystal = amounts.crystal ?? 0;
+  const deuterium = amounts.deuterium ?? 0;
+  if (!wholeResource(metal) || !wholeResource(crystal) || !wholeResource(deuterium)) {
+    return {
+      ok: false,
+      error: "Donation amounts must be non-negative whole numbers.",
+    };
+  }
+  if (metal + crystal + deuterium < 1) {
+    return { ok: false, error: "Donate at least one resource." };
+  }
+  const joined = memberAlliance(universe, playerId);
+  if ("error" in joined) return { ok: false, error: joined.error };
+  const planet = universe.planets[planetId];
+  if (!planet || planet.ownerPlayerId !== playerId) {
+    return { ok: false, error: "That planet is not yours." };
+  }
+  const cost = { metal, crystal, deuterium };
+  if (!canAfford(planet.resources, cost)) {
+    return { ok: false, error: "Not enough resources on that planet." };
+  }
+  planet.resources = spend(planet.resources, cost);
+  universe.planets[planetId] = planet;
+  const treasury = allianceTreasuryOf(joined.alliance);
+  joined.alliance.treasury = {
+    metal: treasury.metal + metal,
+    crystal: treasury.crystal + crystal,
+    deuterium: treasury.deuterium + deuterium,
+  };
+  const donations = joined.alliance.donations ?? [];
+  donations.unshift({ playerId, at: now, metal, crystal, deuterium });
+  joined.alliance.donations = donations.slice(0, ALLIANCE_DONATION_LOG_CAP);
+  alliancesMap(universe)[joined.alliance.id] = joined.alliance;
+  return { ok: true };
+}
+
+export function buyAllianceResearch(
+  universe: UniverseState,
+  playerId: string,
+  researchId: string,
+  _now = Date.now(),
+): AllianceActionResult {
+  ensureUniverseShape(universe);
+  if (!isAllianceResearchId(researchId)) {
+    return { ok: false, error: "Unknown alliance research." };
+  }
+  const joined = memberAlliance(universe, playerId);
+  if ("error" in joined) return { ok: false, error: joined.error };
+  if (joined.role !== "founder" && joined.role !== "officer") {
+    return {
+      ok: false,
+      error: "Only the Leader or an Officer can buy alliance research.",
+    };
+  }
+  const level = allianceResearchLevel(joined.alliance, researchId);
+  const cost = allianceResearchNextCost(level);
+  const treasury = allianceTreasuryOf(joined.alliance);
+  if (
+    treasury.metal < cost.metal ||
+    treasury.crystal < cost.crystal ||
+    treasury.deuterium < cost.deuterium
+  ) {
+    return { ok: false, error: "The treasury cannot pay for that research." };
+  }
+  joined.alliance.treasury = {
+    metal: treasury.metal - cost.metal,
+    crystal: treasury.crystal - cost.crystal,
+    deuterium: treasury.deuterium - cost.deuterium,
+  };
+  joined.alliance.research = {
+    ...(joined.alliance.research ?? {}),
+    [researchId]: level + 1,
+  };
+  alliancesMap(universe)[joined.alliance.id] = joined.alliance;
+  return { ok: true };
+}
+
+function allianceResearchRows(
+  alliance: AllianceRecord,
+  role: AllianceRole,
+  now: number,
+): AllianceResearchView[] {
+  const treasury = allianceTreasuryOf(alliance);
+  const officer = role === "founder" || role === "officer";
+  return ALLIANCE_RESEARCH_ORDER.map((id) => {
+    const spec = ALLIANCE_RESEARCH[id];
+    const level = allianceResearchLevel(alliance, id);
+    const nextCost = allianceResearchNextCost(level);
+    const canPay =
+      treasury.metal >= nextCost.metal &&
+      treasury.crystal >= nextCost.crystal &&
+      treasury.deuterium >= nextCost.deuterium;
+    let canBuy = false;
+    let blockedReason: string | null = null;
+    if (!officer) {
+      blockedReason = "Only the Leader or an Officer can buy.";
+    } else if (!canPay) {
+      blockedReason = "Treasury cannot pay this cost.";
+    } else {
+      canBuy = true;
+    }
+    return {
+      id,
+      name: spec.name,
+      category: spec.category,
+      level,
+      bonusText: allianceResearchBonusText(alliance, id, now),
+      nextCost,
+      canBuy,
+      blockedReason,
+    };
+  });
+}
+
 export function allianceViewFor(
   universe: UniverseState,
   playerId: string,
@@ -408,6 +569,7 @@ export function allianceViewFor(
           })
       : [];
   const shared = allianceSharedView(universe, alliance, now);
+  const bonuses = allianceBonusesForPlayer(universe, playerId, now);
   return {
     id: alliance.id,
     name: alliance.name,
@@ -426,6 +588,20 @@ export function allianceViewFor(
     markers: shared.markers,
     allianceClass: alliance.allianceClass ?? null,
     relations: allianceRelationViews(universe, alliance, myRole),
+    treasury: allianceTreasuryOf(alliance),
+    donations: (alliance.donations ?? []).slice(0, ALLIANCE_DONATION_LOG_CAP).map(
+      (row) => ({
+        ...row,
+        name: universe.players[row.playerId]?.name ?? row.playerId,
+      }),
+    ),
+    researchRows: allianceResearchRows(alliance, myRole, now),
+    flight: {
+      fleetSpeed: bonuses.fleetSpeed,
+      cargoMult: bonuses.cargoMult,
+      fuelMult: bonuses.fuelMult,
+      shipArmor: bonuses.shipArmor,
+    },
   };
 }
 

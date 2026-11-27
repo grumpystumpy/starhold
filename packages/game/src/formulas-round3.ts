@@ -20,7 +20,11 @@ import {
   VEIN_ANCHOR_MINE_CAP,
   VEIN_ANCHOR_MINE_PER,
 } from "./catalog.js";
+import {
+  allianceResearchBonusMult,
+} from "./alliance-research.js";
 import type {
+  AllianceRecord,
   FleetShips,
   PlanetState,
   PlayerClassId,
@@ -132,18 +136,43 @@ export function allianceClassBonuses(
   return ALLIANCE_CLASS_BONUSES[classId];
 }
 
+function withAllianceResearch(
+  classId: AllianceClassId | null | undefined,
+  alliance: AllianceRecord | null | undefined,
+  now: number,
+) {
+  const base = allianceClassBonuses(classId);
+  return {
+    ...base,
+    shipWeapon:
+      base.shipWeapon *
+      allianceResearchBonusMult(alliance, "allianceWeapons", now),
+    shipShield:
+      base.shipShield *
+      allianceResearchBonusMult(alliance, "allianceShields", now),
+    fleetSpeed:
+      base.fleetSpeed *
+      allianceResearchBonusMult(alliance, "allianceDrives", now),
+    shipArmor: allianceResearchBonusMult(alliance, "allianceArmor", now),
+    cargoMult: allianceResearchBonusMult(alliance, "allianceCargo", now),
+    fuelMult: allianceResearchBonusMult(alliance, "allianceFuel", now),
+  };
+}
+
 /** Alliance bonus for a current member. Left, missing, or unclassed → neutral. */
 export function allianceBonusesForPlayer(
   universe: UniverseState,
   playerId: string | null | undefined,
+  now = 0,
 ) {
-  if (!playerId) return allianceClassBonuses(null);
+  const neutral = withAllianceResearch(null, null, now);
+  if (!playerId) return neutral;
   const player = universe.players[playerId];
   const allianceId = player?.allianceId;
-  if (!allianceId) return allianceClassBonuses(null);
+  if (!allianceId) return neutral;
   const alliance = universe.alliances?.[allianceId];
-  if (!alliance?.members?.[playerId]) return allianceClassBonuses(null);
-  return allianceClassBonuses(alliance.allianceClass);
+  if (!alliance?.members?.[playerId]) return neutral;
+  return withAllianceResearch(alliance.allianceClass, alliance, now);
 }
 
 /**
@@ -155,8 +184,9 @@ export function travelBonusMult(
   playerId: string,
   originPlanetId: string | null | undefined,
   targetPlanetId: string | null | undefined,
+  now = 0,
 ): { fleetSpeed: number; recyclerSpeed: number } {
-  const ally = allianceBonusesForPlayer(universe, playerId);
+  const ally = allianceBonusesForPlayer(universe, playerId, now);
   let fleetSpeed = ally.fleetSpeed;
   if (originPlanetId && targetPlanetId) {
     const origin = universe.planets[originPlanetId];

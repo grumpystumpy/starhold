@@ -11,10 +11,10 @@ import {
   fleetCargoCapacity,
   type PlayerView,
 } from "@starhold/game";
-import { fmtEta } from "./format";
+import { fmt, fmtEta } from "./format";
 import { syncChangedInputTypeValue } from "./morph-dom";
 import { flashHtml } from "./render-chrome-join";
-import { fleetComposer } from "./render-fleets-composer";
+import { fleetComposer, flightPreview } from "./render-fleets-composer";
 import { buildQuantityReason } from "./render-chrome-rows";
 import { fleetDraftForPage } from "./render-app";
 import { readFleetFormIn } from "../main-fleet-form";
@@ -420,6 +420,71 @@ describe("fleet send two-step", () => {
     assert.deepEqual(preset.targetCoords, { galaxy: 2, system: 3, slot: 4 });
     assert.match(fleetComposer(view(), false, preset), /data-fleet-step="2"/);
     assert.match(fleetComposer(view(), false, preset), /2× Recon Drone/);
+  });
+
+  it("applies alliance flight mods to cargo, fuel, and speed the same way launch does", () => {
+    const origin = { galaxy: 1, system: 2, slot: 3 };
+    const destination = { galaxy: 1, system: 2, slot: 8 };
+    const flight = {
+      fleetSpeed: 1.1,
+      cargoMult: 1.2,
+      fuelMult: 1 / 1.2,
+      shipArmor: 1.1,
+    };
+    const custom = {
+      ...view(),
+      planet: { ...view().planet, coords: origin, ships: { hauler: 4 } },
+      universe: { id: "u", name: "U", speed: 1, fleetSpeed: 1 },
+      player: {
+        ...view().player,
+        research: { cargoHoldTech: 0, combustionDrive: 0, fleetSpeedTech: 0 },
+      },
+      roster: [
+        {
+          id: "p2",
+          name: "Veteran",
+          planetId: "pl2",
+          pointsHint: 3000,
+          coords: destination,
+        },
+      ],
+      alliance: { ...view().alliance, flight },
+    } as PlayerView;
+    const ships = normalizeFleetShips({ hauler: 4 });
+    const preview = flightPreview(custom, { hauler: 4 }, destination, 100);
+    assert.equal(
+      preview.cap,
+      fleetCargoCapacity(ships, 0, flight.cargoMult),
+    );
+    assert.equal(
+      preview.fuel,
+      fuelCostOneWay(origin, destination, ships, flight.fuelMult),
+    );
+    assert.equal(
+      preview.eta,
+      flightSecondsOneWay(
+        origin,
+        destination,
+        ships,
+        custom.universe.fleetSpeed * flight.fleetSpeed,
+        0,
+        undefined,
+        0,
+      ),
+    );
+    const html = fleetComposer(
+      custom,
+      false,
+      draft({
+        step: 2,
+        mission: "deploy",
+        counts: { hauler: 4 },
+        targetCoords: destination,
+        speedPercent: 100,
+      }),
+    );
+    assert.match(html, new RegExp(`cargo ${fmt(preview.cap!)}`));
+    assert.match(html, new RegExp(`${fmt(preview.fuel!)} deuterium`));
   });
 
   it("disables launch and shows error hint when swarm units are selected without a Mothership", () => {

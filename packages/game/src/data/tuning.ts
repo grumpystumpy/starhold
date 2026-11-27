@@ -7,6 +7,7 @@ import type {
   OnboardingNavPage,
   PlayerClassId,
   AllianceClassId,
+  AllianceResearchId,
   ResearchDef,
   ResearchId,
   ShipDef,
@@ -1867,6 +1868,88 @@ export const ALLIANCE_JOIN_MODE_DEFAULT: "open" | "invite" | "request" = "open";
 export const ALLIANCE_RECRUITMENT_BLURB_MAX = 160;
 /** Note shown when a commander opens a request-mode apply. Optional. */
 export const ALLIANCE_APPLICATION_NOTE_MAX = 400;
+
+/** Cost of alliance research level 1 (from level 0). Each later level multiplies by the growth. */
+export const ALLIANCE_RESEARCH_BASE_COST = {
+  metal: 400_000,
+  crystal: 200_000,
+  deuterium: 100_000,
+} as const;
+
+/** Level L → L+1 costs base × growth^L, floored per resource. */
+export const ALLIANCE_RESEARCH_COST_GROWTH = 1.45;
+
+/** Newest donations kept on one alliance. Older rows drop off. */
+export const ALLIANCE_DONATION_LOG_CAP = 50;
+
+export const ALLIANCE_RESEARCH_ORDER = [
+  "allianceWeapons",
+  "allianceShields",
+  "allianceArmor",
+  "allianceDrives",
+  "allianceCargo",
+  "allianceFuel",
+] as const satisfies readonly AllianceResearchId[];
+
+/**
+ * Linear per-level bonuses. The cost grows exponentially, so there is no hard max.
+ * `add` is `1 + perLevel × level × factor`. `fuel` is `1 / (1 + perLevel × level × factor)`.
+ */
+export const ALLIANCE_RESEARCH: Readonly<
+  Record<
+    AllianceResearchId,
+    {
+      name: string;
+      category: "Combat" | "Fleet";
+      perLevel: number;
+      mode: "add" | "fuel";
+      appliesTo: string;
+    }
+  >
+> = {
+  allianceWeapons: {
+    name: "Weapons",
+    category: "Combat",
+    perLevel: 0.01,
+    mode: "add",
+    appliesTo: "ship weapons",
+  },
+  allianceShields: {
+    name: "Shields",
+    category: "Combat",
+    perLevel: 0.01,
+    mode: "add",
+    appliesTo: "ship shields",
+  },
+  allianceArmor: {
+    name: "Armor",
+    category: "Combat",
+    perLevel: 0.01,
+    mode: "add",
+    appliesTo: "ship armor and hull",
+  },
+  allianceDrives: {
+    name: "Drives",
+    category: "Fleet",
+    perLevel: 0.01,
+    mode: "add",
+    appliesTo: "fleet speed",
+  },
+  allianceCargo: {
+    name: "Cargo",
+    category: "Fleet",
+    perLevel: 0.02,
+    mode: "add",
+    appliesTo: "cargo capacity",
+  },
+  allianceFuel: {
+    name: "Fuel",
+    category: "Fleet",
+    perLevel: 0.02,
+    mode: "fuel",
+    appliesTo: "fuel cost",
+  },
+};
 
 /**
  * Newbie protection (Micah CHANGE #15): empire points below this are

@@ -75,6 +75,8 @@ import {
   doCreateAlliance,
   doDeclareAllianceWar,
   doDeleteAllianceIntel,
+  doDonateAlliance,
+  doBuyAllianceResearch,
   doOfferAllianceNap,
   doDeleteAllianceMarker,
   doDeleteFleetPreset,
@@ -1429,6 +1431,14 @@ export function bindClickHandlers(): void {
         return;
       }
 
+      const researchBuy = closestActionEl(target, "[data-alliance-research-buy]");
+      if (researchBuy) {
+        ev.preventDefault();
+        const id = researchBuy.getAttribute("data-alliance-research-buy");
+        if (id) void doBuyAllianceResearch(id);
+        return;
+      }
+
       if (closestActionEl(target, "[data-alliance-disband]")) {
         ev.preventDefault();
         void doDisbandAlliance();
@@ -1954,6 +1964,24 @@ export function bindClickHandlers(): void {
         '[name="alliance-chat-body"]',
       );
       void doPostAllianceChat(input?.value ?? "");
+      return;
+    }
+
+    if (form.id === "alliance-donate-form") {
+      ev.preventDefault();
+      const planetId =
+        form.querySelector<HTMLSelectElement>('[name="alliance-donate-planet"]')
+          ?.value ?? "";
+      const amount = (name: string) =>
+        Number(
+          form.querySelector<HTMLInputElement>(`[name="${name}"]`)?.value ?? "0",
+        );
+      void doDonateAlliance(
+        planetId,
+        amount("alliance-donate-metal"),
+        amount("alliance-donate-crystal"),
+        amount("alliance-donate-deuterium"),
+      );
       return;
     }
   });

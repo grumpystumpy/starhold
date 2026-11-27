@@ -3,9 +3,11 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { MINI_DRIFT_INTERVAL_MS, SPY_REPORT_TTL_MS, UNIVERSE_SCHEMA_VERSION } from "./catalog.js";
+import { allianceBonusesForPlayer, emptyDefenses, flightSecondsOneWay, fuelCostOneWay, resolveCombat, effectiveCombatResearch } from "./formulas.js";
 import { advanceUniverse, playerStateTickDue } from "./world-arrival.js";
-import { createUniverse, joinUniverse, launchFleet, playerView } from "./world.js";
+import { createAlliance, createUniverse, joinUniverse, launchFleet, playerView } from "./world.js";
 import { migrateOrResetUniverse } from "./world-migrate.js";
+import { galaxyEventDebrisMult, galaxyEventShieldMods } from "./world-galaxy-events.js";
 import { goalsView, utcWeekKey } from "./world-goals.js";
 import { graduateNewbieProtection } from "./world-protection.js";
 import { seasonIdFromTime } from "./world-seasons.js";
@@ -263,6 +265,126 @@ describe("cross-version save fixtures", () => {
     assert.deepEqual(tickSnapshot(arrived), tickSnapshot(full));
     assert.equal(loaded.didReset, false);
     assert.equal(loaded.universe.players[ownerId]!.name, "Hold");
+  });
+
+  it("loads an old alliance with no treasury, donations, or research", () => {
+    const restore = installDeterministicInputs(0x138, 9_000_000);
+    try {
+      const now = 9_000_000;
+      const universe = createUniverse("old-alliance-fields", 1);
+      const member = joinUniverse(universe, "OldAlly", now);
+      const rival = joinUniverse(universe, "OldRival", now + 1);
+      graduateNewbieProtection(universe, rival.player);
+      assert.equal(
+        createAlliance(universe, member.player.id, "Old Pact", "OLD", "open", now).ok,
+        true,
+      );
+      const allianceId = member.player.allianceId!;
+      const record = universe.alliances![allianceId]!;
+      delete record.treasury;
+      delete record.donations;
+      delete record.research;
+      const loaded = migrateOrResetUniverse(structuredClone(universe));
+      assert.equal(loaded.didReset, false);
+      const alliance = loaded.universe.alliances![allianceId]!;
+      assert.equal(alliance.treasury, undefined);
+      assert.equal(alliance.donations, undefined);
+      assert.equal(alliance.research, undefined);
+      const bonuses = allianceBonusesForPlayer(
+        loaded.universe,
+        member.player.id,
+        now + 5,
+      );
+      assert.equal(bonuses.shipWeapon, 1);
+      assert.equal(bonuses.shipShield, 1);
+      assert.equal(bonuses.fleetSpeed, 1);
+      assert.equal(bonuses.shipArmor, 1);
+      assert.equal(bonuses.cargoMult, 1);
+      assert.equal(bonuses.fuelMult, 1);
+
+      const origin = loaded.universe.planets[member.planet.id]!;
+      const target = loaded.universe.planets[rival.planet.id]!;
+      origin.coords = { galaxy: 3, system: 3, slot: 3 };
+      target.coords = { galaxy: 3, system: 3, slot: 6 };
+      origin.ships.scout = 1;
+      origin.resources.deuterium = 20_000;
+      origin.lastTickAt = now + 5;
+      target.lastTickAt = now + 5;
+      target.ships.scout = 1;
+      const deut = origin.resources.deuterium;
+      const launched = launchFleet(
+        loaded.universe,
+        member.player.id,
+        target.id,
+        "raid",
+        { scout: 1 },
+        now + 5,
+      );
+      assert.equal(launched.ok, true, launched.ok ? "" : launched.error);
+      if (!launched.ok) return;
+      const expectedFuel = fuelCostOneWay(origin.coords, target.coords, { scout: 1 }, 1);
+      const expectedSeconds = flightSecondsOneWay(
+        origin.coords,
+        target.coords,
+        { scout: 1 },
+        loaded.universe.fleetSpeed,
+        0,
+        undefined,
+        0,
+      );
+      assert.equal(deut - loaded.universe.planets[origin.id]!.resources.deuterium, expectedFuel);
+      assert.equal(
+        (launched.fleet.arrivesAt - launched.fleet.departedAt) / 1000,
+        expectedSeconds,
+      );
+      const atkBefore = { ...launched.fleet.ships };
+      const defBefore = { ...target.ships };
+      const defensesBefore = { ...(target.defenses ?? emptyDefenses()) };
+      advanceUniverse(loaded.universe, launched.fleet.arrivesAt);
+      const report = Object.values(loaded.universe.reports).find(
+        (row) => row.missionId === launched.fleet.id,
+      );
+      assert.ok(report);
+      const shields = galaxyEventShieldMods(
+        loaded.universe,
+        target.coords,
+        launched.fleet.arrivesAt,
+        1,
+        1,
+      );
+      const expected = resolveCombat(
+        atkBefore,
+        defBefore,
+        defensesBefore,
+        effectiveCombatResearch(loaded.universe.players[member.player.id]),
+        effectiveCombatResearch(loaded.universe.players[rival.player.id]),
+        {
+          defensePower: 1,
+          attackMult: 1,
+          defenseSlot: target.coords.slot,
+          seed: `${launched.fleet.id}:${launched.fleet.arrivesAt}`,
+          attackerShieldMult: shields.attackerShieldMult,
+          defenderShieldMult: shields.defenderShieldMult,
+          attackerArmorMult: 1,
+          defenderArmorMult: 1,
+          attackerHullMult: 1,
+          defenderHullMult: 1,
+          attackerWeaponMult: 1,
+          defenderWeaponMult: 1,
+          defenderDefenseStatMult: 1,
+          defenderUnitStatMult: 1,
+          debrisMult: galaxyEventDebrisMult(
+            loaded.universe,
+            target.coords,
+            launched.fleet.arrivesAt,
+          ),
+        },
+      );
+      assert.deepEqual(report!.attackerAfter, expected.attackerAfter);
+      assert.deepEqual(report!.defenderAfter, expected.defenderAfter);
+    } finally {
+      restore();
+    }
   });
 });
 

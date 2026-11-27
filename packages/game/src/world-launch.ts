@@ -14,6 +14,7 @@ import {
   recyclerHullScale,
   spend,
   travelBonusMult,
+  allianceBonusesForPlayer,
   validateSwarmCarry,
 } from "./formulas.js";
 import type {
@@ -182,6 +183,7 @@ export function launchFleet(
     }
   }
 
+  const ally = allianceBonusesForPlayer(universe, player.id, now);
   let cargo = emptyCargo();
   if (opts.mission === "transport") {
     const want = {
@@ -192,6 +194,7 @@ export function launchFleet(
     const cap = fleetCargoCapacityForHarvest(
       ships,
       player.research.cargoHoldTech ?? 0,
+      ally.cargoMult,
     );
     const total = want.metal + want.crystal + want.deuterium;
     if (total < 1) {
@@ -206,7 +209,12 @@ export function launchFleet(
     cargo = want;
   }
 
-  const fuel = fuelCostOneWay(origin.coords, targetCoords, ships);
+  const fuel = fuelCostOneWay(
+    origin.coords,
+    targetCoords,
+    ships,
+    ally.fuelMult,
+  );
   if (Math.floor(origin.resources.deuterium) < fuel) {
     return {
       ok: false,
@@ -259,6 +267,7 @@ export function launchFleet(
     player.id,
     origin.id,
     targetPlanet?.id ?? null,
+    now,
   );
   fleetSpeedMult *= travel.fleetSpeed;
   const hullScale = recyclerHullScale(travel.recyclerSpeed);

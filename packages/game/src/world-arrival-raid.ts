@@ -75,8 +75,8 @@ export function resolveRaidArrival(
   const defensesBefore = { ...(target.defenses ?? emptyDefenses()) };
   const atkCls = classBonuses(owner?.playerClass?.classId);
   const defCls = classBonuses(defenderOwner?.playerClass?.classId);
-  const atkAlly = allianceBonusesForPlayer(universe, fleet.ownerPlayerId);
-  const defAlly = allianceBonusesForPlayer(universe, target.ownerPlayerId);
+  const atkAlly = allianceBonusesForPlayer(universe, fleet.ownerPlayerId, now);
+  const defAlly = allianceBonusesForPlayer(universe, target.ownerPlayerId, now);
   const atkBoosts = playerBoosts(owner, now);
   const defBoosts = playerBoosts(defenderOwner, now);
   const defensePower =
@@ -110,10 +110,10 @@ export function resolveRaidArrival(
       seed: `${fleet.id}:${fleet.arrivesAt}`,
       attackerShieldMult: eventShields.attackerShieldMult,
       defenderShieldMult: eventShields.defenderShieldMult,
-      attackerArmorMult: atkBoosts.armorBuff,
-      defenderArmorMult: defBoosts.armorBuff,
-      attackerHullMult: atkBoosts.hullBuff,
-      defenderHullMult: defBoosts.hullBuff,
+      attackerArmorMult: atkBoosts.armorBuff * atkAlly.shipArmor,
+      defenderArmorMult: defBoosts.armorBuff * defAlly.shipArmor,
+      attackerHullMult: atkBoosts.hullBuff * atkAlly.shipArmor,
+      defenderHullMult: defBoosts.hullBuff * defAlly.shipArmor,
       attackerWeaponMult: atkAlly.shipWeapon,
       defenderWeaponMult: defAlly.shipWeapon,
       defenderDefenseStatMult: defAlly.defenseStat,

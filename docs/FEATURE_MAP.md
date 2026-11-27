@@ -44,6 +44,22 @@ A NAP does not block attacks. On the fleet composer's send step, a raid or occup
 
 Tags render as `Name [TAG]` on galaxy rows and `[TAG] Name` on commander highscore rows.
 
+## Alliance treasury and research
+
+Alliances keep an optional treasury and an optional research table. Older saves omit `alliance.treasury`, `alliance.donations`, and `alliance.research`. A missing treasury is metal 0, crystal 0, deuterium 0. A missing research map means every level is 0. Nothing is migrated and the schema version does not change.
+
+`POST /api/alliance/donate` `{ playerId, planetId, metal, crystal, deuterium }` takes non-negative whole numbers from a planet that member owns. At least one amount must be greater than 0. A short planet, a planet they do not own, or a player who is not a member is rejected and nothing changes. The gift is added to `alliance.treasury` and prepended to `alliance.donations` (newest first, 50 kept). Donations cannot be withdrawn. There is no treasury cap.
+
+`POST /api/alliance/research/buy` `{ playerId, researchId }` is Leader or Officer only. The level goes up at once. There is no timer, queue, or max level. The cost comes from the treasury. If any one resource is short, nothing changes.
+
+`ALLIANCE_RESEARCH` in `packages/game/src/data/tuning.ts` lists six researches. Combat: `allianceWeapons`, `allianceShields`, and `allianceArmor` add 1% per level to ship weapons, ship shields, and ship armor and hull. Fleet: `allianceDrives` adds 1% fleet speed (outbound and return), `allianceCargo` adds 2% cargo capacity, and `allianceFuel` multiplies fuel by `1 / (1 + 0.02 × level)`. The next level from L costs `ALLIANCE_RESEARCH_BASE_COST × 1.45^L`, floored per resource. Base is 400,000 metal, 200,000 crystal, and 100,000 deuterium. Level 1 costs 700,000. Reaching level 10 costs about 19.8M. Reaching level 20 costs about 815M.
+
+`allianceBonusesForPlayer` multiplies those factors into the existing alliance-class `shipWeapon`, `shipShield`, and `fleetSpeed`, and adds `shipArmor`, `cargoMult`, and `fuelMult` (1 for anyone who is not a member). Player research, level bonuses, player class, boosts, and galaxy events still apply. The research factors multiply with them. They do not replace them. Defenses and mines are unchanged. Leaving the alliance drops the factors on the next launch or battle. `allianceResearchFactor(alliance, now)` is the hook B7-137 will use to scale every bonus. This build always returns 1.
+
+Cargo uses `fleetCargoCapacity` at transport launch. Fuel uses `fuelCostOneWay` at launch, rounded up. Speed uses the existing travel stack. The fleet composer reads `alliance.flight` (the same three factors) so its cargo, fuel, and ETA match that launch for a member with no extra player-class speed. The Alliances page shows `data-testid="alliance-treasury"`, `data-testid="alliance-donate-form"`, `data-testid="alliance-donations"` (newest 10), and `data-testid="alliance-research"` with `data-testid="alliance-research-<id>"`. Buy is on the row for the Leader and Officers, and it is disabled with a reason when the treasury cannot pay. These fields ride the alliance view members already receive. They are not a new 30s poll slice, and the crons do not read them.
+
+The combat simulator does not apply alliance research. A simulated fight can differ slightly from a real battle for a member of an alliance that has research.
+
 ## Player trade market
 
 Commanders post resource-for-resource offers on the Shop Market tab (`shopTab=market`, `data-testid="page-market"`). This is not the Starshard bundle on the Resources tab (`POST /api/shop/trade`, `trade-buy-resources` / `trade-sell-resources`) and it is not the unmerged B7-103 NPC merchant.
@@ -436,7 +452,7 @@ The Simulator page is a game-nav route, `/simulator` (`data-testid="nav-simulato
 
 Attacker counts start from the open colony (`data-testid="combat-sim-attacker-<shipId>"`). Defender ships (`combat-sim-defender-<shipId>`) and defenses (`combat-sim-defense-<defenseId>`) are editable. A spy report chosen in `data-testid="combat-sim-spy"` fills the defender from that report's ships, defenses, and research. Pasting spy-report lines into `data-testid="combat-sim-paste"` and pressing `data-testid="combat-sim-apply-paste"` does the same. `Use orbit counts` is `data-testid="combat-sim-reset-orbit"`. The seed field is `data-testid="combat-sim-seed"` (default `starhold-sim`). `data-testid="combat-sim-run"` calls `runCombatSandbox` in `packages/game/src/combat-sim.ts`, which calls `resolveCombat` with the attacker's level research and class attack. The readout reuses the combat report tables (`data-testid="combat-sim-result"`).
 
-There is no API route, no save field, and no D1 table. The run reads the open view and writes nothing back: fleets stay in flight, resources stay put, and the planet stock stays put. Pirate and planet fights keep the same combat engine; this page does not launch either one.
+There is no API route, no save field, and no D1 table. The run reads the open view and writes nothing back: fleets stay in flight, resources stay put, and the planet stock stays put. Pirate and planet fights keep the same combat engine; this page does not launch either one. Alliance research is not applied here, so a member's simulated result can differ slightly from the same fight in the galaxy. See Alliance treasury and research.
 
 ## Catalog tooltips
 
