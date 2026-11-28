@@ -37,8 +37,10 @@ Resource income uses `universe.speed × PRODUCTION_MULT × (1 + 0.02 × Power Di
 ## Fuel (deuterium)
 
 ```
-fuel = max(1, ceil(Σ shipCount × fuelPerDistance × distance))
+fuel = max(1, ceil(Σ shipCount × fuelPerDistance × distance × FLEET_FUEL_COST_MULT × allianceFuelMult))
 ```
+
+`FLEET_FUEL_COST_MULT` is 0.25. `allianceFuelMult` is 1 with no Fuel research, otherwise `1 / (1 + 0.02 × level × warFactor)`. The product is rounded up once. Swarm Drone and Swarm Harvester have `fuelPerDistance` 0, so they add nothing, but a swarm-only map still floors at 1. A swarm-only launch cannot happen: those ships must ride a Mothership.
 
 ## Combat (multi-round + rapid fire)
 

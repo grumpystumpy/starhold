@@ -491,10 +491,14 @@ describe("transport mission clarity", () => {
       html,
       new RegExp(`${fmt(expected.fuel)} deuterium, one way, at full cruise`),
     );
+    const previewFuel = Math.max(1, Math.ceil(expected.fuel * 0.4));
     assert.doesNotMatch(
       html,
-      new RegExp(`data-testid="fleet-transfer-fuel"[^>]*>${fmt(Math.ceil(expected.fuel * 0.4))} deuterium, one way`),
+      new RegExp(
+        `data-testid="fleet-transfer-fuel"[^>]*>${fmt(previewFuel)} deuterium, one way(?!, at full cruise)`,
+      ),
     );
+    assert.match(html, new RegExp(`fuel ~${fmt(previewFuel)} deut`));
     assert.match(html, /Return time: No return flight/);
     assert.equal(
       buildFleetSendReview(

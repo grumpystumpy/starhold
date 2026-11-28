@@ -5,8 +5,15 @@ import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
   SHIP_ORDER,
+  SHIPS,
+  allianceBonusesForPlayer,
+  coordDistance,
+  createAlliance,
+  createUniverse,
   flightSecondsOneWay,
   fuelCostOneWay,
+  joinUniverse,
+  launchFleet,
   normalizeFleetShips,
   fleetCargoCapacity,
   type PlayerView,
@@ -1380,5 +1387,82 @@ describe("galaxy fleet actions", () => {
     assert.match(fn, /canCollectDebris/);
     assert.match(fn, /"harvest"/);
     assert.equal(/doLaunchFleet|launchFleetMission/.test(fn), false);
+  });
+});
+
+describe("B7-140 composer and launch fuel", () => {
+  it("B7-140 composer preview and launch deduction agree", () => {
+    const now = 8_200_000;
+    const universe = createUniverse("b7-140-preview", 1);
+    const pilot = joinUniverse(universe, "Preview", now);
+    const foe = joinUniverse(universe, "Far", now + 1);
+    assert.equal(
+      createAlliance(universe, pilot.player.id, "Preview", "PRV", "open", now).ok,
+      true,
+    );
+    const alliance = Object.values(universe.alliances ?? {}).find((row) =>
+      Boolean(row.members?.[pilot.player.id]),
+    );
+    assert.ok(alliance);
+    alliance.research = { allianceFuel: 10 };
+    const origin = { galaxy: 1, system: 2, slot: 3 };
+    const destination = { galaxy: 1, system: 2, slot: 8 };
+    const home = universe.planets[pilot.planet.id]!;
+    const away = universe.planets[foe.planet.id]!;
+    home.coords = origin;
+    away.coords = destination;
+    home.lastTickAt = now + 10;
+    away.lastTickAt = now + 10;
+    home.resources = { metal: 2_000_000, crystal: 2_000_000, deuterium: 2_000_000 };
+    home.ships.hauler = 4;
+    const ally = allianceBonusesForPlayer(universe, pilot.player.id, now + 10);
+    assert.equal(coordDistance(origin, destination), 5);
+    const raw = 4 * SHIPS.hauler.fuelPerDistance * 5;
+    assert.equal(raw, 16);
+    const expected = Math.max(1, Math.ceil(raw * 0.25 * ally.fuelMult));
+    const deutBefore = home.resources.deuterium;
+    const launched = launchFleet(
+      universe,
+      pilot.player.id,
+      away.id,
+      "deploy",
+      { hauler: 4 },
+      now + 10,
+    );
+    assert.equal(launched.ok, true, launched.ok ? "" : launched.error);
+    if (!launched.ok) return;
+    const paid = deutBefore - universe.planets[home.id]!.resources.deuterium;
+    const preview = flightPreview(
+      {
+        ...view(),
+        now: now + 10,
+        planet: { ...view().planet, coords: origin, ships: { hauler: 4 } },
+        universe: {
+          id: universe.id,
+          name: universe.name,
+          speed: universe.speed,
+          fleetSpeed: universe.fleetSpeed,
+        },
+        player: {
+          ...view().player,
+          research: { cargoHoldTech: 0, combustionDrive: 0, fleetSpeedTech: 0 },
+        },
+        alliance: {
+          ...view().alliance,
+          flight: {
+            fleetSpeed: ally.fleetSpeed,
+            cargoMult: ally.cargoMult,
+            fuelMult: ally.fuelMult,
+            shipArmor: ally.shipArmor,
+          },
+        },
+      } as PlayerView,
+      { hauler: 4 },
+      destination,
+      100,
+    );
+    assert.equal(paid, expected);
+    assert.equal(preview.fuel, expected);
+    assert.equal(preview.fuel, paid);
   });
 });
