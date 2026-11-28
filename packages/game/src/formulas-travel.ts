@@ -3,6 +3,7 @@ import {
   DEFENSES,
   CARGO_HOLD_BONUS_PER_LEVEL,
   ENERGY_TECH_ENERGY_PER_LEVEL,
+  FLEET_FUEL_COST_MULT,
   FLEET_SPEED_BONUS_PER_LEVEL,
   MIN_FLIGHT_SECONDS,
   RESEARCH,
@@ -365,5 +366,5 @@ export function fuelCostOneWay(
     fuel += (ships[id] ?? 0) * SHIPS[id].fuelPerDistance * distance;
   }
   const mult = fuelMult > 0 ? fuelMult : 1;
-  return Math.max(1, Math.ceil(fuel * mult));
+  return Math.max(1, Math.ceil(fuel * FLEET_FUEL_COST_MULT * mult));
 }
