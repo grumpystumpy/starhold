@@ -107,6 +107,7 @@ export {
   setAllianceClass,
   setAllianceRole,
   donateToAlliance,
+  allianceDonationBlock,
   buyAllianceResearch,
   allianceTreasuryOf,
 } from "./world-alliances.js";

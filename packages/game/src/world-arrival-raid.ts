@@ -333,4 +333,7 @@ export function resolveRaidArrival(
   fleet.ships = combat.attackerAfter;
   fleet.cargo = loot;
   fleet.reportId = reportId;
+  if (target.ownerPlayerId !== fleet.ownerPlayerId) {
+    target.lastAttackedAt = now;
+  }
 }

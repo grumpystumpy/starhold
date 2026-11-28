@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { createApp } from "./app.js";
 import { resetMemoryAccounts } from "./accounts.js";
-import { resetMemoryUniverse } from "./store.js";
+import { memoryUniverseForTests, resetMemoryUniverse } from "./store.js";
 
 describe("alliance request routes", () => {
   beforeEach(() => {
@@ -434,6 +434,13 @@ describe("alliance treasury and research routes", () => {
       planet: { id: string; resources: { metal: number } };
       alliance: { treasury: { metal: number } };
     };
+    const universe = memoryUniverseForTests();
+    assert.ok(universe);
+    for (const alliance of Object.values(universe.alliances ?? {})) {
+      for (const member of Object.values(alliance.members)) {
+        member.joinedAt = Date.now() - 86_400_000 - 5_000;
+      }
+    }
     const planetId = createdBody.planet.id;
     const metal = createdBody.planet.resources.metal;
     const outsiderView = await (
@@ -459,12 +466,14 @@ describe("alliance treasury and research routes", () => {
       body: JSON.stringify({
         playerId: leader,
         planetId,
-        metal: metal + 100,
+        metal: Math.floor(metal) + 100,
         crystal: 0,
         deuterium: 0,
       }),
     });
     assert.equal(short.status, 400);
+    const shortBody = (await short.json()) as { error?: string };
+    assert.match(shortBody.error ?? "", /Not enough/);
     const afterShort = (await (
       await app.request(`/api/alliance?playerId=${encodeURIComponent(leader)}`)
     ).json()) as { alliance: { treasury: { metal: number } } };

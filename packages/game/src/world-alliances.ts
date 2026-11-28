@@ -2,6 +2,8 @@ import {
   ALLIANCE_CREATE_MIN_POINTS,
   ALLIANCE_APPLICATION_NOTE_MAX,
   ALLIANCE_DONATION_LOG_CAP,
+  ALLIANCE_DONATE_ATTACK_LOCK_MS,
+  ALLIANCE_DONATE_TENURE_MS,
   ALLIANCE_JOIN_MODE_DEFAULT,
   ALLIANCE_MAX_MEMBERS,
   ALLIANCE_MAX_OFFICERS,
@@ -44,6 +46,7 @@ import type {
   AllianceView,
   AllianceClassId,
   PendingAllianceRequestView,
+  PlanetState,
   PlayerState,
   UniverseState,
 } from "./types.js";
@@ -388,6 +391,52 @@ function wholeResource(n: number): boolean {
   return Number.isFinite(n) && n >= 0 && Math.floor(n) === n;
 }
 
+const DONATE_HOSTILE_MISSIONS = new Set([
+  "raid",
+  "occupy",
+  "pirateRaid",
+  "alienRaid",
+]);
+
+function formatDonateRemaining(ms: number): string {
+  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return `${hours}h ${minutes}m ${seconds}s`;
+}
+
+/** Why this planet cannot donate right now, or null when the gift may proceed. */
+export function allianceDonationBlock(
+  universe: UniverseState,
+  planet: PlanetState,
+  joinedAt: number | null | undefined,
+  now: number,
+): string | null {
+  if (typeof joinedAt === "number" && Number.isFinite(joinedAt)) {
+    const remain = ALLIANCE_DONATE_TENURE_MS - (now - joinedAt);
+    if (remain > 0) {
+      return `Alliance donations unlock after 24 hours. ${formatDonateRemaining(remain)} remaining.`;
+    }
+  }
+  const attackedAt = planet.lastAttackedAt;
+  if (
+    typeof attackedAt === "number" &&
+    Number.isFinite(attackedAt) &&
+    now - attackedAt < ALLIANCE_DONATE_ATTACK_LOCK_MS
+  ) {
+    return "This planet recently attacked or under attack.";
+  }
+  for (const fleet of Object.values(universe.fleets ?? {})) {
+    if (fleet.targetPlanetId !== planet.id) continue;
+    if (fleet.phase !== "outbound" && fleet.phase !== "holding") continue;
+    if (fleet.ownerPlayerId === planet.ownerPlayerId) continue;
+    if (!DONATE_HOSTILE_MISSIONS.has(fleet.mission)) continue;
+    return "This planet recently attacked or under attack.";
+  }
+  return null;
+}
+
 export function allianceTreasuryOf(alliance: AllianceRecord): AllianceTreasury {
   return {
     metal: Math.max(0, Math.floor(alliance.treasury?.metal ?? 0)),
@@ -435,6 +484,13 @@ export function donateToAlliance(
   if (!planet || planet.ownerPlayerId !== playerId) {
     return { ok: false, error: "That planet is not yours." };
   }
+  const blocked = allianceDonationBlock(
+    universe,
+    planet,
+    joined.alliance.members[playerId]?.joinedAt,
+    now,
+  );
+  if (blocked) return { ok: false, error: blocked };
   const cost = { metal, crystal, deuterium };
   if (!canAfford(planet.resources, cost)) {
     return { ok: false, error: "Not enough resources on that planet." };

@@ -2460,6 +2460,7 @@ function fightNpcRaidOnPlanet(
   // Successful pirate raid for fairness (#18) — aliens exempt; fires when raid lands.
   if (faction === "pirate") recordSuccessfulPirateRaid(owner, now);
   universe.players[owner.id] = owner;
+  planet.lastAttackedAt = now;
   return {
     outcome: combat.outcome,
     attackerAfter: combat.attackerAfter,

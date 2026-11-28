@@ -1882,6 +1882,12 @@ export const ALLIANCE_RESEARCH_COST_GROWTH = 1.45;
 /** Newest donations kept on one alliance. Older rows drop off. */
 export const ALLIANCE_DONATION_LOG_CAP = 50;
 
+/** How long a member, including the founder, waits after joinedAt before donating. */
+export const ALLIANCE_DONATE_TENURE_MS = 86_400_000;
+
+/** After a hostile fight on a planet, donations from that planet wait this long. */
+export const ALLIANCE_DONATE_ATTACK_LOCK_MS = 600_000;
+
 const WAR_DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Scored war length. Either side can win when the clock runs out. */

@@ -267,6 +267,25 @@ export function togglePhoneMore(): void {
   syncPhoneMore(root);
 }
 
+const ALLIANCE_DONATE_RESOURCES = ["metal", "crystal", "deuterium"] as const;
+export type AllianceDonateResource = (typeof ALLIANCE_DONATE_RESOURCES)[number];
+
+export function pressAllianceDonateMax(resource: AllianceDonateResource): void {
+  if (session.busy || !session.view) return;
+  const form = root.querySelector<HTMLFormElement>("#alliance-donate-form");
+  if (!form) return;
+  const select = form.querySelector<HTMLSelectElement>(
+    '[name="alliance-donate-planet"]',
+  );
+  const input = form.querySelector<HTMLInputElement>(
+    `[name="alliance-donate-${resource}"]`,
+  );
+  if (!select || !input || select.disabled || input.disabled) return;
+  const planet = session.view.ownedPlanets?.find((row) => row.id === select.value);
+  const raw = Number(planet?.resources?.[resource] ?? 0);
+  input.value = String(Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0);
+}
+
 export function bindClickHandlers(): void {
   document.addEventListener("keydown", (ev) => {
     onShellKeydown(ev);
@@ -319,6 +338,25 @@ export function bindClickHandlers(): void {
 
       const target = ev.target;
       if (!(target instanceof Element)) return;
+
+      const donateMax = closestActionEl(
+        target,
+        "[data-testid^='alliance-donate-max-']",
+      );
+      if (donateMax) {
+        ev.preventDefault();
+        const resource = (donateMax.getAttribute("data-testid") ?? "").slice(
+          "alliance-donate-max-".length,
+        );
+        if (
+          resource === "metal" ||
+          resource === "crystal" ||
+          resource === "deuterium"
+        ) {
+          pressAllianceDonateMax(resource);
+        }
+        return;
+      }
 
       const soundToggle = closestActionEl(target, "[data-sound-toggle]");
       if (soundToggle) {

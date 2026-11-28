@@ -261,6 +261,8 @@ export interface PlanetState {
   colonizedAt?: number;
   /** Timestamps (ms) of recent NPC pirate raid hits on this planet within rolling window. */
   pirateHitHistory?: number[];
+  /** Wall-clock ms of the last hostile fight that resolved against this planet. Absent means never. */
+  lastAttackedAt?: number;
 }
 
 export type AllianceRole = "founder" | "officer" | "member";
