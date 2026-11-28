@@ -884,7 +884,7 @@ a.message-title:hover {
   display: flex;
   flex-direction: row;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 0.5rem;
 }
 
@@ -919,13 +919,9 @@ a.message-title:hover {
     align-items: stretch;
   }
 
-  .alliance-donate-label {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
   .alliance-donate-max {
-    width: 100%;
+    width: auto;
+    max-width: 100%;
   }
 }
 
