@@ -12,7 +12,7 @@ import { session } from "../session";
 import { patchFlash } from "./render-chrome-join.js";
 import { escapeHtml } from "./render-escape";
 import { infoTooltip, storageFillTitle } from "./render-tooltips";
-import { levelBonusHelpTooltip } from "./render-shell";
+import { claimDailyButtonProps, levelBonusHelpTooltip } from "./render-shell";
 import { inboxUnreadCount } from "./render-messages";
 
 /**
@@ -190,12 +190,10 @@ export function patchLiveChrome(
   if (shardValue) shardValue.textContent = fmt(shards);
   const claim = root.querySelector<HTMLButtonElement>('[data-testid="claim-daily"]');
   if (claim) {
-    const canClaim = Boolean(view.dailyLoginAvailable) && !state.busy;
-    claim.disabled = !canClaim;
-    claim.title = `Daily login reward: +${STARSHARDS_DAILY_LOGIN} Starshards, +${fmt(DAILY_LOGIN_METAL)} metal, +${fmt(DAILY_LOGIN_CRYSTAL)} crystal, +${fmt(DAILY_LOGIN_DEUTERIUM)} deut`;
-    claim.textContent = view.dailyLoginAvailable
-      ? `Claim daily +${STARSHARDS_DAILY_LOGIN} +res`
-      : "Daily claimed";
+    const props = claimDailyButtonProps(view, state.busy);
+    claim.disabled = props.disabled;
+    claim.title = props.title;
+    claim.innerHTML = props.html;
   }
 
   shell.dataset.planetId = planet.id;

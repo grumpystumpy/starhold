@@ -145,6 +145,19 @@
   margin-top: 0.2rem;
   font-size: 0.75rem;
   padding: 0.15rem 0.45rem;
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.25;
+}
+
+.resource-bar .res.starshards .claim-daily .login-streak {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.resource-bar .res.starshards .claim-daily .streak-restarts {
+  font-size: 0.7rem;
+  opacity: 0.85;
 }
 
 .shell-body {
