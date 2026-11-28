@@ -996,6 +996,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
 export const ENERGY_TECH_ENERGY_PER_LEVEL = 0.05;
 export const CARGO_HOLD_BONUS_PER_LEVEL = 0.05;
 export const FLEET_SPEED_BONUS_PER_LEVEL = 0.02;
+export const FLEET_FUEL_COST_MULT = 0.25;
 
 export const RESEARCH: Record<ResearchId, ResearchDef> = {
   energyTech: {
