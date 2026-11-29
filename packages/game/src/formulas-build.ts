@@ -8,6 +8,7 @@ import {
   MINE_BASE_PER_HOUR,
   MINE_GROWTH,
   MINI_BUILDING_ORDER,
+  MINI_FIELDS_BONUS,
   MINI_IRONWATER_DEUT_MULT,
   MINI_RICH_MINE_MULT,
   MOON_BUILDING_ORDER,
@@ -95,7 +96,7 @@ export function fieldsCap(planet: PlanetState): number {
           planet.coords.slot,
           `${planet.id}:${planet.coords.galaxy}:${planet.coords.system}:${planet.coords.slot}`,
         );
-  return rolled + mantleLoomFieldsBonus(planet);
+  return rolled + mantleLoomFieldsBonus(planet) + (planet.flags?.mini ? MINI_FIELDS_BONUS : 0);
 }
 
 /** Read-time field cap. Never written back onto planet.fieldsCap. */
@@ -201,9 +202,10 @@ export function buildingUpgradeSeconds(
   rigFoundryLevel = 0,
 ): number {
   const def = BUILDINGS[buildingId];
+  const growth = def.timeGrowth ?? def.costGrowth;
   const raw =
     def.baseBuildSeconds *
-    Math.pow(def.costGrowth, currentLevel) *
+    Math.pow(growth, currentLevel) *
     constructionSpeedFactor(rigFoundryLevel, naniteLevel);
   return Math.max(MIN_UNIT_SECONDS, raw);
 }

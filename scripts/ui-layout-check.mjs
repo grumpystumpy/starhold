@@ -17,6 +17,7 @@ import { mkdir, writeFile, readFile, access } from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { armWhatsNewDismiss, dismissWhatsNew } from "./lib/dismiss-whats-new.mjs";
+import { fleetToStep2 } from "./lib/fleet-two-step.mjs";
 
 const WEB = process.env.STARHOLD_WEB ?? "http://127.0.0.1:3001";
 const API = process.env.STARHOLD_API ?? WEB;
@@ -466,6 +467,20 @@ async function main() {
     throw new Error(`join failed: ${JSON.stringify(join)}`);
   }
   const playerId = join.player.id;
+  if (process.env.STARHOLD_E2E === "1") {
+    const grant = await fetch(`${API}/api/e2e/grant`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        playerId,
+        ships: { scout: 1 },
+        resources: { deuterium: 100000 },
+      }),
+    });
+    if (!grant.ok) {
+      throw new Error(`e2e grant failed: ${grant.status} ${await grant.text()}`);
+    }
+  }
 
   const report = {
     ok: true,
@@ -489,7 +504,23 @@ async function main() {
       const key = `${vp.name}/${route}`;
       try {
         await goRoute(page, route, playerId);
-        const issues = await collectLayoutIssues(page);
+        if (route === "galaxy") {
+          await page.waitForSelector('[data-testid="galaxy-jump-go"]', { timeout: 10_000 });
+        }
+        let issues = await collectLayoutIssues(page);
+        if (route === "fleet") {
+          await fleetToStep2(page, { scout: 1 });
+          await page.waitForSelector('[data-testid="fleet-target-coords"]', { timeout: 10_000 });
+          await page.waitForSelector('[data-testid="fleet-target-coords-error"]', {
+            timeout: 10_000,
+            state: "attached",
+          });
+          issues = issues.concat(await collectLayoutIssues(page));
+          await page.screenshot({
+            path: path.join(OUT, vp.name, "fleet-step2.png"),
+            fullPage: true,
+          });
+        }
         await maskVolatile(page);
         const shotPath = path.join(OUT, vp.name, `${route}.png`);
         const buf = await page.screenshot({
