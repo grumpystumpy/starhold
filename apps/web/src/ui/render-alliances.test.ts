@@ -1,6 +1,8 @@
 import "../test-dom";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 import type { PlayerView } from "@starhold/game";
 import { alliancesPageHtml } from "./render-alliances";
 import { pageHtml } from "./render-pages";
@@ -565,5 +567,128 @@ describe("alliances panel", () => {
     );
     assert.doesNotMatch(member, /data-testid="alliance-recruiting-form"/);
     assert.doesNotMatch(member, /alliance-recruiting-save/);
+  });
+});
+
+function donateAllianceView(planets: PlayerView["ownedPlanets"]): PlayerView {
+  return baseView({
+    alliance: {
+      id: "ally_1",
+      name: "Solar Guard",
+      tag: "SOL",
+      joinMode: "open",
+      createdAt: 1,
+      founderPlayerId: "p1",
+      myRole: "founder",
+      members: [],
+      pendingInvites: [],
+      memberCount: 1,
+      maxMembers: 16,
+      chat: [],
+      intel: [],
+      markers: [],
+    },
+    ownedPlanets: planets,
+  });
+}
+
+describe("B7-144 alliance donate Max buttons", () => {
+  const home = {
+    id: "home",
+    name: "Home",
+    isActive: true,
+    resources: { metal: 12, crystal: 0, deuterium: 3 },
+  } as PlayerView["ownedPlanets"][number];
+
+  it("B7-144 renders a type=button Max beside each resource, disabled when busy or planetless", () => {
+    const open = alliancesPageHtml(donateAllianceView([home]), false);
+    for (const resource of ["metal", "crystal", "deuterium"]) {
+      assert.match(
+        open,
+        new RegExp(
+          `${resource[0]!.toUpperCase()}${resource.slice(1)}\\s*<button type="button" class="alliance-donate-max" data-testid="alliance-donate-max-${resource}"`,
+        ),
+      );
+      const tag =
+        open.match(
+          new RegExp(
+            `<button type="button" class="alliance-donate-max" data-testid="alliance-donate-max-${resource}"[^>]*>`,
+          ),
+        )?.[0] ?? "";
+      assert.equal(tag.includes("disabled"), false, resource);
+    }
+    assert.match(open, /data-testid="alliance-donate-metal"/);
+
+    const busy = alliancesPageHtml(donateAllianceView([home]), true);
+    assert.match(busy, /data-testid="alliance-donate-max-metal" disabled/);
+    const empty = alliancesPageHtml(donateAllianceView([]), false);
+    assert.match(empty, /data-testid="alliance-donate-max-deuterium" disabled/);
+  });
+
+  it("B7-144 keeps a 44px Max target and full width at phone size", () => {
+    const css = readFileSync(
+      fileURLToPath(new URL("./styles-panels.css", import.meta.url)),
+      "utf8",
+    );
+    assert.match(css, /\.alliance-donate-max\s*\{[^}]*min-height:\s*44px/);
+    const phone = css.slice(css.indexOf("@media (max-width: 420px)"));
+    assert.match(phone, /\.alliance-donate-max\s*\{[^}]*width:\s*100%/);
+  });
+
+  it("B7-144 fills Max from the selected planet at press time", async () => {
+    const handlerSource = readFileSync(
+      fileURLToPath(new URL("../main-handlers-click.ts", import.meta.url)),
+      "utf8",
+    );
+    assert.match(
+      handlerSource,
+      /data-testid\^='alliance-donate-max-'[\s\S]*pressAllianceDonateMax\(resource\)/,
+    );
+    const { session, root } = await import("../session");
+    const { pressAllianceDonateMax } = await import("../main-handlers-click");
+    const inputs: Record<string, { value: string; disabled: boolean }> = {
+      "alliance-donate-metal": { value: "0", disabled: false },
+      "alliance-donate-crystal": { value: "0", disabled: false },
+      "alliance-donate-deuterium": { value: "0", disabled: false },
+    };
+    const select = { value: "home", disabled: false };
+    const form = {
+      querySelector(sel: string) {
+        if (sel.includes("alliance-donate-planet")) return select;
+        const name = /name="([^"]+)"/.exec(sel)?.[1];
+        return name ? (inputs[name] ?? null) : null;
+      },
+    };
+    const host = root as unknown as {
+      querySelector: (sel: string) => unknown;
+    };
+    const previous = host.querySelector;
+    host.querySelector = (sel: string) =>
+      sel === "#alliance-donate-form" ? form : previous(sel);
+    session.busy = false;
+    session.view = {
+      ownedPlanets: [
+        { id: "home", resources: { metal: 10.9, crystal: 4, deuterium: 1 } },
+        { id: "colony", resources: { metal: 80.2, crystal: 1, deuterium: 2 } },
+      ],
+    } as PlayerView;
+    pressAllianceDonateMax("metal");
+    assert.equal(inputs["alliance-donate-metal"]!.value, "10");
+    select.value = "colony";
+    pressAllianceDonateMax("metal");
+    assert.equal(inputs["alliance-donate-metal"]!.value, "80");
+    const colony = session.view.ownedPlanets[1]!;
+    colony.resources.metal = 15.7;
+    pressAllianceDonateMax("metal");
+    assert.equal(inputs["alliance-donate-metal"]!.value, "15");
+    colony.resources.deuterium = -3.2;
+    pressAllianceDonateMax("deuterium");
+    assert.equal(inputs["alliance-donate-deuterium"]!.value, "0");
+    session.busy = true;
+    pressAllianceDonateMax("crystal");
+    assert.equal(inputs["alliance-donate-crystal"]!.value, "0");
+    host.querySelector = previous;
+    session.view = null;
+    session.busy = false;
   });
 });

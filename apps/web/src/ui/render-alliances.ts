@@ -113,13 +113,22 @@ function treasurySection(view: PlayerView, busy: boolean): string {
             ${planetOptions || `<option value="">No planet</option>`}
           </select>
         </label>
-        <label>Metal
+        <label>
+          <span class="alliance-donate-label">Metal
+            <button type="button" class="alliance-donate-max" data-testid="alliance-donate-max-metal" ${busy || planets.length === 0 ? "disabled" : ""}>Max</button>
+          </span>
           <input type="number" name="alliance-donate-metal" data-testid="alliance-donate-metal" min="0" step="1" value="0" ${busy ? "disabled" : ""} />
         </label>
-        <label>Crystal
+        <label>
+          <span class="alliance-donate-label">Crystal
+            <button type="button" class="alliance-donate-max" data-testid="alliance-donate-max-crystal" ${busy || planets.length === 0 ? "disabled" : ""}>Max</button>
+          </span>
           <input type="number" name="alliance-donate-crystal" data-testid="alliance-donate-crystal" min="0" step="1" value="0" ${busy ? "disabled" : ""} />
         </label>
-        <label>Deuterium
+        <label>
+          <span class="alliance-donate-label">Deuterium
+            <button type="button" class="alliance-donate-max" data-testid="alliance-donate-max-deuterium" ${busy || planets.length === 0 ? "disabled" : ""}>Max</button>
+          </span>
           <input type="number" name="alliance-donate-deuterium" data-testid="alliance-donate-deuterium" min="0" step="1" value="0" ${busy ? "disabled" : ""} />
         </label>
         <button type="submit" data-testid="alliance-donate-btn" ${busy ? "disabled" : ""}>Donate</button>

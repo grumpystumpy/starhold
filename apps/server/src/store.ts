@@ -848,3 +848,8 @@ export function resetMemoryUniverse(): void {
 export function memoryUniverseLoaded(): boolean {
   return memoryUniverse !== null;
 }
+
+/** Test helper: the in-memory universe, or null before the first memory load. */
+export function memoryUniverseForTests(): UniverseState | null {
+  return memoryUniverse;
+}

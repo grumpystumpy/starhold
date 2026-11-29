@@ -880,6 +880,19 @@ a.message-title:hover {
   box-sizing: border-box;
 }
 
+.alliance-donate-label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.5rem;
+}
+
+.alliance-donate-max {
+  min-height: 44px;
+  min-width: 44px;
+}
+
 .alliance-research-row {
   display: flex;
   flex-wrap: wrap;
@@ -904,6 +917,11 @@ a.message-title:hover {
   .alliance-research-row {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .alliance-donate-max {
+    width: auto;
+    max-width: 100%;
   }
 }
 

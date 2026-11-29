@@ -84,6 +84,8 @@ describe("alliance treasury and research", () => {
       createAlliance(universe, member.player.id, "Vault", "VLT", "open", now).ok,
       true,
     );
+    const alliance = allianceOf(universe, member.player.id);
+    alliance.members[member.player.id]!.joinedAt = now - 86_400_000;
     const planet = universe.planets[member.planet.id]!;
     planet.resources = { metal: 1_000, crystal: 400, deuterium: 50 };
     const beforePlanet = { ...planet.resources };
@@ -146,6 +148,8 @@ describe("alliance treasury and research", () => {
       createAlliance(universe, member.player.id, "Ring", "RNG", "open", now).ok,
       true,
     );
+    allianceOf(universe, member.player.id).members[member.player.id]!.joinedAt =
+      now - 86_400_000;
     const planet = universe.planets[member.planet.id]!;
     planet.resources.metal = 100;
     for (let i = 0; i < 51; i += 1) {
