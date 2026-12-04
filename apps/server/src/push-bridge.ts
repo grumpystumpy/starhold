@@ -19,7 +19,6 @@ export function commitPush(universe: UniverseState, now = Date.now()): void {
   baselines.delete(universe);
   if (!before) return;
   const intents = pushIntentsBetween(universe, before, now);
-  if (intents.length === 0) return;
   const db = currentScope()?.db;
   scheduleBackground(deliverPushIntents(intents, { db, now }));
 }

@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 import { PUSH_SENDS_PER_INVOCATION, type PushIntent } from "@starhold/game";
 import { deliverPushIntents, type PushFetch } from "./push-deliver.js";
 import {
+  insertPushOutbox,
+  listPendingPush,
   listPushSubscriptions,
+  outboxFromIntent,
   resetPushStoreForTests,
   savePushSubscription,
 } from "./push-store.js";
@@ -123,7 +128,8 @@ describe("B7-87 push sender", () => {
     }
     const left = await listPushSubscriptions(undefined, "p1");
     assert.deepEqual(left.map((row) => row.endpoint), ["https://push.example/down"]);
-    assert.equal(left[0]?.failureCount, 1);
+    // gone and down share a dedupe key; the 410 alert is still untickled, so both hit this device.
+    assert.equal(left[0]?.failureCount, 2);
     const thrown = await deliverPushIntents([intent("p1", 9)], {
       now: 5_000,
       material,
@@ -178,5 +184,62 @@ describe("B7-87 push sender", () => {
     });
     assert.equal(result.sent, 0);
     assert.equal(called, 0);
+  });
+
+  it("B7-87 does not send an alert past its TTL", async () => {
+    const material = await testMaterial();
+    await savePushSubscription(undefined, {
+      endpoint: "https://push.example/late",
+      playerId: "p1",
+      p256dh: "p256dhkey",
+      auth: "authkey12",
+      createdAt: 1,
+      lastSuccessAt: null,
+      failureCount: 0,
+    });
+    const stale = intent("p1", 4);
+    await insertPushOutbox(undefined, { ...outboxFromIntent(stale, 1_000), ttlSec: 30, createdAt: 1_000 });
+    let calls = 0;
+    const result = await deliverPushIntents([stale], {
+      now: 1_000 + 31_000,
+      material,
+      fetchImpl: async () => {
+        calls += 1;
+        return { status: 201 };
+      },
+    });
+    assert.equal(result.sent, 0);
+    assert.equal(calls, 0);
+  });
+
+  it("B7-87 pending returns the newest unexpired alerts first", async () => {
+    const now = 1_000_000;
+    const playerId = "p1";
+    await insertPushOutbox(undefined, {
+      ...outboxFromIntent(intent(playerId, 0), now - 500_000),
+      dedupeKey: "expired",
+      ttlSec: 30,
+      createdAt: now - 500_000,
+    });
+    for (let i = 0; i < 12; i += 1) {
+      await insertPushOutbox(undefined, {
+        ...outboxFromIntent(intent(playerId, i + 1), now - (12 - i) * 1_000),
+        dedupeKey: `k${i}`,
+        ttlSec: 3600,
+        createdAt: now - (12 - i) * 1_000,
+      });
+    }
+    const rows = await listPendingPush(undefined, playerId, now);
+    assert.equal(rows.length, 10);
+    assert.equal(rows[0]?.dedupeKey, "k11");
+    assert.equal(rows.some((row) => row.dedupeKey === "k0"), false);
+    assert.equal(rows.some((row) => row.dedupeKey === "expired"), false);
+    for (let i = 1; i < rows.length; i += 1) {
+      assert.ok(rows[i - 1]!.createdAt >= rows[i]!.createdAt);
+    }
+    const source = readFileSync(fileURLToPath(new URL("./push-store.ts", import.meta.url)), "utf8");
+    const query = source.slice(source.indexOf("FROM push_alert_outbox"));
+    assert.match(query, /ttl_sec \* 1000/);
+    assert.match(query, /ORDER BY created_at DESC/);
   });
 });

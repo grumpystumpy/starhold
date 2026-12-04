@@ -93,33 +93,6 @@ export async function listPushSubscriptions(
   }));
 }
 
-export async function listAllPushSubscriptions(db: D1Like | undefined): Promise<PushSubscriptionRow[]> {
-  if (!db) return [...memorySubs];
-  const result = await db
-    .prepare(
-      `SELECT endpoint, player_id, p256dh, auth, created_at, last_success_at, failure_count
-       FROM push_subscriptions`,
-    )
-    .all<{
-      endpoint: string;
-      player_id: string;
-      p256dh: string;
-      auth: string;
-      created_at: number;
-      last_success_at: number | null;
-      failure_count: number;
-    }>();
-  return (result.results ?? []).map((row) => ({
-    endpoint: row.endpoint,
-    playerId: row.player_id,
-    p256dh: row.p256dh,
-    auth: row.auth,
-    createdAt: row.created_at,
-    lastSuccessAt: row.last_success_at,
-    failureCount: row.failure_count,
-  }));
-}
-
 export async function savePushSubscription(
   db: D1Like | undefined,
   row: PushSubscriptionRow,
@@ -254,16 +227,21 @@ export async function listPendingPush(
   now: number,
 ): Promise<PushOutboxRow[]> {
   const fresh = (row: PushOutboxRow) => now - row.createdAt <= row.ttlSec * 1000;
-  if (!db) return memoryOutbox.filter((row) => row.playerId === playerId && fresh(row)).slice(0, 10);
+  if (!db) {
+    return memoryOutbox
+      .filter((row) => row.playerId === playerId && fresh(row))
+      .sort((a, b) => b.createdAt - a.createdAt || b.dedupeKey.localeCompare(a.dedupeKey))
+      .slice(0, 10);
+  }
   const result = await db
     .prepare(
       `SELECT dedupe_key, player_id, kind, title, body, ttl_sec, urgency, topic, created_at
        FROM push_alert_outbox
-       WHERE player_id = ? AND created_at >= ?
-       ORDER BY created_at ASC
+       WHERE player_id = ? AND created_at + ttl_sec * 1000 >= ?
+       ORDER BY created_at DESC, dedupe_key DESC
        LIMIT 10`,
     )
-    .bind(playerId, now - 7 * 24 * 3600 * 1000)
+    .bind(playerId, now)
     .all<{
       dedupe_key: string;
       player_id: string;
@@ -275,32 +253,116 @@ export async function listPendingPush(
       topic: string;
       created_at: number;
     }>();
-  return (result.results ?? [])
-    .map((row) => ({
-      dedupeKey: row.dedupe_key,
-      playerId: row.player_id,
-      kind: row.kind,
-      title: row.title,
-      body: row.body,
-      ttlSec: row.ttl_sec,
-      urgency: row.urgency === "high" ? "high" as const : "normal" as const,
-      topic: row.topic,
-      createdAt: row.created_at,
-    }))
-    .filter(fresh);
+  return (result.results ?? []).map(mapOutbox);
 }
 
-export async function tickleSeen(
+export interface DueTickle {
+  row: PushOutboxRow;
+  endpoint: string;
+}
+
+/** Alerts with no tickle row for that device, oldest first, still inside TTL. */
+export async function listDueTickles(
   db: D1Like | undefined,
-  dedupeKey: string,
-  endpoint: string,
-): Promise<boolean> {
-  if (!db) return memoryTickles.has(tickleId(dedupeKey, endpoint));
-  const row = await db
-    .prepare("SELECT dedupe_key FROM push_alert_tickle WHERE dedupe_key = ? AND endpoint = ?")
-    .bind(dedupeKey, endpoint)
-    .first<{ dedupe_key: string }>();
-  return Boolean(row);
+  now: number,
+  limit: number,
+): Promise<DueTickle[]> {
+  if (!db) {
+    const due: DueTickle[] = [];
+    for (const row of memoryOutbox) {
+      if (now - row.createdAt > row.ttlSec * 1000) continue;
+      for (const sub of memorySubs) {
+        if (sub.playerId !== row.playerId) continue;
+        if (memoryTickles.has(tickleId(row.dedupeKey, sub.endpoint))) continue;
+        due.push({ row, endpoint: sub.endpoint });
+      }
+    }
+    due.sort(
+      (a, b) =>
+        a.row.createdAt - b.row.createdAt ||
+        a.row.dedupeKey.localeCompare(b.row.dedupeKey) ||
+        a.endpoint.localeCompare(b.endpoint),
+    );
+    return due.slice(0, limit);
+  }
+  const result = await db
+    .prepare(
+      `SELECT o.dedupe_key, o.player_id, o.kind, o.title, o.body, o.ttl_sec, o.urgency, o.topic, o.created_at,
+              s.endpoint
+       FROM push_alert_outbox o
+       JOIN push_subscriptions s ON s.player_id = o.player_id
+       LEFT JOIN push_alert_tickle t
+         ON t.dedupe_key = o.dedupe_key AND t.endpoint = s.endpoint
+       WHERE t.dedupe_key IS NULL
+         AND o.created_at + o.ttl_sec * 1000 >= ?
+       ORDER BY o.created_at ASC, o.dedupe_key ASC, s.endpoint ASC
+       LIMIT ?`,
+    )
+    .bind(now, limit)
+    .all<{
+      dedupe_key: string;
+      player_id: string;
+      kind: string;
+      title: string;
+      body: string;
+      ttl_sec: number;
+      urgency: string;
+      topic: string;
+      created_at: number;
+      endpoint: string;
+    }>();
+  return (result.results ?? []).map((row) => ({ row: mapOutbox(row), endpoint: row.endpoint }));
+}
+
+export async function pruneExpiredPush(db: D1Like | undefined, now: number): Promise<void> {
+  if (!db) {
+    const expired = new Set(
+      memoryOutbox.filter((row) => now - row.createdAt > row.ttlSec * 1000).map((row) => row.dedupeKey),
+    );
+    if (expired.size === 0) return;
+    for (let i = memoryOutbox.length - 1; i >= 0; i -= 1) {
+      if (expired.has(memoryOutbox[i]!.dedupeKey)) memoryOutbox.splice(i, 1);
+    }
+    for (const id of memoryTickles) {
+      const key = id.slice(0, id.indexOf("\n"));
+      if (expired.has(key)) memoryTickles.delete(id);
+    }
+    return;
+  }
+  await db
+    .prepare(
+      `DELETE FROM push_alert_tickle
+       WHERE dedupe_key IN (
+         SELECT dedupe_key FROM push_alert_outbox WHERE created_at + ttl_sec * 1000 < ?
+       )`,
+    )
+    .bind(now)
+    .run();
+  await db.prepare("DELETE FROM push_alert_outbox WHERE created_at + ttl_sec * 1000 < ?").bind(now).run();
+}
+
+function mapOutbox(row: {
+  dedupe_key: string;
+  player_id: string;
+  kind: string;
+  title: string;
+  body: string;
+  ttl_sec: number;
+  urgency: string;
+  topic: string;
+  created_at: number;
+}): PushOutboxRow {
+  return {
+    dedupeKey: row.dedupe_key,
+    playerId: row.player_id,
+    kind: row.kind,
+    title: row.title,
+    body: row.body,
+    ttlSec: row.ttl_sec,
+    urgency: row.urgency === "high" ? "high" : "normal",
+    topic: row.topic,
+    createdAt: row.created_at,
+  };
 }
 
 export async function markTickle(
