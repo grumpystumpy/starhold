@@ -299,7 +299,10 @@ async function main() {
       const resumed = await page.evaluate(() => window.starhold?.getState()?.name ?? null);
       if (resumed !== name) throw new Error(`${vp.name} resume ${resumed}`);
 
-      await page.click('[data-testid="nav-fleet"]');
+      const fleet = page.locator(
+        '[data-testid="nav-fleet"]:visible, [data-testid="phone-nav-fleet"]:visible',
+      );
+      await fleet.first().click();
       await page.waitForSelector('[data-testid="fleet-form"], [data-testid="page-fleet"]', {
         timeout: 10_000,
       });

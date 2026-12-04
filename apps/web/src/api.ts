@@ -16,6 +16,7 @@ import type {
   Resources,
   ShipId,
 } from "@starhold/game";
+import { browserPushClient, clearPushDevice, readPushEndpoint } from "./push-alerts";
 
 const FRIENDLY_PARSE =
   "The server sent an unreadable response. Retry in a moment.";
@@ -418,8 +419,23 @@ export async function buyShopItem(
   return parse<PlayerView>(res);
 }
 
+export function logoutRequestInit(endpoint: string | null): RequestInit {
+  if (!endpoint) return { method: "POST" };
+  return {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ endpoint }),
+  };
+}
+
 export async function logoutAccount(): Promise<void> {
-  await credFetch("/api/auth/logout", { method: "POST" });
+  let endpoint: string | null = null;
+  try {
+    endpoint = await clearPushDevice(browserPushClient());
+  } catch {
+    endpoint = readPushEndpoint();
+  }
+  await credFetch("/api/auth/logout", logoutRequestInit(endpoint));
 }
 
 export interface SecurityStatus {

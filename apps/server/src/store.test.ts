@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 import { createUniverse, UNIVERSE_SCHEMA_VERSION } from "@starhold/game";
 import { runWithScope } from "./request-context.js";
 import {
@@ -133,5 +135,14 @@ describe("universe lock", () => {
     releaseWrite();
     await write;
     resetMemoryUniverse();
+  });
+});
+
+describe("B7-87 universe push hook", () => {
+  it("B7-87 watches the memory universe before the mutation commits", () => {
+    const source = readFileSync(fileURLToPath(new URL("./store.ts", import.meta.url)), "utf8");
+    const memory = source.indexOf("const universe = await loadUniverse(null)");
+    assert.match(source.slice(memory, memory + 280), /watchPush\(universe\)/);
+    assert.match(source.slice(memory, memory + 400), /commitPush\(universe\)/);
   });
 });

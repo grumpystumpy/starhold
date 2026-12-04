@@ -14,6 +14,7 @@ import { noteSoundGesture, readSoundEnabled, writeSoundEnabled } from "./setting
 import { browserVisitStorage, visitStamp, writeLastVisit } from "./away-recap";
 import { fmt } from "./ui/format";
 import { paintSoundToggle } from "./ui/sound-settings";
+import { handlePushToggle } from "./push-alerts";
 import { syncPhoneMore } from "./ui/patch-chrome";
 import {
   applyCombatSimField,
@@ -369,6 +370,14 @@ export function bindClickHandlers(): void {
         });
         return;
       }
+
+      const pushToggle = closestActionEl(target, "[data-push-toggle]");
+      if (pushToggle) {
+        ev.preventDefault();
+        void handlePushToggle(root);
+        return;
+      }
+
       if (readSoundEnabled()) noteSoundGesture();
 
       const copyInvite = closestActionEl(target, "[data-copy-invite]");

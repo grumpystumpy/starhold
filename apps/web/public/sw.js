@@ -104,6 +104,61 @@ async function cacheFirst(request) {
   return response;
 }
 
+export async function onPush(event, deps = {}) {
+  const fetchImpl = deps.fetchImpl ?? fetch;
+  const registration = deps.registration;
+  let alerts = [];
+  try {
+    const response = await fetchImpl("/api/push/pending", { credentials: "include" });
+    if (response && response.ok) {
+      const data = await response.json();
+      if (data && Array.isArray(data.alerts)) alerts = data.alerts;
+    }
+  } catch {
+    alerts = [];
+  }
+  if (alerts.length === 0) {
+    alerts = [{ title: "Starhold", body: "Open Starhold", dedupeKey: "starhold" }];
+  }
+  const notify =
+    deps.showNotification ??
+    (registration && typeof registration.showNotification === "function"
+      ? registration.showNotification.bind(registration)
+      : null);
+  if (!notify) return;
+  await Promise.all(
+    alerts.map((alert) =>
+      notify(alert.title || "Starhold", {
+        body: alert.body || "Open Starhold",
+        tag: String(alert.dedupeKey || "starhold").slice(0, 32),
+        data: { url: "/" },
+      }),
+    ),
+  );
+}
+
+export function onNotificationClick(event, deps = {}) {
+  if (event?.notification && typeof event.notification.close === "function") {
+    event.notification.close();
+  }
+  const clients = deps.clients;
+  const origin = deps.origin ?? "";
+  const done = (async () => {
+    const list = clients ? await clients.matchAll({ type: "window", includeUncontrolled: true }) : [];
+    for (const client of list) {
+      const url = typeof client.url === "string" ? client.url : "";
+      if (origin && !url.startsWith(origin)) continue;
+      if (typeof client.focus === "function") {
+        await client.focus();
+        return;
+      }
+    }
+    if (clients && typeof clients.openWindow === "function") await clients.openWindow("/");
+  })();
+  if (event && typeof event.waitUntil === "function") event.waitUntil(done);
+  return done;
+}
+
 const workerGlobal = globalThis;
 const inWorker =
   typeof workerGlobal.ServiceWorkerGlobalScope === "function" &&
@@ -138,5 +193,13 @@ if (inWorker) {
       return;
     }
     event.respondWith(cacheFirst(request));
+  });
+
+  worker.addEventListener("push", (event) => {
+    event.waitUntil(onPush(event, { registration: worker.registration }));
+  });
+
+  worker.addEventListener("notificationclick", (event) => {
+    onNotificationClick(event, { clients: worker.clients, origin: worker.location.origin });
   });
 }

@@ -63,6 +63,22 @@ npx wrangler secret put DISCORD_CLIENT_ID
 npx wrangler secret put DISCORD_CLIENT_SECRET
 ```
 
+Push alerts stay off until these three Worker variables exist. `VAPID_PRIVATE_JWK` is the encrypted signing key (JWK, including `d`). `VAPID_PUBLIC_KEY` is the uncompressed P-256 point (`0x04 || x || y`) as base64url. `VAPID_SUBJECT` is optional and is a `mailto:` contact Micah chooses. Do not commit the values. Local `.dev.vars` can hold test keys; production is set only by Micah after review.
+
+Generate a key pair locally (prints the private JWK, then the public key; do not paste either into git):
+
+```bash
+node --input-type=module -e 'const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]); const jwk = await crypto.subtle.exportKey("jwk", pair.privateKey); const pub = await crypto.subtle.exportKey("jwk", pair.publicKey); const raw = Buffer.concat([Buffer.from([4]), Buffer.from(pub.x, "base64url"), Buffer.from(pub.y, "base64url")]).toString("base64url"); console.log(JSON.stringify(jwk)); console.log(raw);'
+```
+
+Put each value with the same command used for the session secret. The prompt reads stdin and does not echo the value back:
+
+```bash
+npx wrangler secret put VAPID_PRIVATE_JWK
+npx wrangler secret put VAPID_PUBLIC_KEY
+npx wrangler secret put VAPID_SUBJECT
+```
+
 Register this redirect URI with each provider (the provider name is `google` or `discord`):
 
 `https://starhold.stumpysgarage.workers.dev/api/auth/oauth/<provider>/callback`
