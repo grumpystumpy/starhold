@@ -824,6 +824,8 @@ export interface PlayerState {
   hiddenReportIds?: string[];
   /** UTC day key `YYYY-MM-DD` of last daily Starshard claim. */
   lastDailyLoginUtc?: string;
+  /** Daily login streak tracking (count = current streak, best = all-time highest). */
+  loginStreak?: { count: number; best: number };
   /** Once-only top-3 highscore Starshard grant. */
   highscoreStarshardsClaimed?: boolean;
   /** Linked email account (set after password claim / authenticated join). */
@@ -1459,6 +1461,16 @@ export interface PlayerView {
   skillCatalog: SkillNodeDef[];
   /** True when daily login Starshards can be claimed (UTC day). */
   dailyLoginAvailable: boolean;
+  /** Current login streak and next cycle day information. */
+  loginStreak?: {
+    count: number;
+    best: number;
+    cycleDay: number;
+    nextCycleDay: number;
+    missedYesterday: boolean;
+  };
+  /** Next daily login claim cycle day (1–7). */
+  loginStreakNextCycleDay?: number;
   /** Player level / XP progress (Round 2). */
   progress: {
     level: number;

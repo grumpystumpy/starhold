@@ -4,6 +4,7 @@ import {
   DAILY_LOGIN_METAL,
   PRODUCTION_MULT,
   STARSHARDS_DAILY_LOGIN,
+  dailyLoginRewardForCycleDay,
   isVacationMode,
   levelBonuses,
   type PlayerView,
@@ -71,10 +72,31 @@ export function levelBonusHelpTooltip(level: number) {
   });
 }
 
+export function claimDailyButtonProps(
+  view: PlayerView,
+  busy = false,
+): {
+  disabled: boolean;
+  title: string;
+  html: string;
+} {
+  const canClaim = Boolean(view.dailyLoginAvailable) && !busy;
+  const nextDay = view.loginStreak?.nextCycleDay ?? 1;
+  const reward = dailyLoginRewardForCycleDay(nextDay);
+  const title = `Daily login reward: +${reward.starshards} Starshards, +${fmt(reward.resources.metal)} metal, +${fmt(reward.resources.crystal)} crystal, +${fmt(reward.resources.deuterium)} deut`;
+  const streakDay = view.dailyLoginAvailable ? nextDay : (view.loginStreak?.cycleDay || nextDay);
+  const streakBadge = `<span class="login-streak" data-testid="login-streak">Streak ${streakDay}/7</span>`;
+  const restartNote = view.loginStreak?.missedYesterday ? ` <span class="streak-restarts">(streak restarts)</span>` : "";
+  const html = view.dailyLoginAvailable
+    ? `Claim daily +${reward.starshards} +res · ${streakBadge}${restartNote}`
+    : `Daily claimed · ${streakBadge}`;
+  return { disabled: !canClaim, title, html };
+}
+
 function resourceBar(view: PlayerView, busy: boolean): string {
   const { planet, economy } = view;
   const shards = view.starshards ?? 0;
-  const canClaim = Boolean(view.dailyLoginAvailable) && !busy;
+  const claimProps = claimDailyButtonProps(view, busy);
   const metalTip = infoTooltip({
     title: "Metal",
     lines: [
@@ -130,7 +152,7 @@ function resourceBar(view: PlayerView, busy: boolean): string {
         <span class="res-head"><span class="label">Starshards ${shardsTip.html}</span></span>
         <span class="value" data-testid="starshards-balance">${fmt(shards)}</span>
         <span class="sub">earned in-game</span>
-        <button type="button" class="ghost claim-daily" data-claim-daily data-testid="claim-daily" title="${escapeAttr(`Daily login reward: +${STARSHARDS_DAILY_LOGIN} Starshards, +${fmt(DAILY_LOGIN_METAL)} metal, +${fmt(DAILY_LOGIN_CRYSTAL)} crystal, +${fmt(DAILY_LOGIN_DEUTERIUM)} deut`)}" ${canClaim ? "" : "disabled"}>${view.dailyLoginAvailable ? `Claim daily +${STARSHARDS_DAILY_LOGIN} +res` : "Daily claimed"}</button>
+        <button type="button" class="ghost claim-daily" data-claim-daily data-testid="claim-daily" title="${escapeAttr(claimProps.title)}" ${claimProps.disabled ? "disabled" : ""}>${claimProps.html}</button>
       </div>
     </section>`;
 }

@@ -2048,6 +2048,10 @@ export const ACS_GROUP_PRUNE_MS = 24 * 60 * 60 * 1000;
 export const DAILY_LOGIN_METAL = 2_000;
 export const DAILY_LOGIN_CRYSTAL = 1_000;
 export const DAILY_LOGIN_DEUTERIUM = 500;
+/** Daily login streak multipliers indexed by (cycleDay - 1). */
+export const LOGIN_STREAK_MULTIPLIERS = [1, 1, 1.5, 1.5, 2, 2, 3] as const;
+/** Extra Starshards awarded on day 7 of the daily login streak cycle. */
+export const LOGIN_STREAK_DAY7_BONUS_STARSHARDS = 25;
 
 /**
  * Daily / weekly goals. Targets and rewards live here so balance edits
@@ -2400,7 +2404,8 @@ export type AchievementMetric =
   | "research"
   | "alliance"
   | "officer"
-  | "commanderLevel";
+  | "commanderLevel"
+  | "loginStreak";
 
 export interface AchievementTuning {
   id: string;
@@ -2507,6 +2512,22 @@ export const ACHIEVEMENTS: readonly AchievementTuning[] = [
     detail: "Reach commander level 5.",
     target: 5,
     starshards: 15,
+  },
+  {
+    id: "loginStreak7",
+    metric: "loginStreak",
+    title: "Seven-day streak",
+    detail: "Reach a 7-day login streak.",
+    target: 7,
+    starshards: 20,
+  },
+  {
+    id: "loginStreak30",
+    metric: "loginStreak",
+    title: "Thirty-day streak",
+    detail: "Reach a 30-day login streak.",
+    target: 30,
+    starshards: 30,
   },
 ];
 
