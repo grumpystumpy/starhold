@@ -1,0 +1,697 @@
+{
+  "viewport": "360x844",
+  "pages": {
+    "shipyard": {
+      "vw": 360,
+      "pageOverflow": false,
+      "issues": [
+        {
+          "kind": "chip-lines",
+          "text": "Layout360 homeworld ★ 1:1:7 Building 3 Missile Battery · 1s · +2 more",
+          "height": 28,
+          "line": 19,
+          "lines": 1.45
+        },
+        {
+          "kind": "chip-lines",
+          "text": "Far Holding 1:1:8",
+          "height": 28,
+          "line": 19,
+          "lines": 1.45
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "pwa-install-dismiss",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "",
+          "height": 24
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "claim-daily",
+          "height": 22
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-probe",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-helioBuoy",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-scout",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-recycler",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-fastCargo",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-swarmDrone",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-hauler",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-swarmHarvester",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-interceptor",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-colonyShip",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-bulkCargo",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-bomber",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-cruiser",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-rakeCorsair",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-wardbreaker",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-keelSovereign",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-anvilDread",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-swarmMothership",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-voidforgeTitan",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-worldEater",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "cancel-ship-q_mxbf4gle_ovni21i",
+          "height": 21
+        }
+      ],
+      "found": {
+        "[data-ship-max]": 20,
+        ".planet-chip": 2,
+        ".planet-chip-name": 2,
+        ".planet-chip-text": 2,
+        "button": 51
+      },
+      "options": [
+        "Layout360 homeworld ★ (1:1:7) · building",
+        "Far Holding (1:1:8)"
+      ],
+      "shot": "/workspace/starhold/screenshots/qol-a/360-shipyard.png"
+    },
+    "defenses": {
+      "vw": 360,
+      "pageOverflow": false,
+      "issues": [
+        {
+          "kind": "chip-lines",
+          "text": "Layout360 homeworld ★ 1:1:7 Building Ore Mine to L5 · 3s",
+          "height": 28,
+          "line": 19,
+          "lines": 1.45
+        },
+        {
+          "kind": "chip-lines",
+          "text": "Far Holding 1:1:8",
+          "height": 28,
+          "line": 19,
+          "lines": 1.45
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "pwa-install-dismiss",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "",
+          "height": 24
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "claim-daily",
+          "height": 22
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-defense-needleTurret",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-defense-laserBattery",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-defense-prismLaser",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-defense-arcLattice",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-defense-flakCurtain",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-defense-kineticFence",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-defense-shieldDome",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-defense-pulseBastion",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-defense-frostLance",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-defense-emberMortar",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-defense-rippleArray",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-defense-ionSheath",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-defense-gaussRail",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-defense-haloProjector",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-defense-siegeBlockade",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-defense-plasmaSpire",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-defense-voidWard",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "build-defense-crownAegis",
+          "height": 40
+        }
+      ],
+      "found": {
+        "[data-defense-max]": 18,
+        ".planet-chip": 2,
+        ".planet-chip-name": 2,
+        ".planet-chip-text": 2,
+        "button": 46
+      },
+      "options": [
+        "Layout360 homeworld ★ (1:1:7) · building",
+        "Far Holding (1:1:8)"
+      ],
+      "shot": "/workspace/starhold/screenshots/qol-a/360-defenses.png"
+    },
+    "fleetStep1": {
+      "vw": 360,
+      "pageOverflow": false,
+      "issues": [
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "pwa-install-dismiss",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "",
+          "height": 24
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "claim-daily",
+          "height": 22
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "fleet-preset-apply",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "fleet-preset-save",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "fleet-preset-delete",
+          "height": 40
+        }
+      ],
+      "found": {
+        "[data-fleet-max]": 3,
+        "[data-fleet-all]": 1,
+        ".planet-chip": 2,
+        ".planet-chip-name": 2,
+        "button": 18
+      },
+      "options": [
+        "Layout360 homeworld ★ (1:1:7) · building",
+        "Far Holding (1:1:8)"
+      ],
+      "shot": "/workspace/starhold/screenshots/qol-a/360-fleet-step1.png"
+    },
+    "fleetStep2": {
+      "vw": 360,
+      "pageOverflow": false,
+      "issues": [
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "pwa-install-dismiss",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "",
+          "height": 24
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "claim-daily",
+          "height": 22
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "fleet-back",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "launch-fleet",
+          "height": 40
+        }
+      ],
+      "found": {
+        "[data-cargo-max]": 3,
+        "[data-cargo-fill]": 1,
+        "[data-testid='cargo-fuel-hint']": 0,
+        "button": 18
+      },
+      "options": [
+        "Layout360 homeworld ★ (1:1:7) · building",
+        "Far Holding (1:1:8)"
+      ],
+      "shot": "/workspace/starhold/screenshots/qol-a/360-fleet-step2-transport.png"
+    },
+    "messages": {
+      "vw": 360,
+      "pageOverflow": false,
+      "issues": [
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "pwa-install-dismiss",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "",
+          "height": 24
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "claim-daily",
+          "height": 22
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "messages-tab-inbox",
+          "height": 29
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "messages-tab-mail",
+          "height": 29
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "inbox-filter-all",
+          "height": 29
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "inbox-filter-combat",
+          "height": 29
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "inbox-filter-spy",
+          "height": 29
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "inbox-filter-alerts",
+          "height": 29
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "mark-all-read",
+          "height": 29
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "delete-all-all",
+          "height": 29
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "open-report-combat-e2e_combat_plyr_mxbf4gim_y78xq",
+          "height": 39
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "mark-read-evt_mxbf4gjf_oks7cu",
+          "height": 23
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "open-report-spy-e2e_spy_plyr_mxbf4gim_y78xq",
+          "height": 39
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "open-report-expedition-e2e_exp_plyr_mxbf4gim_y78xq",
+          "height": 39
+        }
+      ],
+      "found": {
+        "[data-testid^='spy-actions-']": 1,
+        "[data-spy-again]": 1,
+        "[data-spy-attack]": 0,
+        "[data-galaxy-coords]": 3,
+        "button": 23
+      },
+      "options": [
+        "Layout360 homeworld ★ (1:1:7)",
+        "Far Holding (1:1:8)"
+      ],
+      "shot": "/workspace/starhold/screenshots/qol-a/360-messages-spy.png"
+    },
+    "spyWindow": {
+      "vw": 360,
+      "pageOverflow": false,
+      "issues": [
+        {
+          "kind": "short",
+          "sel": "[data-testid='report-subwindow'] button",
+          "testid": "close-report-window",
+          "height": 29
+        }
+      ],
+      "found": {
+        "[data-testid='report-subwindow'] [data-testid^='spy-actions-']": 1,
+        "[data-testid='report-subwindow'] [data-spy-again]": 1,
+        "[data-testid='report-subwindow'] button": 2
+      },
+      "options": [
+        "Layout360 homeworld ★ (1:1:7)",
+        "Far Holding (1:1:8)"
+      ],
+      "shot": "/workspace/starhold/screenshots/qol-a/360-spy-window.png"
+    },
+    "colony": {
+      "vw": 360,
+      "pageOverflow": false,
+      "issues": [
+        {
+          "kind": "chip-lines",
+          "text": "Layout360 homeworld ★ 1:1:7",
+          "height": 28,
+          "line": 19,
+          "lines": 1.45
+        },
+        {
+          "kind": "chip-lines",
+          "text": "Far Holding 1:1:8",
+          "height": 28,
+          "line": 19,
+          "lines": 1.45
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "pwa-install-dismiss",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "",
+          "height": 24
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "claim-daily",
+          "height": 22
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "onboarding-claim-metalMine1",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "onboarding-claim-solarPlant1",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "onboarding-claim-crystalMine1",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "onboarding-claim-shipyardScout1",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "onboarding-claim-firstReconOrExpedition",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "onboarding-claim-colonyFoundation",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "onboarding-dismiss",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "planet-rename-btn",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "choose-class-miner",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "choose-class-explorer",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "choose-class-fleeter",
+          "height": 40
+        },
+        {
+          "kind": "short",
+          "sel": "button",
+          "testid": "choose-class-expansionist",
+          "height": 40
+        }
+      ],
+      "found": {
+        ".planet-chip": 2,
+        ".planet-chip-name": 2,
+        ".planet-chip-text": 2,
+        "[data-testid='planet-dropdown']": 1,
+        "[data-planet-status]": 2,
+        "button": 24
+      },
+      "options": [
+        "Layout360 homeworld ★ (1:1:7)",
+        "Far Holding (1:1:8)"
+      ],
+      "shot": "/workspace/starhold/screenshots/qol-a/360-colony-rail.png"
+    },
+    "dropdownShot": "/workspace/starhold/screenshots/qol-a/360-planet-dropdown.png"
+  },
+  "playerId": "plyr_mxbf4gim_y78xq",
+  "bad": [],
+  "ok": true
+}

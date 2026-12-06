@@ -469,6 +469,42 @@ button.ghost {
   grid-row: 1 / span 2;
 }
 
+.item-thumb .count-max {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.item-thumb .count-max input {
+  width: 4.5rem;
+  min-width: 0;
+}
+
+.build-max,
+.fleet-max,
+.cargo-max {
+  min-height: 44px;
+  padding: 0.35rem 0.65rem;
+  flex: none;
+}
+
+@media (max-width: 420px) {
+  .item-thumb {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .item-thumb > .thumb {
+    grid-row: auto;
+  }
+
+  .item-thumb .actions {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    justify-content: flex-start;
+  }
+}
+
 .row-with-thumb {
   display: inline-flex;
   align-items: center;
@@ -535,14 +571,45 @@ button.ghost {
 
 .fleet-ship {
   display: grid;
-  grid-template-columns: auto 1fr 4.5rem;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 0.45rem;
   align-items: center;
 }
 
-.fleet-ship input {
-  width: 100%;
+.fleet-ship-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
   min-width: 0;
+}
+
+.fleet-ship input,
+.fleet-ship-count input {
+  width: 4.5rem;
+  min-width: 0;
+}
+
+.fleet-form .fleet-ship {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.fleet-form .fleet-ship input,
+.fleet-form .fleet-ship-count input {
+  width: 4.5rem;
+  min-width: 0;
+  max-width: 100%;
+  grid-column: auto;
+}
+
+@media (max-width: 420px) {
+  .fleet-form .fleet-ship {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .fleet-form .fleet-ship-count {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
 }
 
 .fleet-step-label {

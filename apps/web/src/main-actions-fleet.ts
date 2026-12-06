@@ -166,6 +166,21 @@ export async function doGalaxySpy(coords: Coordinates): Promise<void> {
   });
 }
 
+/** Prefill a spy launch. The commander still presses Send. Never launches. */
+export function doSpyAgain(coords: Coordinates): void {
+  if (!session.view) return;
+  const have = Math.max(0, Math.floor(session.view.planet.ships.probe ?? 0));
+  if (have < 1) {
+    setFlash("error", "No Spy Satellites in orbit.");
+    schedulePaint();
+    return;
+  }
+  const n = Math.min(GALAXY_SPY_PROBES, have);
+  const next = fleetDraftAfterPreset(null, "espionage", { probe: n });
+  session.pendingGalaxyFleetDraft = { ...next, targetCoords: coords };
+  navigateTo("fleet");
+}
+
 export function doDismissFleetSave(attackId: string): void {
   dismissFleetSave(attackId);
   schedulePaint();

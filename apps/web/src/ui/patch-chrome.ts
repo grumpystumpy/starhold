@@ -14,6 +14,7 @@ import { escapeHtml } from "./render-escape";
 import { infoTooltip, storageFillTitle } from "./render-tooltips";
 import { levelBonusHelpTooltip } from "./render-shell";
 import { inboxUnreadCount } from "./render-messages";
+import { planetChipNameHtml, planetOptionText, planetStatusInnerHtml } from "./planet-status";
 
 /**
  * Update top bar + resource bar in place (no remount) so background polls
@@ -73,14 +74,14 @@ export function patchLiveChrome(
         const opt = options[i];
         if (opt) {
           opt.value = p.id;
-          opt.textContent = `${p.name}${p.isMini ? " · Mini" : p.isMoon ? " · Moon" : ""}${p.isHome ? " ★" : ""} (${fmtCoords(p.coords)})`;
+          opt.textContent = planetOptionText(p, view.hostileInbound ?? []);
           opt.selected = p.isActive || p.id === planet.id;
         }
       });
     } else {
       select.innerHTML = bodies
         .map((p) => {
-          const label = `${p.name}${p.isMini ? " · Mini" : p.isMoon ? " · Moon" : ""}${p.isHome ? " ★" : ""} (${fmtCoords(p.coords)})`;
+          const label = planetOptionText(p, view.hostileInbound ?? []);
           const selected = p.isActive || p.id === planet.id ? " selected" : "";
           return `<option value="${escapeHtml(p.id)}"${selected}>${escapeHtml(label)}</option>`;
         })
@@ -220,8 +221,10 @@ export function patchLiveChrome(
     );
     if (!chip) continue;
     const nameEl = chip.querySelector(".planet-chip-name");
-    if (nameEl) {
-      nameEl.innerHTML = `${escapeHtml(p.name)}${p.isMoon ? " · Moon" : ""}${p.isMini ? " · Mini" : ""}${p.isHome ? " ★" : ""}`;
+    if (nameEl) nameEl.innerHTML = planetChipNameHtml(p);
+    const statusEl = chip.querySelector<HTMLElement>("[data-planet-status]");
+    if (statusEl) {
+      statusEl.innerHTML = planetStatusInnerHtml(p, view.hostileInbound ?? [], view.now);
     }
     chip.classList.toggle("active", p.isActive);
     chip.toggleAttribute("disabled", state.busy);

@@ -277,7 +277,10 @@ export function fleetComposer(
       <label class="fleet-ship">
         <img class="thumb" src="${SHIP_ART[id]}" alt="${escapeAttr(def.name)}" width="36" height="36" />
         <span>${escapeHtml(def.name)} ${tip.html} <span class="meta">(in orbit ${fmt(have)})</span></span>
-        <input type="number" min="0" max="${have}" value="${value}" data-fleet-count="${id}" data-testid="fleet-count-${id}" ${busy ? "disabled" : ""} />
+        <span class="fleet-ship-count">
+          <input type="number" min="0" max="${have}" value="${value}" data-fleet-count="${id}" data-testid="fleet-count-${id}" ${busy ? "disabled" : ""} />
+          <button type="button" class="fleet-max" data-fleet-max="${id}" data-testid="fleet-max-${id}" ${busy ? "disabled" : ""}>Max</button>
+        </span>
       </label>`;
         })
         .join("")
@@ -285,11 +288,33 @@ export function fleetComposer(
 
   const cargoBlock =
     mission === "transport"
-      ? `<div class="cargo-load" data-testid="cargo-load">
-          <label>Metal <input type="number" min="0" value="${draft?.cargo.metal ?? 0}" data-cargo-metal /></label>
-          <label>Crystal <input type="number" min="0" value="${draft?.cargo.crystal ?? 0}" data-cargo-crystal /></label>
-          <label>Deut <input type="number" min="0" value="${draft?.cargo.deuterium ?? 0}" data-cargo-deuterium /></label>
-        </div>`
+      ? (() => {
+          const counts: FleetDraft["counts"] = {};
+          for (const id of orbitShipIds) {
+            const have = view.planet.ships[id] ?? 0;
+            counts[id] = Math.min(have, Math.max(0, Math.floor(draft?.counts[id] ?? 0)));
+          }
+          const cruiseCargo = flightPreview(view, counts, coordsFromTarget(view, selected), 100, mission);
+          const stock = view.planet.resources;
+          const stockMetal = Math.floor(stock?.metal ?? 0);
+          const stockCrystal = Math.floor(stock?.crystal ?? 0);
+          const stockDeut = Math.floor(stock?.deuterium ?? 0);
+          const cap = cruiseCargo.cap;
+          const fuel = cruiseCargo.fuel ?? 0;
+          const hint =
+            stockDeut < fuel
+              ? `<p class="hint" data-testid="cargo-fuel-hint">Fuel needs ${fmt(fuel)} deuterium.</p>`
+              : "";
+          const field = (label: string, key: "metal" | "crystal" | "deuterium", value: number) =>
+            `<label class="cargo-field">${label}<span class="cargo-controls"><input type="number" min="0" value="${value}" data-cargo-${key} /><button type="button" class="cargo-max" data-cargo-max="${key}" data-testid="cargo-max-${key}" ${busy ? "disabled" : ""}>Max</button></span></label>`;
+          return `<div class="cargo-load" data-testid="cargo-load" data-cargo-cap="${cap}" data-cargo-fuel="${fuel}" data-stock-metal="${stockMetal}" data-stock-crystal="${stockCrystal}" data-stock-deuterium="${stockDeut}">
+          ${field("Metal", "metal", draft?.cargo.metal ?? 0)}
+          ${field("Crystal", "crystal", draft?.cargo.crystal ?? 0)}
+          ${field("Deut", "deuterium", draft?.cargo.deuterium ?? 0)}
+          <button type="button" class="cargo-max" data-cargo-fill data-testid="cargo-fill" ${busy ? "disabled" : ""}>Fill cargo</button>
+          ${hint}
+        </div>`;
+        })()
       : "";
 
   const draftShips = normalizeFleetShips(draft?.counts ?? {});
@@ -528,6 +553,7 @@ export function fleetComposer(
       <p class="hint" data-testid="fleet-orbit-hint">Ships shown are in orbit on the selected colony. Example one-way ETA ~${fmtEta(sampleEta)} · fuel ~${fmt(sampleFuel)} deut (1 Recon Drone).</p>
       ${swarmHint}
       <div class="fleet-actions">
+        <button type="button" class="fleet-max" data-fleet-all data-testid="fleet-all-ships" ${busy || orbitShipIds.length === 0 ? "disabled" : ""}>All ships</button>
         <button type="submit" data-fleet-action="next" data-testid="fleet-next" ${nextDisabled ? "disabled" : ""} ${nextReason ? `aria-describedby="fleet-next-blocked"` : ""}>Next</button>
         ${blockedActionNote("fleet-next-blocked", nextReason)}
       </div>
@@ -545,8 +571,12 @@ export function fleetComposer(
   const cruise = flightPreview(view, sentCounts, destination, 100, mission);
   const preview = flightPreview(view, sentCounts, destination, speedPercent, mission);
   const deut = view.planet.resources?.deuterium;
+  const loadedDeut =
+    mission === "transport" ? Math.max(0, Math.floor(held.cargo.deuterium ?? 0)) : 0;
+  const deutStock = typeof deut === "number" ? Math.floor(deut) : null;
+  const fuelNeed = cruise.fuel;
   const fuelShort =
-    typeof deut === "number" && preview.fuel != null && deut < preview.fuel;
+    deutStock != null && fuelNeed != null && deutStock - loadedDeut < fuelNeed;
   const slotsFull = fleetActive >= fleetCap;
   const sendReason = busy
     ? null
@@ -561,7 +591,7 @@ export function fleetComposer(
           : targetReason
             ? targetReason
             : fuelShort
-              ? `Not enough deuterium for fuel (need ${preview.fuel}).`
+              ? `Not enough deuterium for fuel (need ${fuelNeed}).`
               : null;
   const sendDisabled =
     busy || vacationOn || launchBlocked || selectedShips < 1 || slotsFull || fuelShort;

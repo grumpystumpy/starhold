@@ -124,6 +124,7 @@ import {
   doGalaxyFleetPreset,
   doGalaxyHarvest,
   doGalaxySpy,
+  doSpyAgain,
   doSetVacationMode,
   doOpenFleetSave,
   doSetAllianceJoinMode,
@@ -138,6 +139,13 @@ import {
   doUnlockSkill,
   doUpgrade,
 } from "./main-actions";
+import {
+  pressBuildMax,
+  pressCargoFill,
+  pressCargoMax,
+  pressFleetAll,
+  pressFleetMax,
+} from "./ui/max-controls";
 import { parseGalaxyCoords } from "./galaxy-coords";
 import {
   browserFavoriteStorage,
@@ -1067,6 +1075,78 @@ export function bindClickHandlers(): void {
           return;
         }
         void doUpgrade(upgradeId as BuildingId);
+        return;
+      }
+
+      const shipMaxBtn = closestActionEl(target, "[data-ship-max]");
+      if (shipMaxBtn) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        pressBuildMax(shipMaxBtn);
+        return;
+      }
+
+      const defenseMaxBtn = closestActionEl(target, "[data-defense-max]");
+      if (defenseMaxBtn) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        pressBuildMax(defenseMaxBtn);
+        return;
+      }
+
+      const fleetMaxBtn = closestActionEl(target, "[data-fleet-max]");
+      if (fleetMaxBtn) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        pressFleetMax(fleetMaxBtn);
+        return;
+      }
+
+      const fleetAllBtn = closestActionEl(target, "[data-fleet-all]");
+      if (fleetAllBtn) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        pressFleetAll(fleetAllBtn);
+        return;
+      }
+
+      const cargoMaxBtn = closestActionEl(target, "[data-cargo-max]");
+      if (cargoMaxBtn) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        pressCargoMax(cargoMaxBtn);
+        return;
+      }
+
+      const cargoFillBtn = closestActionEl(target, "[data-cargo-fill]");
+      if (cargoFillBtn) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        pressCargoFill(cargoFillBtn);
+        return;
+      }
+
+      const spyAttack = closestActionEl(target, "[data-spy-attack]");
+      if (spyAttack) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (!spyAttack.hasAttribute("disabled")) {
+          const id = spyAttack.getAttribute("data-spy-attack");
+          const report = session.view?.spyReports?.find((row) => row.id === id);
+          if (report) doGalaxyFleetPreset(report.targetCoords, "raid");
+        }
+        return;
+      }
+
+      const spyAgain = closestActionEl(target, "[data-spy-again]");
+      if (spyAgain) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (!spyAgain.hasAttribute("disabled")) {
+          const id = spyAgain.getAttribute("data-spy-again");
+          const report = session.view?.spyReports?.find((row) => row.id === id);
+          if (report) doSpyAgain(report.targetCoords);
+        }
         return;
       }
 

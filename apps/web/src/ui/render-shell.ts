@@ -18,6 +18,7 @@ import { soundSettingsHtml } from "./sound-settings";
 import { readSoundEnabled } from "../settings";
 import { flashHtml, resBlock } from "./render-chrome";
 import { escapeAttr, escapeHtml } from "./render-escape";
+import { planetChipNameHtml, planetOptionText, planetStatusInnerHtml } from "./planet-status";
 import { hrefForPage } from "./router";
 import { session } from "../session";
 import { infoTooltip, storageFillTitle } from "./render-tooltips";
@@ -156,7 +157,7 @@ function planetDropdown(view: PlayerView, busy: boolean): string {
         ];
   const options = bodies
     .map((p) => {
-      const label = `${p.name}${p.isMini ? " · Mini" : p.isMoon ? " · Moon" : ""}${p.isHome ? " ★" : ""} (${fmtCoords(p.coords)})`;
+      const label = planetOptionText(p, view.hostileInbound ?? []);
       const selected = p.isActive || p.id === view.planet.id ? " selected" : "";
       return `<option value="${escapeAttr(p.id)}"${selected}>${escapeHtml(label)}</option>`;
     })
@@ -266,19 +267,23 @@ function planetSwitcher(
       <ul class="planet-list">
         ${bodies
           .map((p) => {
-            const label = `${escapeHtml(p.name)}${p.isMini ? " · Mini" : p.isMoon ? " · Moon" : ""}${p.isHome ? " ★" : ""}`;
+            const label = planetChipNameHtml(p);
             const disc = planetDiscHtml({
               src: p.artThumbUrl,
               artId: p.artId,
               size: p.isMoon ? 28 : 36,
               className: p.isMoon ? "planet-disc-moon" : undefined,
             });
+            const status = planetStatusInnerHtml(p, view.hostileInbound ?? [], view.now);
             return `<li>
               <button type="button" data-select-planet="${escapeAttr(p.id)}" data-testid="select-planet-${p.id}" class="planet-chip${p.isActive ? " active" : ""}" ${busy ? "disabled" : ""} title="${escapeAttr(fmtCoords(p.coords))}">
                 ${disc}
                 <span class="planet-chip-text">
                   <span class="planet-chip-name">${label}</span>
-                  <span class="planet-chip-coords">${fmtCoords(p.coords)}</span>
+                  <span class="planet-chip-line">
+                    <span class="planet-chip-coords">${fmtCoords(p.coords)}</span>
+                    <span class="planet-chip-status" data-planet-status="${escapeAttr(p.id)}">${status}</span>
+                  </span>
                 </span>
               </button>
             </li>`;

@@ -115,6 +115,53 @@ describe("cross-version save fixtures", () => {
     assert.equal(loaded.universe.players[playerId]!.research.energyTech, 3);
   });
 
+  it("B7-149 keeps an old save and shows ship and defense queue heads without a schema bump", () => {
+    const raw = readUniverse("pre-row-save.json");
+    const loaded = migrateOrResetUniverse(structuredClone(raw));
+    assert.equal(loaded.didReset, false);
+    assert.equal(loaded.universe.schemaVersion, UNIVERSE_SCHEMA_VERSION);
+    const planet = loaded.universe.planets.plnt_fixture_row!;
+    const beforeMetal = planet.resources.metal;
+    assert.equal(beforeMetal, 123456);
+    assert.equal(planet.buildings.metalMine, 7);
+    const t = planet.lastTickAt;
+    planet.shipQueue.push({
+      id: "q_fixture_ship",
+      kind: "ship",
+      shipId: "scout",
+      count: 2,
+      enqueuedAt: t,
+      workSeconds: 100,
+      startedAt: t,
+      completesAt: t + 100_000,
+      unitSeconds: 50,
+      paidCost: { metal: 440, crystal: 160, deuterium: 0 },
+    });
+    planet.defenseQueue.push({
+      id: "q_fixture_def",
+      kind: "defense",
+      defenseId: "needleTurret",
+      count: 4,
+      enqueuedAt: t,
+      workSeconds: 80,
+      startedAt: t,
+      completesAt: t + 80_000,
+      unitSeconds: 20,
+      paidCost: { metal: 800, crystal: 0, deuterium: 0 },
+    });
+    const view = playerView(loaded.universe, "plyr_fixture_row", t, undefined, undefined, {
+      skipUniverseTick: true,
+    });
+    const owned = view.ownedPlanets.find((body) => body.id === "plnt_fixture_row")!;
+    assert.equal(owned.buildQueueHead?.buildingId, "metalMine");
+    assert.equal(owned.buildQueueHead?.completesAt, planet.buildQueue[0]?.completesAt);
+    assert.equal(owned.shipQueueHead?.completesAt, t + 100_000);
+    assert.equal(owned.defenseQueueHead?.completesAt, t + 80_000);
+    assert.equal(loaded.universe.planets.plnt_fixture_row!.resources.metal, 123456);
+    assert.equal(loaded.universe.planets.plnt_fixture_row!.buildings.metalMine, 7);
+    assert.equal(loaded.universe.schemaVersion, UNIVERSE_SCHEMA_VERSION);
+  });
+
   it("loads a pre-onboarding pre-boss save without resetting progress", () => {
     const raw = readUniverse("pre-onboarding-boss-save.json");
     assert.equal(raw.schemaVersion, 4);

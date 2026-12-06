@@ -329,10 +329,40 @@ input[type="text"].galaxy-favorite-label {
   box-sizing: border-box;
 }
 
+.cargo-load .cargo-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.cargo-load .cargo-controls input {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
+.cargo-load > .cargo-max,
+.cargo-load > [data-testid="cargo-fuel-hint"] {
+  grid-column: 1 / -1;
+}
+
 @media (max-width: 640px) {
   .cargo-load {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.spy-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.35rem 0;
+}
+
+.spy-actions button {
+  min-height: 44px;
 }
 
 .planet-switch {
