@@ -139,13 +139,6 @@ import {
   doUnlockSkill,
   doUpgrade,
 } from "./main-actions";
-import {
-  pressBuildMax,
-  pressCargoFill,
-  pressCargoMax,
-  pressFleetAll,
-  pressFleetMax,
-} from "./ui/max-controls";
 import { parseGalaxyCoords } from "./galaxy-coords";
 import {
   browserFavoriteStorage,
@@ -155,6 +148,13 @@ import {
   toggleGalaxyFavorite,
   jumpTargetFromFavoriteId,
 } from "./galaxy-favorites";
+import {
+  pressBuildMax,
+  pressCargoFill,
+  pressCargoMax,
+  pressFleetAll,
+  pressFleetMax,
+} from "./ui/max-controls";
 import {
   closeGalaxyPinNote,
   galaxyPinNoteDraft,
