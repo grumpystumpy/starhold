@@ -72,6 +72,7 @@ import { hrefForPage } from "./router";
 import { infoTooltip } from "./render-tooltips";
 import { seasonsPage } from "./render-seasons";
 import { researchTreeMapHtml } from "./render-research-tree";
+import { researchPaySelectHtml } from "./research-pay";
 import { combatSimHtml } from "./render-combat-sim";
 
 const RESOURCE_BUILDINGS: BuildingId[] = [
@@ -338,6 +339,7 @@ function researchPage(view: PlayerView, busy: boolean): string {
   return `
     <section class="panel" data-testid="research-panel">
       <h2>Research</h2>
+      ${researchPaySelectHtml(view)}
       ${researchTreeMapHtml(view, busy)}
       <h3 class="subhead">All Research Projects</h3>
       ${RESEARCH_ORDER.map((id) => researchRow(id, view, busy)).join("")}

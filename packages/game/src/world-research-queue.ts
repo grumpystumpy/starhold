@@ -14,6 +14,7 @@ import {
 } from "./world-bootstrap.js";
 import { advanceUniverse } from "./world-arrival.js";
 import type { ActionResult } from "./world-queues.js";
+import { resolveActionPlanet } from "./world-queues.js";
 import { playerBoosts } from "./world-boosts.js";
 import { previewResearchUpgrade } from "./queue-block.js";
 import {
@@ -27,16 +28,24 @@ export function queueResearch(
   playerId: string,
   researchId: ResearchId,
   now = Date.now(),
+  planetId?: string,
 ): ActionResult {
   const player = universe.players[playerId];
   if (!player) return { ok: false, error: "Unknown player." };
   const def = RESEARCH[researchId];
   if (!def) return { ok: false, error: "Unknown research." };
+  if (planetId && !resolveActionPlanet(universe, player, planetId)) {
+    return { ok: false, error: "You do not own that planet." };
+  }
 
   advanceUniverse(universe, now);
   const lab = bestLabLevel(universe, player);
-  const planet = activePlanet(universe, player);
-  if (!planet) return { ok: false, error: "Planet missing." };
+  const planet = planetId
+    ? resolveActionPlanet(universe, player, planetId)
+    : activePlanet(universe, player);
+  if (!planet) {
+    return { ok: false, error: planetId ? "You do not own that planet." : "Planet missing." };
+  }
   const localLab = planet.buildings.researchLab ?? 0;
   const linkedLab = linkedResearchLabLevel(universe, player, planet);
 
@@ -82,6 +91,7 @@ export function queueResearch(
     startedAt: startNow ? now : null,
     completesAt: startNow ? now + seconds * 1000 : now + seconds * 1000,
     paidCost: { ...cost },
+    paidFromPlanetId: planet.id,
   });
   ensureQueueFrontStarted(player.researchQueue, now);
   universe.planets[planet.id] = planet;

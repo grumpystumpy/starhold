@@ -363,6 +363,8 @@ An occupy win on a mini planet already captures it: `ownerPlayerId` and `planetI
 
 ## Queue reorder
 
+`queueResearch` takes an optional `planetId`. That owned world pays, and its own Research Lab sets the price. The open world stays open. Every new research item stores optional `paidFromPlanetId`. `cancelQueueItem` refunds that world when it is still owned. Older items have no field and still refund the world that is open. `POST /api/research` and `POST /api/queue/research` accept the same optional `planetId`. The 30s poll is unchanged aside from `paidFromPlanetId` on items that have it.
+
 Pending build, ship, defense, and research items can move up or down. The running front item stays first. This uses the existing `reorderQueue` helper and `POST /api/queue/reorder`. The route checks that the session owns `playerId`. A queue of one or two items has no move buttons. On a longer queue, Up and Down appear only on the pending tail. Up is omitted on the first pending item, and Down is omitted on the last. The client sends the full id list with the front id still first.
 
 ## Abandon colony
@@ -458,6 +460,8 @@ Plates are mapped in `apps/web/src/ui/assets.ts` (`BUILDING_ART`, `SHIP_ART`, `D
 Every referenced file is listed in `docs/ART_CREDITS.md`. game-icons.net lines on the Credits page use the required CC BY 3.0 credit. Capital hulls, shield-style defenses, Jump Gate, Chrono Lathe, Mantle Loom, the deuterium chip, and officer portraits stay on the original plates. No save fields were added.
 
 ## Research tree map
+
+The Research page shows `<select id="research-pay-from" data-testid="research-pay-from">` when the commander owns more than one body. The choice is UI-only `session.researchPayFromId`. It is not saved. It is sent as `planetId` only when the payer is not the open world. Rows and tree nodes price and time against that world. The 30s poll does not clear the choice unless the open world changes or that body is no longer owned.
 
 The Research tab includes a visual prerequisite tree map (`data-testid="research-tree-map"`) rendered directly above the research project rows via `researchTreeMapHtml` in `apps/web/src/ui/render-research-tree.ts`. The tree maps all 17 technologies in `RESEARCH_ORDER` across progression tiers, displaying current research levels, research art thumbs, lab level requirements, and prerequisite status pills (met vs unmet).
 

@@ -96,7 +96,12 @@ export function cancelQueueItem(
     const index = queue.findIndex((q) => q.id === opts.itemId);
     if (index < 0) return { ok: false, error: "Queue item not found." };
     const item = queue[index]!;
-    const planet = activePlanet(universe, player);
+    const paidFrom = item.paidFromPlanetId;
+    const paidPlanet =
+      paidFrom && player.planetIds.includes(paidFrom)
+        ? universe.planets[paidFrom]
+        : undefined;
+    const planet = paidPlanet ?? activePlanet(universe, player);
     if (!planet) return { ok: false, error: "Planet missing." };
     const fraction =
       index === 0 && item.startedAt != null && item.startedAt < now ? 0.5 : 1;

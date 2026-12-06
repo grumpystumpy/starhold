@@ -257,8 +257,11 @@ export async function doResearch(researchId: ResearchId): Promise<void> {
   const beforeLevel = session.view.player.research[researchId] ?? 0;
   const beforeTotal = beforeLevel + beforeQueue.length;
 
+  const openId = session.view.planet.id;
+  const payer = session.researchPayFromId;
+  const planetId = payer && payer !== openId ? payer : undefined;
   try {
-    session.view = await researchTech(session.view.player.id, researchId);
+    session.view = await researchTech(session.view.player.id, researchId, planetId);
     const notice = researchNotice(session.view);
     if (notice) setFlash("notice", notice);
   } catch (err) {

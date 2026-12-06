@@ -28,6 +28,7 @@ import { fmt, fmtCost, fmtEta } from "./format";
 import { escapeAttr, escapeHtml } from "./render-escape";
 import { blockedActionNote, costTooltip } from "./render-tooltips";
 import { applyAffordLabel, type AffordEcon } from "./affordable";
+import { researchPayer } from "./research-pay";
 
 export function buildQuantityReason(opts: {
   count: number;
@@ -328,15 +329,14 @@ export function researchRow(
   const def = RESEARCH[id];
   const level = view.player.research?.[id] ?? 0;
   const lab = bestResearchLab(view);
-  const localLab = view.planet.buildings.researchLab ?? 0;
-  const linkedLab = linkedResearchLab(view);
+  const payer = researchPayer(view);
   const preview = previewResearchUpgrade(
     view.player,
-    view.planet,
+    { ...view.planet, resources: payer.resources },
     id,
     lab,
     view.now,
-    localLab,
+    payer.localLab,
   );
   const cost = preview.cost;
   const fallbackMult =
@@ -347,7 +347,7 @@ export function researchRow(
   const secs = Math.max(
     1,
     Math.ceil(
-      (researchUpgradeSeconds(id, preview.current, linkedLab) * mult) /
+      (researchUpgradeSeconds(id, preview.current, payer.linkedLab) * mult) /
         view.universe.speed,
     ),
   );
@@ -356,8 +356,8 @@ export function researchRow(
     label: researchButtonLabel(blocked),
     reason: blocked,
     cost,
-    current: view.planet.resources,
-    econ: view.economy,
+    current: payer.resources,
+    econ: payer.isOpen ? view.economy : undefined,
     now: view.now,
   });
   const label = afford.label;
@@ -380,6 +380,7 @@ export function researchRow(
       ...requiredResearch,
       `Best lab L${fmt(lab)}`,
       `Current L${fmt(level)}`,
+      `Pays from ${payer.name}`,
     ],
     blocked: shownReason,
   });
