@@ -202,11 +202,42 @@ button.event-recall {
   min-width: 6.5rem;
 }
 
+.galaxy-nav [data-galaxy-jump-form] {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.galaxy-nav button[data-testid="galaxy-jump-go"] {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.75rem;
+}
+
 .galaxy-nav #galaxy-jump {
   width: 6.5rem;
   min-height: 2.5rem;
   box-sizing: border-box;
   font-size: 16px;
+  min-width: 0;
+}
+
+@media (max-width: 360px) {
+  .galaxy-nav [data-galaxy-jump-form] {
+    flex-wrap: nowrap;
+    max-width: 100%;
+  }
+
+  .galaxy-nav #galaxy-jump {
+    width: 5.5rem;
+  }
 }
 
 button.galaxy-favorite-star {
@@ -860,6 +891,27 @@ a.message-title:hover {
 .alliance-form label.alliance-recruiting-check {
   flex-direction: row;
   align-items: center;
+}
+
+.fleet-target-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: end;
+  width: 100%;
+  min-width: 0;
+}
+
+.fleet-target-row label {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.fleet-target-coords {
+  width: 100%;
+  max-width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
 }
 
 .alliance-donate-form,

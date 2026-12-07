@@ -5,6 +5,7 @@ import type {
   PlanetState,
   UniverseState,
 } from "./types-view.js";
+import { MINI_FIELDS_BONUS } from "./catalog.js";
 import { fieldsCap } from "./formulas-build.js";
 
 export type ShopItemCategory =
@@ -293,7 +294,9 @@ export function buyShopItem(
 
     // Deduct starshards and raise fieldsCap
     player.starshards = shards - item.starshards;
-    planet.fieldsCap = fieldsCap(planet) + item.bonus;
+    const miniBonus =
+      planet.kind !== "moon" && planet.flags?.mini ? MINI_FIELDS_BONUS : 0;
+    planet.fieldsCap = fieldsCap(planet) + item.bonus - miniBonus;
     return { ok: true };
   }
 

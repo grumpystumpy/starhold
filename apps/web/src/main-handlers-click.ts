@@ -138,7 +138,8 @@ import {
   doUnlockSkill,
   doUpgrade,
 } from "./main-actions";
-import { parseGalaxyCoords } from "./galaxy-coords";
+import { parseFleetCoords, parseGalaxyCoords } from "./galaxy-coords";
+import { fleetTargetValueForCoords } from "./ui/render-fleets-composer";
 import {
   browserFavoriteStorage,
   labelGalaxyFavorite,
@@ -1788,6 +1789,14 @@ export function bindClickHandlers(): void {
         el.id === "fleet-acs-join" ||
         el.hasAttribute("data-fleet-speed"))
     ) {
+      if (el.id === "fleet-target") {
+        const coords = el.form?.querySelector<HTMLInputElement>("#fleet-target-coords");
+        if (coords) coords.value = "";
+        const errorEl = el.form?.querySelector<HTMLElement>(
+          "[data-testid='fleet-target-coords-error']",
+        );
+        if (errorEl) errorEl.textContent = "";
+      }
       schedulePaint();
       return;
     }
@@ -1803,6 +1812,30 @@ export function bindClickHandlers(): void {
       return;
     }
     if (!(el instanceof HTMLInputElement)) return;
+    if (el.id === "fleet-target-coords") {
+      const form = el.form;
+      const parsed = parseFleetCoords(el.value);
+      const errorEl = form?.querySelector<HTMLElement>(
+        "[data-testid='fleet-target-coords-error']",
+      );
+      if (errorEl) {
+        errorEl.textContent =
+          el.value.trim() && "error" in parsed ? parsed.error : "";
+      }
+      const select = form?.querySelector<HTMLSelectElement>("#fleet-target");
+      if (select && session.view && !("error" in parsed)) {
+        const value = fleetTargetValueForCoords(session.view, parsed);
+        if (![...select.options].some((option) => option.value === value)) {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = value;
+          select.append(option);
+        }
+        select.value = value;
+      }
+      schedulePaint();
+      return;
+    }
     if (el.matches("[data-galaxy-pin-note]")) {
       const slot = Number(el.getAttribute("data-galaxy-pin-note"));
       if (Number.isInteger(slot)) rememberGalaxyPinNote(slot, el.value);

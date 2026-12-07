@@ -172,6 +172,60 @@ describe("galaxy jump controls", () => {
     assert.match(html, /placeholder="x:xxx"/);
     assert.match(html, /type="text"/);
     assert.match(html, /inputmode="decimal"/);
+    assert.match(html, /<button type="submit" data-testid="galaxy-jump-go">Go<\/button>/);
+    assert.match(
+      html,
+      /<form data-galaxy-jump-form>[\s\S]*id="galaxy-jump"[\s\S]*data-testid="galaxy-jump-go"/,
+    );
+  });
+
+  it("B7-141 Go shares the galaxy submit listener and stays one row", () => {
+    const view = {
+      galaxy: { galaxy: 1, system: 1, slots: [], minis: [], asteroids: [] },
+    } as unknown as PlayerView;
+    const html = galaxyPanel(view, false);
+    assert.match(html, /<button type="submit" data-testid="galaxy-jump-go">Go<\/button>/);
+    assert.match(
+      html,
+      /<form data-galaxy-jump-form>[\s\S]*id="galaxy-jump"[\s\S]*<button type="submit" data-testid="galaxy-jump-go">Go<\/button><\/form>/,
+    );
+
+    const handlers = readFileSync(
+      fileURLToPath(new URL("../main-handlers-click.ts", import.meta.url)),
+      "utf8",
+    );
+    const jumps = handlers.match(/void submitGalaxyJump\(raw\)/g) ?? [];
+    assert.equal(jumps.length, 1);
+    assert.match(handlers, /form\.matches\("\[data-galaxy-jump-form\]"\)/);
+    assert.doesNotMatch(handlers, /galaxy-jump-go/);
+    const privateParser = handlers.slice(
+      handlers.indexOf("function parseGalaxyFleetCoords"),
+      handlers.indexOf("export async function submitGalaxyJump"),
+    );
+    assert.match(privateParser, /part > 0/);
+    assert.doesNotMatch(privateParser, /parseFleetCoords|MAP_SLOTS/);
+    assert.match(handlers, /el\.id === "fleet-target-coords"/);
+    assert.match(handlers, /parseFleetCoords\(el\.value\)/);
+    assert.match(handlers, /fleetTargetValueForCoords\(session\.view, parsed\)/);
+    assert.match(
+      handlers,
+      /el\.id === "fleet-target"[\s\S]{0,240}#fleet-target-coords/,
+    );
+
+    const css = readFileSync(
+      fileURLToPath(new URL("./styles-panels.css", import.meta.url)),
+      "utf8",
+    );
+    assert.match(css, /\.galaxy-nav \[data-galaxy-jump-form\] \{[^}]*flex-direction: row;[^}]*flex-wrap: nowrap;/s);
+    assert.match(
+      css,
+      /\.galaxy-nav button\[data-testid="galaxy-jump-go"\] \{[^}]*min-width: 44px;[^}]*min-height: 44px;/s,
+    );
+    assert.match(css, /@media \(max-width: 360px\) \{[^]*?flex-wrap: nowrap;[^]*?width: 5\.5rem;/s);
+    assert.match(css, /\.fleet-target-coords \{[^}]*min-height: 44px;/s);
+    const generic = css.indexOf(".galaxy-nav button {");
+    const specific = css.indexOf('.galaxy-nav button[data-testid="galaxy-jump-go"]');
+    assert.ok(generic >= 0 && specific > generic);
   });
 
   it("handles jump form submit with valid 9:143 coordinates and invalid ab:cd input", async () => {

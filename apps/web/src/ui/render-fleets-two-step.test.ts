@@ -1466,3 +1466,231 @@ describe("B7-140 composer and launch fuel", () => {
     assert.equal(preview.fuel, paid);
   });
 });
+
+function fuelLine(html: string): string {
+  const match = html.match(/data-testid="fleet-review-fuel">([^< ]+)/);
+  assert.ok(match, "missing fuel preview");
+  return match[1]!;
+}
+
+function requestFor(value: string, mission: string) {
+  const form = make({ tag: "form", id: "fleet-form" }, [
+    (() => {
+      const select = make({ tag: "select", id: "fleet-target", value });
+      select.value = value;
+      return select;
+    })(),
+    (() => {
+      const missionEl = make({ tag: "select", name: "fleet-mission", value: mission });
+      missionEl.value = mission;
+      return missionEl;
+    })(),
+  ]);
+  return readFleetFormIn(host(form));
+}
+
+function coordView(): PlayerView {
+  const base = view();
+  base.planet.resources = { metal: 0, crystal: 0, deuterium: 1_000_000 };
+  base.galaxy.slots = [
+    {
+      coords: { galaxy: 1, system: 1, slot: 2 },
+      planetId: null,
+      playerId: null,
+      debris: null,
+    },
+    {
+      coords: { galaxy: 1, system: 1, slot: 3 },
+      planetId: null,
+      playerId: null,
+      debris: { metal: 10, crystal: 4 },
+    },
+  ] as unknown as PlayerView["galaxy"]["slots"];
+  base.galaxy.pirateBase = {
+    id: "pb1",
+    coords: { galaxy: 1, system: 1, slot: 7 },
+    name: "Nest",
+    tier: 1,
+    level: 1,
+    threatHint: "low",
+  };
+  base.galaxy.alienBase = {
+    id: "ab1",
+    coords: { galaxy: 1, system: 1, slot: 9 },
+    name: "Hive",
+    tier: 1,
+    level: 1,
+    threatHint: "low",
+    active: true,
+  };
+  return base;
+}
+
+describe("B7-141 manual fleet coordinates", () => {
+  it("B7-141 renders the coordinate box and an empty error on step 2", () => {
+    const html = fleetComposer(
+      view(),
+      false,
+      draft({ step: 2, mission: "raid", counts: { scout: 1 }, targetPlanetId: "pl2" }),
+    );
+    assert.match(html, /id="fleet-target-coords"/);
+    assert.match(html, /data-testid="fleet-target-coords"/);
+    assert.match(html, /placeholder="g:s:p"/);
+    assert.match(html, /inputmode="decimal"/);
+    assert.match(html, /data-testid="fleet-target-coords-error"><\/p>/);
+  });
+
+  it("B7-141 maps each in-bounds target kind onto the hand-chosen option", async () => {
+    const mod = await import("./render-fleets-composer.ts");
+    assert.equal(typeof mod.applyManualFleetCoords, "function");
+    assert.equal(typeof mod.fleetTargetValueForCoords, "function");
+    const apply = mod.applyManualFleetCoords;
+    const valueFor = mod.fleetTargetValueForCoords;
+    const v = coordView();
+    const ships = draft({ step: 2, counts: { scout: 1 } });
+
+    const cases: Array<{ raw: string; mission: FleetDraft["mission"]; value: string }> = [
+      { raw: "1:1:8", mission: "deploy", value: "planet:pl1" },
+      { raw: "1 : 1 : 1", mission: "raid", value: "planet:pl2" },
+      { raw: "1,1,2", mission: "colonize", value: "coords:1:1:2" },
+      { raw: "1.1.3", mission: "harvest", value: "coords:1:1:3" },
+      { raw: "1 1 7", mission: "pirateRaid", value: "pirate:pb1" },
+      { raw: "1:1:9", mission: "alienRaid", value: "alien:ab1" },
+    ];
+    for (const item of cases) {
+      const [g, s, slot] = item.raw.split(/[\s:.,]+/).map(Number);
+      assert.equal(valueFor(v, { galaxy: g!, system: s!, slot: slot! }), item.value, item.raw);
+      const typed = apply({ ...ships, mission: item.mission }, v, item.raw);
+      const hand = requestFor(item.value, item.mission);
+      const mapped = requestFor(item.value, item.mission);
+      assert.deepEqual(mapped, hand, item.raw);
+      if (item.value.startsWith("planet:")) {
+        assert.equal(typed.targetPlanetId, item.value.slice("planet:".length));
+        assert.equal(typed.targetCoords, null);
+        assert.equal(typed.pirateBaseId, null);
+        assert.equal(typed.alienBaseId, null);
+      } else if (item.value.startsWith("coords:")) {
+        assert.deepEqual(typed.targetCoords, { galaxy: g, system: s, slot });
+        assert.equal(typed.targetPlanetId, null);
+      } else if (item.value.startsWith("pirate:")) {
+        assert.equal(typed.pirateBaseId, "pb1");
+        assert.equal(typed.targetPlanetId, null);
+      } else {
+        assert.equal(typed.alienBaseId, "ab1");
+        assert.equal(typed.targetPlanetId, null);
+      }
+      const html = fleetComposer(v, false, typed);
+      assert.match(html, new RegExp(`value="${item.value}" selected`));
+      const destination =
+        item.value === "planet:pl1"
+          ? v.planet.coords
+          : item.value === "planet:pl2"
+            ? v.roster[0]!.coords
+            : item.value === "coords:1:1:2"
+              ? { galaxy: 1, system: 1, slot: 2 }
+              : item.value === "coords:1:1:3"
+                ? { galaxy: 1, system: 1, slot: 3 }
+                : item.value === "pirate:pb1"
+                  ? v.galaxy.pirateBase!.coords
+                  : v.galaxy.alienBase!.coords;
+      const expected = flightPreview(v, { scout: 1 }, destination, 100, item.mission);
+      assert.equal(fuelLine(html), fmt(expected.fuel!), item.raw);
+      if (item.value === "planet:pl2" || item.value.startsWith("coords:")) {
+        const handDraft = draft({
+          step: 2,
+          mission: item.mission,
+          counts: { scout: 1 },
+          targetPlanetId: item.value.startsWith("planet:") ? item.value.slice("planet:".length) : null,
+          targetCoords: item.value.startsWith("coords:") ? { galaxy: g!, system: s!, slot: slot! } : null,
+        });
+        assert.equal(fuelLine(fleetComposer(v, false, handDraft)), fuelLine(html), item.raw);
+      }
+    }
+  });
+
+  it("B7-141 invalid coordinates keep the previous target and show the error", async () => {
+    const { applyManualFleetCoords } = await import("./render-fleets-composer.ts");
+    const v = coordView();
+    const prior = draft({
+      step: 2,
+      mission: "raid",
+      counts: { scout: 1 },
+      targetPlanetId: "pl2",
+    });
+    const invalid = applyManualFleetCoords(prior, v, "1:1");
+    assert.equal(invalid.targetPlanetId, "pl2");
+    assert.equal(invalid.targetCoords, null);
+    assert.equal(invalid.pirateBaseId, null);
+    const html = fleetComposer(v, false, invalid);
+    assert.match(html, /value="planet:pl2" selected/);
+    assert.match(html, /value="1:1"/);
+    assert.match(
+      html,
+      /data-testid="fleet-target-coords-error">Use galaxy:system:position, like 1:12:8 \(galaxy 1–10, system 1–399, position 1–15\)<\/p>/,
+    );
+    assert.deepEqual(requestFor("planet:pl2", "raid")?.targetPlanetId, "pl2");
+  });
+
+  it("B7-141 typed coordinates survive Back, Next, salvage, and a re-render", () => {
+    const v = coordView();
+    const start = draft({
+      step: 2,
+      mission: "raid",
+      counts: { scout: 1 },
+      targetPlanetId: "pl2",
+      targetCoordsText: "1:1:1",
+    });
+    const stepped = fleetDraftAfterNext(start);
+    assert.equal(stepped?.targetCoordsText, "1:1:1");
+    const backed = fleetDraftAfterBack(stepped!);
+    assert.equal(backed.targetCoordsText, "1:1:1");
+    assert.equal(backed.step, 1);
+
+    rememberFleetDraft(null);
+    const html = fleetComposer(v, false, { ...backed, step: 2 });
+    assert.match(html, /id="fleet-target-coords"[^>]*value="1:1:1"/);
+    assert.equal(rememberedFleetDraft()?.targetCoordsText, "1:1:1");
+    const again = fleetComposer(v, false, rememberedFleetDraft());
+    assert.match(again, /id="fleet-target-coords"[^>]*value="1:1:1"/);
+
+    const form = make(
+      { tag: "form", id: "fleet-form", "data-fleet-step": "2" },
+      [
+        (() => {
+          const missionEl = make({ tag: "select", name: "fleet-mission", value: "raid" });
+          missionEl.value = "raid";
+          return missionEl;
+        })(),
+        (() => {
+          const select = make({ tag: "select", id: "fleet-target", value: "planet:pl2" });
+          select.value = "planet:pl2";
+          return select;
+        })(),
+        (() => {
+          const input = make({ tag: "input", id: "fleet-target-coords", value: "1:1:1" });
+          input.value = "1:1:1";
+          return input;
+        })(),
+        (() => {
+          const count = make({ tag: "input", "data-fleet-count": "scout", value: "1" });
+          count.value = "1";
+          return count;
+        })(),
+      ],
+    );
+    rememberFleetDraft(backed);
+    const salvaged = salvageFleetForm(host(form));
+    assert.equal(salvaged?.targetCoordsText, "1:1:1");
+    assert.equal(salvaged?.targetPlanetId, "pl2");
+    const step1 = make({ tag: "form", id: "fleet-form", "data-fleet-step": "1" }, [
+      (() => {
+        const count = make({ tag: "input", "data-fleet-count": "scout", value: "1" });
+        count.value = "1";
+        return count;
+      })(),
+    ]);
+    const kept = salvageFleetForm(host(step1));
+    assert.equal(kept?.targetCoordsText, "1:1:1");
+  });
+});
+
