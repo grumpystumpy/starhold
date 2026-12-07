@@ -767,15 +767,21 @@ export function playerView(
             ? {
                 buildingId: p.buildQueue[0].buildingId,
                 targetLevel: p.buildQueue[0].targetLevel,
+                completesAt: p.buildQueue[0].completesAt,
               }
             : null,
           shipQueueHead: p.shipQueue[0]
-            ? { shipId: p.shipQueue[0].shipId, count: p.shipQueue[0].count }
+            ? {
+                shipId: p.shipQueue[0].shipId,
+                count: p.shipQueue[0].count,
+                completesAt: p.shipQueue[0].completesAt,
+              }
             : null,
           defenseQueueHead: p.defenseQueue[0]
             ? {
                 defenseId: p.defenseQueue[0].defenseId,
                 count: p.defenseQueue[0].count,
+                completesAt: p.defenseQueue[0].completesAt,
               }
             : null,
           ...(sensorArrayLevel > 0 ? { sensorArrayLevel } : {}),

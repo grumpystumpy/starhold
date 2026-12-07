@@ -49,28 +49,36 @@ export function buildQuantityReason(opts: {
 export function syncBuildCountReason(input: HTMLInputElement): void {
   const article = input.closest("article");
   const note = article?.querySelector<HTMLElement>("[data-build-reason]");
-  const button = article?.querySelector<HTMLButtonElement>("button");
+  const button =
+    article?.querySelector<HTMLButtonElement>("button[data-ship]") ??
+    article?.querySelector<HTMLButtonElement>("button[data-defense]");
   if (!note || !button) return;
   const reason = buildQuantityReason({
     count: Number(input.value),
-    locked: note.dataset.lockedReason || null,
-    queue: note.dataset.queueReason || null,
+    locked: note.getAttribute("data-locked-reason") || null,
+    queue: note.getAttribute("data-queue-reason") || null,
     cost: {
-      metal: Number(note.dataset.costMetal ?? 0),
-      crystal: Number(note.dataset.costCrystal ?? 0),
-      deuterium: Number(note.dataset.costDeuterium ?? 0),
+      metal: Number(note.getAttribute("data-cost-metal") ?? 0),
+      crystal: Number(note.getAttribute("data-cost-crystal") ?? 0),
+      deuterium: Number(note.getAttribute("data-cost-deuterium") ?? 0),
     },
     have: {
-      metal: Number(note.dataset.haveMetal ?? 0),
-      crystal: Number(note.dataset.haveCrystal ?? 0),
-      deuterium: Number(note.dataset.haveDeuterium ?? 0),
+      metal: Number(note.getAttribute("data-have-metal") ?? 0),
+      crystal: Number(note.getAttribute("data-have-crystal") ?? 0),
+      deuterium: Number(note.getAttribute("data-have-deuterium") ?? 0),
     },
   });
   note.textContent = reason ?? "";
   note.hidden = !reason;
   button.disabled = Boolean(reason);
-  if (reason) button.setAttribute("aria-describedby", note.id);
+  if (reason) button.setAttribute("aria-describedby", note.getAttribute("id") ?? note.id);
   else button.removeAttribute("aria-describedby");
+}
+
+export function resyncBuildCounts(root: ParentNode): void {
+  root.querySelectorAll<HTMLInputElement>("[data-ship-count], [data-defense-count]").forEach((input) => {
+    syncBuildCountReason(input);
+  });
 }
 
 function quantityNote(
@@ -197,7 +205,10 @@ export function shipRow(
         }</div>
       </div>
       <div class="actions">
-        <input type="number" min="1" max="999999" value="1" data-ship-count="${id}" data-testid="ship-count-${id}" ${locked ? "disabled" : ""} style="min-width:4rem;width:4.5rem" />
+        <span class="count-max">
+          <input type="number" min="1" max="999999" value="1" data-ship-count="${id}" data-testid="ship-count-${id}" ${locked ? "disabled" : ""} style="min-width:4rem;width:4.5rem" />
+          <button type="button" class="build-max" data-ship-max="${id}" data-testid="ship-max-${id}" data-cost-mult="${costMult}" ${blocked ? "disabled" : ""} ${blocked ? `aria-describedby="blocked-build-${id}" title="${escapeAttr(shownReason ?? "")}"` : ""}>Max</button>
+        </span>
         <button type="button" data-ship="${id}" data-locked="${locked ? "1" : "0"}" data-testid="build-${id}" ${blocked ? "disabled" : ""} ${blocked ? `aria-describedby="blocked-build-${id}"` : ""} title="${tip.title}">${label}</button>
         ${quantityNote(`blocked-build-${id}`, shownReason, locked ? lockMsg : null, queueMsg, cost, planet.resources)}
       </div>
@@ -275,7 +286,10 @@ export function defenseRow(
         <div class="meta">${fmtCost(cost)} each · ${fmtEta(unitSecs)} · yard L${fmt(def.shipyardLevel)}+ · atk ${fmt(def.attack)} · Shield ${fmt(def.shield)} · Armor ${fmt(def.armor)} · Hull ${fmt(def.hull)}</div>
       </div>
       <div class="actions">
-        <input type="number" min="1" max="999999" value="1" data-defense-count="${id}" data-testid="defense-count-${id}" ${locked ? "disabled" : ""} style="min-width:4rem;width:4.5rem" />
+        <span class="count-max">
+          <input type="number" min="1" max="999999" value="1" data-defense-count="${id}" data-testid="defense-count-${id}" ${locked ? "disabled" : ""} style="min-width:4rem;width:4.5rem" />
+          <button type="button" class="build-max" data-defense-max="${id}" data-testid="defense-max-${id}" data-cost-mult="1" ${blocked ? "disabled" : ""} ${blocked ? `aria-describedby="blocked-defense-${id}" title="${escapeAttr(shownReason ?? "")}"` : ""}>Max</button>
+        </span>
         <button type="button" data-defense="${id}" data-locked="${locked ? "1" : "0"}" data-testid="build-defense-${id}" ${blocked ? "disabled" : ""} ${blocked ? `aria-describedby="blocked-defense-${id}"` : ""} title="${tip.title}">${label}</button>
         ${quantityNote(`blocked-defense-${id}`, shownReason, lockMsg, queueMsg, cost, planet.resources)}
       </div>

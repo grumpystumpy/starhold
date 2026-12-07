@@ -3,7 +3,9 @@
  * or resetting window scroll. Same-shaped trees are patched in place.
  */
 
-const QUANTITY_SELECTOR = [
+import { resyncBuildCounts } from "./render-chrome-rows";
+
+export const QUANTITY_SELECTOR = [
   "[data-ship-count]",
   "[data-defense-count]",
   "[data-fleet-count]",
@@ -276,4 +278,5 @@ export function morphHtml(host: Element, html: string): void {
   if (window.scrollX !== scrollX || window.scrollY !== scrollY) {
     window.scrollTo(scrollX, scrollY);
   }
+  resyncBuildCounts(host);
 }
