@@ -300,7 +300,7 @@ function buildingsPage(view: PlayerView, busy: boolean): string {
           ? `<p class="hint">Minis allow normal buildings plus Rift Siphon, Data Archive, Anomaly Lab, and Fleet Command Post (+1 fleet slot and +1 expedition slot per owned mini with a beacon).</p>`
           : planet.kind === "moon"
           ? `<p class="hint">Moons have no mines — expand crater structures on the moon.</p>`
-          : `<p class="hint">One construction at a time. Upgrade the Solar Array if mines stall.</p>`)
+          : `<p class="hint">One construction runs at a time; another can wait in the queue. Upgrade the Solar Array if mines stall.</p>`)
       }
       ${fortressRelocatePanel(view, busy)}
     </section>`;

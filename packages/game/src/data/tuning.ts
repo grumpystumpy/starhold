@@ -2335,7 +2335,8 @@ export const ONBOARDING_STEPS: readonly OnboardingStepTuning[] = [
   {
     id: "deutSynth1",
     title: "Deuterium Extractor",
-    description: "Raise a Deuterium Extractor to level 1 on any world you own.",
+    description:
+      "Raise a Deuterium Extractor to level 1 on any world you own. The extractor draws energy; raise the Solar Array first if energy is short.",
     targetNavPage: "buildings",
     metal: 900,
     crystal: 500,
