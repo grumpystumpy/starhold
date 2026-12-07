@@ -281,4 +281,79 @@ describe("catalog-complete old save fixture", () => {
       resetMemoryUniverse();
     }
   });
+
+  it("B7-149 loads a pre-row save through the store and keeps queue progress", async () => {
+    const path = fileURLToPath(new URL("./fixtures/pre-row-save.json", import.meta.url));
+    const raw = JSON.parse(readFileSync(path, "utf8")) as {
+      schemaVersion: number;
+      planets: Record<string, { resources: { metal: number }; buildings: { metalMine?: number } }>;
+    };
+    assert.equal(raw.schemaVersion, 2);
+    const key = `starhold:universe:v${UNIVERSE_SCHEMA_VERSION}`;
+    const values = new Map<string, unknown>([[key, raw], [`${key}:ver`, "pre-row"]]);
+    const store: KvStore = {
+      async get<T>(requested: string) { return (values.get(requested) as T | undefined) ?? null; },
+      async set() { return "OK"; },
+      async del() {},
+    };
+    resetMemoryUniverse();
+    try {
+      const loaded = await runWithScope(
+        { kv: store, mode: "upstash", method: "GET", cpuMs: 0 },
+        () => withUniverseRead((universe) => {
+          const planet = universe.planets.plnt_fixture_row!;
+          const t = planet.lastTickAt;
+          planet.shipQueue.push({
+            id: "q_fixture_ship",
+            kind: "ship",
+            shipId: "scout",
+            count: 2,
+            enqueuedAt: t,
+            workSeconds: 100,
+            startedAt: t,
+            completesAt: t + 100_000,
+            unitSeconds: 50,
+            paidCost: { metal: 440, crystal: 160, deuterium: 0 },
+          });
+          planet.defenseQueue.push({
+            id: "q_fixture_def",
+            kind: "defense",
+            defenseId: "needleTurret",
+            count: 4,
+            enqueuedAt: t,
+            workSeconds: 80,
+            startedAt: t,
+            completesAt: t + 80_000,
+            unitSeconds: 20,
+            paidCost: { metal: 800, crystal: 0, deuterium: 0 },
+          });
+          const view = playerView(universe, "plyr_fixture_row", t, undefined, undefined, {
+            skipUniverseTick: true,
+          });
+          const owned = view.ownedPlanets.find((body) => body.id === "plnt_fixture_row");
+          return {
+            schema: universe.schemaVersion,
+            metal: planet.resources.metal,
+            mine: planet.buildings.metalMine,
+            build: owned?.buildQueueHead,
+            ship: owned?.shipQueueHead,
+            defense: owned?.defenseQueueHead,
+            shipAt: t + 100_000,
+            defenseAt: t + 80_000,
+          };
+        }),
+      );
+      assert.equal(loaded.schema, UNIVERSE_SCHEMA_VERSION);
+      assert.equal(loaded.metal, 123456);
+      assert.equal(loaded.mine, 7);
+      assert.equal(loaded.build?.buildingId, "metalMine");
+      assert.equal(typeof loaded.build?.completesAt, "number");
+      assert.equal(loaded.ship?.shipId, "scout");
+      assert.equal(loaded.ship?.completesAt, loaded.shipAt);
+      assert.equal(loaded.defense?.defenseId, "needleTurret");
+      assert.equal(loaded.defense?.completesAt, loaded.defenseAt);
+    } finally {
+      resetMemoryUniverse();
+    }
+  });
 });

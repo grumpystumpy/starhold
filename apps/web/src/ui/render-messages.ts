@@ -13,7 +13,7 @@ import {
   type EventLogEntry,
   type PlayerView,
 } from "@starhold/game";
-import { fmt, fmtCompact, fmtCoords } from "./format";
+import { fmt, fmtCompact, fmtCoords, fmtCoordsLink } from "./format";
 import { escapeAttr, escapeHtml } from "./render-escape";
 import { battleReplayRound, combatBattleExtrasHtml } from "./render-fleets-panels";
 
@@ -376,7 +376,29 @@ function resultPresentation(
   return { label: "Draw", className: "combat-report-draw", resultAttr: "draw" };
 }
 
-function renderReportSubwindow(view: PlayerView): string {
+function ownsReportCoords(view: PlayerView, coords: EspionageReport["targetCoords"]): boolean {
+  return (view.ownedPlanets ?? []).some(
+    (body) =>
+      body.coords.galaxy === coords.galaxy &&
+      body.coords.system === coords.system &&
+      body.coords.slot === coords.slot,
+  );
+}
+
+/** Attack prefills a raid. Spy again prefills probes. Galaxy reuses the coord link. */
+export function spyReportActionsHtml(
+  report: EspionageReport,
+  view: PlayerView,
+  busy = false,
+): string {
+  const own = ownsReportCoords(view, report.targetCoords);
+  const attack = own
+    ? ""
+    : `<button type="button" data-spy-attack="${escapeAttr(report.id)}" data-testid="spy-attack-${escapeAttr(report.id)}" ${busy ? "disabled" : ""}>Attack</button>`;
+  return `<div class="spy-actions" data-testid="spy-actions-${escapeAttr(report.id)}">${attack}<button type="button" data-spy-again="${escapeAttr(report.id)}" data-testid="spy-again-${escapeAttr(report.id)}" ${busy ? "disabled" : ""}>Spy again</button><span class="spy-galaxy">View in Galaxy ${fmtCoordsLink(report.targetCoords)}</span></div>`;
+}
+
+function renderReportSubwindow(view: PlayerView, busy = false): string {
   if (!openReport) return "";
 
   const { kind, id } = openReport;
@@ -445,6 +467,7 @@ function renderReportSubwindow(view: PlayerView): string {
           </div>
           <div class="report-section">
             <p class="meta"><strong>Target:</strong> ${escapeHtml(report.targetName)} (${fmtCoords(report.targetCoords)})</p>
+            ${spyReportActionsHtml(report, view, busy)}
             <p class="meta"><strong>Detail Level:</strong> Spy L${fmt(report.detail)}</p>
             <p class="meta"><strong>Summary:</strong> ${escapeHtml(report.summary)}</p>
           </div>
@@ -1021,6 +1044,7 @@ export function messagesPageHtml(
               item.kind === "combat" || item.kind === "spy" || item.kind === "expedition"
                 ? `<button type="button" class="ghost open-report-btn" data-open-report="${escapeAttr(item.kind)}:${escapeAttr(item.id)}" data-testid="open-report-${escapeAttr(item.kind)}-${escapeAttr(item.id)}">Open report</button>`
                 : "";
+            const spyActions = spy ? spyReportActionsHtml(spy, view, busy) : "";
             const bucket = inboxBucket(item.kind);
             return `<li class="message-row${item.unread ? " message-unread" : ""}${combatClasses}" id="msg-${escapeAttr(item.kind)}-${escapeAttr(item.id)}" data-testid="message-${escapeAttr(item.kind)}-${escapeAttr(item.id)}" data-kind="${escapeAttr(item.kind)}" data-bucket="${bucket}"${combatAttr}${item.unread ? ' data-unread="1"' : ""}>
               <div class="message-head">
@@ -1033,6 +1057,7 @@ export function messagesPageHtml(
               ${title}
               <span class="meta message-body">${escapeHtml(item.body)}</span>
               ${openReportBtn}
+              ${spyActions}
               ${shareBtn}
               ${spyShareBtn}
               ${compareBtn}
@@ -1079,6 +1104,6 @@ export function messagesPageHtml(
         ${deleteControl(filter, deleteCount, busy)}
       </div>
       ${list}`}
-      ${renderReportSubwindow(view)}
+      ${renderReportSubwindow(view, busy)}
     </section>`;
 }

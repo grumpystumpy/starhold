@@ -46,6 +46,7 @@ export {
   doGalaxyFleetPreset,
   doGalaxyHarvest,
   doGalaxySpy,
+  doSpyAgain,
   doDismissFleetSave,
   doLaunchFleet,
   doLaunchMaxExpeditions,

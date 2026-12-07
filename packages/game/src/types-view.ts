@@ -1397,9 +1397,19 @@ export interface PlayerView {
       /** Research Lab level on this body (empire research uses the best). */
       researchLab: number;
       resources: Resources;
-      buildQueueHead: Pick<BuildQueueItem, "buildingId" | "targetLevel"> | null;
-      shipQueueHead: Pick<ShipQueueItem, "shipId" | "count"> | null;
-      defenseQueueHead: Pick<DefenseQueueItem, "defenseId" | "count"> | null;
+      buildQueueHead:
+        | (Pick<BuildQueueItem, "buildingId" | "targetLevel"> & {
+            completesAt?: number;
+          })
+        | null;
+      shipQueueHead:
+        | (Pick<ShipQueueItem, "shipId" | "count"> & { completesAt?: number })
+        | null;
+      defenseQueueHead:
+        | (Pick<DefenseQueueItem, "defenseId" | "count"> & {
+            completesAt?: number;
+          })
+        | null;
     }
   >;
   economy: EconomySnapshot;

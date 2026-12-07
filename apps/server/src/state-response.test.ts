@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { advanceUniverse, FULL_STATE_POLL_INCLUDE, launchFleet, playerPollRevision, playerView, type PlayerView, type UniverseState } from "@starhold/game";
+import { advanceUniverse, createUniverse, FULL_STATE_POLL_INCLUDE, joinUniverse, launchFleet, playerPollRevision, playerView, queueBuildingUpgrade, queueDefenseBuild, queueShipBuild, type PlayerView, type UniverseState } from "@starhold/game";
+import { stateRevision } from "./state-response.js";
 import { installDeterministicInputs } from "../../../packages/game/src/test-determinism.js";
 import { beforeEach, describe, it } from "node:test";
 import { createApp } from "./app.js";
@@ -746,5 +747,34 @@ describe("player state payload", () => {
     } finally {
       Date.now = originalNow;
     }
+  });
+});
+
+describe("B7-149 stateRevision queue heads", () => {
+  it("B7-149 two quiet reads with running build, ship, and defense queues share a revision", () => {
+    const now = 210_000_000;
+    const universe = createUniverse("Quiet queues", 1);
+    const { player, planet } = joinUniverse(universe, "Quiet", now);
+    const body = universe.planets[planet.id]!;
+    body.buildings.shipyard = 8;
+    body.resources = { metal: 9_000_000, crystal: 9_000_000, deuterium: 9_000_000 };
+    body.lastTickAt = now;
+    assert.equal(queueBuildingUpgrade(universe, player.id, "metalMine", now).ok, true);
+    assert.equal(queueShipBuild(universe, player.id, "scout", 2, now).ok, true);
+    assert.equal(queueDefenseBuild(universe, player.id, "needleTurret", 3, now).ok, true);
+    const read = () =>
+      playerView(universe, player.id, now, undefined, undefined, { skipUniverseTick: true });
+    read();
+    const first = read();
+    const second = read();
+    const owned = first.ownedPlanets.find((row) => row.id === planet.id)!;
+    assert.equal(typeof owned.buildQueueHead?.completesAt, "number");
+    assert.equal(typeof owned.shipQueueHead?.completesAt, "number");
+    assert.equal(typeof owned.defenseQueueHead?.completesAt, "number");
+    assert.equal(stateRevision(first), stateRevision(second));
+    universe.planets[planet.id]!.buildQueue[0]!.buildingId = "crystalMine";
+    const changed = read();
+    assert.notEqual(stateRevision(changed), stateRevision(first));
+    assert.equal(changed.ownedPlanets.find((row) => row.id === planet.id)!.buildQueueHead?.buildingId, "crystalMine");
   });
 });
