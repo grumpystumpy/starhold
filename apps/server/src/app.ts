@@ -636,12 +636,17 @@ export function createApp(): Hono {
     const body = (await c.req.json().catch(() => ({}))) as {
       playerId?: string;
       researchId?: ResearchId;
+      planetId?: unknown;
     };
     if (!body.playerId || !body.researchId) {
       return c.json({ error: "playerId and researchId required." }, 400);
     }
+    if (body.planetId != null && typeof body.planetId !== "string") {
+      return c.json({ error: "planetId must be a string." }, 400);
+    }
+    const planetId = typeof body.planetId === "string" ? body.planetId : undefined;
     return withUniverse((universe) => {
-      const result = queueResearch(universe, body.playerId!, body.researchId!);
+      const result = queueResearch(universe, body.playerId!, body.researchId!, Date.now(), planetId);
       if (!result.ok) return c.json({ error: result.error }, 400);
       return c.json(playerView(universe, body.playerId!));
     }, { playerIds: [body.playerId] });
@@ -722,12 +727,17 @@ export function createApp(): Hono {
     const body = (await c.req.json().catch(() => ({}))) as {
       playerId?: string;
       researchId?: ResearchId;
+      planetId?: unknown;
     };
     if (!body.playerId || !body.researchId) {
       return c.json({ error: "playerId and researchId required." }, 400);
     }
+    if (body.planetId != null && typeof body.planetId !== "string") {
+      return c.json({ error: "planetId must be a string." }, 400);
+    }
+    const planetId = typeof body.planetId === "string" ? body.planetId : undefined;
     return withUniverse((universe) => {
-      const result = queueResearch(universe, body.playerId!, body.researchId!);
+      const result = queueResearch(universe, body.playerId!, body.researchId!, Date.now(), planetId);
       if (!result.ok) return c.json({ error: result.error }, 400);
       return c.json(playerView(universe, body.playerId!));
     }, { playerIds: [body.playerId] });

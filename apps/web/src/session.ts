@@ -96,6 +96,8 @@ export const session = {
   holdJoin: false,
   /** Phone More sheet. A 30s state repaint must not close it. */
   phoneMoreOpen: false,
+  /** Research page payer. UI only — not saved, not sent unless it is not the open world. */
+  researchPayFromId: null as string | null,
 };
 
 let paintImpl: () => void = () => {};

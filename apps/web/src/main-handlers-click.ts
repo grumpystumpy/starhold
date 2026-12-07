@@ -198,6 +198,7 @@ import {
 import { resolveNavPage } from "./ui/nav";
 import { closeAccountMenu, navigateShopTab, navigateTo, openCredits, openSecurity } from "./ui/router";
 import { battleShareClipboard } from "./ui/shared-report";
+import { onResearchPayFromChange } from "./ui/research-pay";
 
 function parseGalaxyFleetCoords(raw: string | null): Coordinates | null {
   const parts = raw?.split(":").map(Number);
@@ -2239,5 +2240,9 @@ export function bindClickHandlers(): void {
       const cost = fortressRelocateDeutCost(session.view.planet.coords, g, s);
       hint.innerHTML = `Aim a system in an allowed galaxy. Landing window for current aim: <strong>${win.galaxy}:${win.systemMin}–${win.galaxy}:${win.systemMax}</strong> (±${MINI_FORTRESS_RELOCATE_ACCURACY} systems). Free mini slot on landing. Est. cost at current aim: ${fmt(cost)} deut.`;
     }
+  });
+
+  root.addEventListener("change", (ev) => {
+    onResearchPayFromChange(ev.target);
   });
 }

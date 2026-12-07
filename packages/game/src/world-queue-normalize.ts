@@ -152,11 +152,16 @@ export function normalizeResearchQueue(
     if (index > 0 && raw.startedAt === undefined) {
       base.startedAt = null;
     }
+    const paidFrom =
+      typeof raw.paidFromPlanetId === "string" && raw.paidFromPlanetId
+        ? raw.paidFromPlanetId
+        : undefined;
     return {
       ...base,
       kind: "research" as const,
       researchId: raw.researchId,
       targetLevel: raw.targetLevel,
+      ...(paidFrom ? { paidFromPlanetId: paidFrom } : {}),
     };
   });
 }

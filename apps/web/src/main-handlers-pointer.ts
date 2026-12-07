@@ -37,7 +37,7 @@ function dispatchArmedDefense(defenseId: DefenseId): void {
   void doBuildDefense(defenseId, readDefenseCount(defenseId));
 }
 
-function dispatchArmedResearch(researchId: ResearchId): void {
+export function dispatchArmedResearch(researchId: ResearchId): void {
   session.suppressClickUntil = Date.now() + GESTURE_PAINT_GRACE_MS;
   void doResearch(researchId);
 }
