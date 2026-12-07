@@ -211,6 +211,8 @@ export interface BuildingDef {
   baseCost: Resources;
   /** Cost multiplier per level */
   costGrowth: number;
+  /** Build-time multiplier per level. Falls back to costGrowth. */
+  timeGrowth?: number;
   /** Seconds to build level 1 (grows with costGrowth) */
   baseBuildSeconds: number;
   /** Energy this building consumes at a given level (mines) */

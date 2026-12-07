@@ -76,3 +76,47 @@ describe("parseGalaxyCoords", () => {
     assert.equal(result.error, "Use galaxy:system, like 9:143 (galaxy 1–10, system 1–399)");
   });
 });
+
+const FLEET_ERROR =
+  "Use galaxy:system:position, like 1:12:8 (galaxy 1–10, system 1–399, position 1–15)";
+
+describe("B7-141 fleet coordinate parser", () => {
+  it("B7-141 parses a three-part position and rejects anything else", async () => {
+    const { parseFleetCoords } = await import("./galaxy-coords.ts");
+    assert.equal(typeof parseFleetCoords, "function");
+    const parse = parseFleetCoords as (text: string) =>
+      | { galaxy: number; system: number; slot: number }
+      | { error: string };
+
+    assert.deepEqual(parse("1:12:8"), { galaxy: 1, system: 12, slot: 8 });
+    assert.deepEqual(parse("  10 : 399 : 15  "), { galaxy: 10, system: 399, slot: 15 });
+    assert.deepEqual(parse("1,2,3"), { galaxy: 1, system: 2, slot: 3 });
+    assert.deepEqual(parse("1.2.3"), { galaxy: 1, system: 2, slot: 3 });
+    assert.deepEqual(parse("1 2 3"), { galaxy: 1, system: 2, slot: 3 });
+    assert.deepEqual(parse("1: 2, 3"), { galaxy: 1, system: 2, slot: 3 });
+    assert.deepEqual(parse("1"), { error: FLEET_ERROR });
+    assert.deepEqual(parse("1:2"), { error: FLEET_ERROR });
+    assert.deepEqual(parse(""), { error: FLEET_ERROR });
+    assert.deepEqual(parse("   "), { error: FLEET_ERROR });
+    assert.deepEqual(parse("nope"), { error: FLEET_ERROR });
+    assert.deepEqual(parse("-1:2:3"), { error: FLEET_ERROR });
+    assert.deepEqual(parse("1:-2:3"), { error: FLEET_ERROR });
+    assert.deepEqual(parse("1:2:-3"), { error: FLEET_ERROR });
+    assert.deepEqual(parse("0:1:1"), { error: FLEET_ERROR });
+    assert.deepEqual(parse("11:1:1"), { error: FLEET_ERROR });
+    assert.deepEqual(parse("1:0:1"), { error: FLEET_ERROR });
+    assert.deepEqual(parse("1:400:1"), { error: FLEET_ERROR });
+    assert.deepEqual(parse("1:1:0"), { error: FLEET_ERROR });
+    assert.deepEqual(parse("1:1:16"), { error: FLEET_ERROR });
+    assert.deepEqual(parse("2:9:17"), { error: FLEET_ERROR });
+    assert.deepEqual(parse("2:9:18"), { error: FLEET_ERROR });
+
+    for (let galaxy = 1; galaxy <= 10; galaxy += 1) {
+      for (let system = 1; system <= 399; system += 1) {
+        for (let slot = 1; slot <= 15; slot += 1) {
+          assert.deepEqual(parse(`${galaxy}:${system}:${slot}`), { galaxy, system, slot });
+        }
+      }
+    }
+  });
+});

@@ -33,6 +33,74 @@ import {
 } from "./render-fleets-draft.js";
 import { blockedActionNote, infoTooltip } from "./render-tooltips";
 import { napAttackWarning } from "./nap-attack";
+import { parseFleetCoords } from "../galaxy-coords";
+
+function sameSpot(
+  coords: { galaxy: number; system: number; slot: number } | null | undefined,
+  spot: { galaxy: number; system: number; slot: number },
+): boolean {
+  return Boolean(
+    coords &&
+      coords.galaxy === spot.galaxy &&
+      coords.system === spot.system &&
+      coords.slot === spot.slot,
+  );
+}
+
+/** Known body at these coords, otherwise a coords:g:s:slot value. */
+export function fleetTargetValueForCoords(
+  view: PlayerView,
+  coords: { galaxy: number; system: number; slot: number },
+): string {
+  const owned = (view.ownedPlanets ?? []).find((planet) => sameSpot(planet.coords, coords));
+  if (owned) return `planet:${owned.id}`;
+  if (sameSpot(view.planet?.coords, coords)) return `planet:${view.planet.id}`;
+  const rival = (view.roster ?? []).find(
+    (row) => row.id !== view.player.id && row.planetId && sameSpot(row.coords, coords),
+  );
+  if (rival?.planetId) return `planet:${rival.planetId}`;
+  for (const slot of view.galaxy?.slots ?? []) {
+    if (!sameSpot(slot.coords, coords)) continue;
+    if (slot.planetId) return `planet:${slot.planetId}`;
+    if (slot.moonId) return `planet:${slot.moonId}`;
+  }
+  for (const mini of view.galaxy?.minis ?? []) {
+    if (mini.planetId && sameSpot(mini.coords, coords)) return `planet:${mini.planetId}`;
+  }
+  for (const rock of view.galaxy?.asteroids ?? []) {
+    if (sameSpot(rock.coords, coords)) return `asteroid:${rock.id}`;
+  }
+  const pirate = view.galaxy?.pirateBase;
+  if (pirate && sameSpot(pirate.coords, coords)) return `pirate:${pirate.id}`;
+  const alien = view.galaxy?.alienBase;
+  if (alien && sameSpot(alien.coords, coords)) return `alien:${alien.id}`;
+  return `coords:${coords.galaxy}:${coords.system}:${coords.slot}`;
+}
+
+export function applyManualFleetCoords(
+  draft: FleetDraft,
+  view: PlayerView,
+  raw: string,
+): FleetDraft {
+  const next: FleetDraft = { ...draft, targetCoordsText: raw };
+  const parsed = parseFleetCoords(raw);
+  if (!raw.trim() || "error" in parsed) return next;
+  const value = fleetTargetValueForCoords(view, parsed);
+  return {
+    ...next,
+    targetPlanetId: value.startsWith("planet:") ? value.slice("planet:".length) : null,
+    asteroidId: value.startsWith("asteroid:") ? value.slice("asteroid:".length) : null,
+    pirateBaseId: value.startsWith("pirate:") ? value.slice("pirate:".length) : null,
+    alienBaseId: value.startsWith("alien:") ? value.slice("alien:".length) : null,
+    targetCoords: value.startsWith("coords:")
+      ? {
+          galaxy: parsed.galaxy,
+          system: parsed.system,
+          slot: parsed.slot,
+        }
+      : null,
+  };
+}
 
 export function fleetComposer(
   view: PlayerView,
@@ -212,6 +280,22 @@ export function fleetComposer(
             : draft?.targetCoords
               ? `coords:${draft.targetCoords.galaxy}:${draft.targetCoords.system}:${draft.targetCoords.slot}`
               : options[0]?.match(/value="([^"]+)"/)?.[1] ?? "";
+
+  const typedRaw = draft?.targetCoordsText ?? "";
+  const parsedTyped = typedRaw.trim() ? parseFleetCoords(typedRaw) : null;
+  const coordsError = parsedTyped && "error" in parsedTyped ? parsedTyped.error : "";
+  if (parsedTyped && !("error" in parsedTyped)) {
+    const value = fleetTargetValueForCoords(view, parsedTyped);
+    if (!options.some((o) => o.includes(`value="${value}"`))) {
+      const label = value.startsWith("coords:")
+        ? `Coords ${fmtCoords(parsedTyped)}`
+        : value;
+      options.push(
+        `<option value="${escapeAttr(value)}">${escapeHtml(label)}</option>`,
+      );
+    }
+    selected = value;
+  }
 
   if (selected && !options.some((o) => o.includes(`value="${selected}"`))) {
     selected = options[0]?.match(/value="([^"]+)"/)?.[1] ?? "";
@@ -515,6 +599,7 @@ export function fleetComposer(
     acsGroupId: draft?.acsGroupId ?? "",
     step,
     speedPercent,
+    targetCoordsText: draft?.targetCoordsText,
   };
   rememberFleetDraft(held);
 
@@ -637,12 +722,19 @@ export function fleetComposer(
           ${missionOptions}
         </select>
       </label>
+      <div class="fleet-target-row">
       <label>
         Target
         <select id="fleet-target" data-testid="fleet-target" ${launchBlocked ? "disabled" : ""}>
           ${optionHtml || `<option value="">No targets</option>`}
         </select>
       </label>
+      <label>
+        Coordinates
+        <input id="fleet-target-coords" class="fleet-target-coords" data-testid="fleet-target-coords" type="text" inputmode="decimal" placeholder="g:s:p" autocomplete="off" value="${escapeAttr(typedRaw)}" ${launchBlocked ? "disabled" : ""} />
+      </label>
+      </div>
+      <p class="hint" data-testid="fleet-target-coords-error">${escapeHtml(coordsError)}</p>
       <label class="fleet-speed">
         Speed
         <select data-fleet-speed data-testid="fleet-speed" ${busy ? "disabled" : ""}>
@@ -696,22 +788,23 @@ function coordsFromTarget(view: PlayerView, selected: string): Coordinates | nul
   }
   if (selected.startsWith("planet:")) {
     const id = selected.slice("planet:".length);
+    if (view.planet?.id === id) return view.planet.coords;
     const owned = view.ownedPlanets.find((p) => p.id === id);
     if (owned) return owned.coords;
     const rival = view.roster.find((r) => r.planetId === id);
     if (rival) return rival.coords;
-    return view.galaxy.slots.find((sl) => sl.moonId === id)?.coords ?? null;
+    for (const slot of view.galaxy?.slots ?? []) {
+      if (slot.planetId === id || slot.moonId === id) return slot.coords;
+    }
+    const mini = (view.galaxy?.minis ?? []).find((m) => m.planetId === id);
+    if (mini) return mini.coords;
+    return null;
   }
   if (selected.startsWith("asteroid:")) {
     const id = selected.slice("asteroid:".length);
     const rock = (view.galaxy.asteroids ?? []).find((a) => a.id === id);
     if (rock && "coords" in rock) return rock.coords;
     return null;
-  }
-  if (selected.startsWith("planet:")) {
-    const id = selected.slice("planet:".length);
-    const mini = (view.galaxy.minis ?? []).find((m) => m.planetId === id);
-    if (mini) return mini.coords;
   }
   if (selected.startsWith("pirate:")) return view.galaxy.pirateBase?.coords ?? null;
   if (selected.startsWith("alien:")) return view.galaxy.alienBase?.coords ?? null;

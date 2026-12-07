@@ -1,4 +1,4 @@
-import { MAP_GALAXIES, MAP_SYSTEMS } from "@starhold/game";
+import { MAP_GALAXIES, MAP_SLOTS, MAP_SYSTEMS } from "@starhold/game";
 
 export type GalaxySystem = {
   galaxy: number;
@@ -55,4 +55,38 @@ export function parseGalaxyCoords(
   }
 
   return { galaxy: currentGalaxy, system };
+}
+
+export type FleetSlotCoords = {
+  galaxy: number;
+  system: number;
+  slot: number;
+};
+
+export type ParseFleetCoordsResult = FleetSlotCoords | { error: string };
+
+const FLEET_ERROR = `Use galaxy:system:position, like 1:12:8 (galaxy 1–${MAP_GALAXIES}, system 1–${MAP_SYSTEMS}, position 1–${MAP_SLOTS})`;
+
+const TRIPLE_RE = /^(-?\d+)[\s:.,]+(-?\d+)[\s:.,]+(-?\d+)$/;
+
+/** Three parts required. Position is 1..MAP_SLOTS, not deep-space or NPC slots. */
+export function parseFleetCoords(text: string): ParseFleetCoordsResult {
+  const trimmed = text.trim();
+  if (trimmed.length === 0) return { error: FLEET_ERROR };
+  const match = TRIPLE_RE.exec(trimmed);
+  if (!match) return { error: FLEET_ERROR };
+  const galaxy = parseInt(match[1]!, 10);
+  const system = parseInt(match[2]!, 10);
+  const slot = parseInt(match[3]!, 10);
+  if (
+    galaxy < 1 ||
+    galaxy > MAP_GALAXIES ||
+    system < 1 ||
+    system > MAP_SYSTEMS ||
+    slot < 1 ||
+    slot > MAP_SLOTS
+  ) {
+    return { error: FLEET_ERROR };
+  }
+  return { galaxy, system, slot };
 }

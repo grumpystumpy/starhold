@@ -43,6 +43,8 @@ export type FleetDraft = {
   speedPercent: number;
   /** Selected open ACS group. Empty means solo or open a new group. UI-only until send. */
   acsGroupId: string;
+  /** Manual g:s:p text on step 2. Not sent; the select is. */
+  targetCoordsText?: string;
 };
 
 /** Last composer draft. Keeps step-2 fields while step 1 is on screen. */
@@ -277,6 +279,10 @@ export function salvageFleetForm(root: HTMLElement): FleetDraft | null {
       if (g && s && slot) targetCoords = { galaxy: g, system: s, slot };
     }
   }
+  const coordsInput = form.querySelector<HTMLInputElement>("#fleet-target-coords");
+  const targetCoordsText = coordsInput
+    ? coordsInput.value
+    : prior.targetCoordsText;
 
   const cargo = form.querySelector("[data-cargo-metal]")
     ? readCargo(form)
@@ -300,6 +306,7 @@ export function salvageFleetForm(root: HTMLElement): FleetDraft | null {
       ? clampFleetSpeed(Number(speedEl.value))
       : prior.speedPercent,
     acsGroupId: form.querySelector("#fleet-acs-join") ? acsJoin : prior.acsGroupId,
+    targetCoordsText,
   };
   remembered = draft;
   return draft;

@@ -953,8 +953,9 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
     name: "Rift Siphon",
     description:
       "Mini-planet special — +15% all mine output on this body per level (max 5).",
-    baseCost: { metal: 800, crystal: 400, deuterium: 200 },
-    costGrowth: 1.8,
+    baseCost: { metal: 4000, crystal: 2000, deuterium: 1000 },
+    costGrowth: 2.2,
+    timeGrowth: 1.8,
     baseBuildSeconds: 45,
     energyUsePerLevel: 25,
     maxLevel: 5,
@@ -964,8 +965,9 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
     name: "Data Archive",
     description:
       "Mini-planet special — +25% storage caps per level (max 5).",
-    baseCost: { metal: 1200, crystal: 800, deuterium: 0 },
-    costGrowth: 1.9,
+    baseCost: { metal: 6000, crystal: 4000, deuterium: 0 },
+    costGrowth: 2.35,
+    timeGrowth: 1.9,
     baseBuildSeconds: 40,
     maxLevel: 5,
   },
@@ -974,8 +976,9 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
     name: "Anomaly Lab",
     description:
       "Mini-planet special — −8% ship build time per level (max 5).",
-    baseCost: { metal: 1000, crystal: 1000, deuterium: 400 },
-    costGrowth: 1.9,
+    baseCost: { metal: 5000, crystal: 5000, deuterium: 2000 },
+    costGrowth: 2.35,
+    timeGrowth: 1.9,
     baseBuildSeconds: 50,
     energyUsePerLevel: 30,
     maxLevel: 5,
@@ -985,8 +988,9 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
     name: "Fleet Command Post",
     description:
       "Mini-planet special — +1 fleet slot and +1 expedition slot at level 1 (higher levels reserved).",
-    baseCost: { metal: 2000, crystal: 1500, deuterium: 1000 },
-    costGrowth: 2.0,
+    baseCost: { metal: 10000, crystal: 7500, deuterium: 5000 },
+    costGrowth: 2.5,
+    timeGrowth: 2.0,
     baseBuildSeconds: 60,
     maxLevel: 5,
   },
@@ -1220,6 +1224,8 @@ export const MINI_SYSTEMS_PER = 5;
 /** Fields cap band for mini planets (v1). */
 export const MINI_FIELDS_MIN = 80;
 export const MINI_FIELDS_MAX = 140;
+/** Read-time field cap added for mini planets. Never stored. */
+export const MINI_FIELDS_BONUS = 50;
 /** Rich output vs similar-size normals (slot-8 baseline). */
 export const MINI_RICH_MINE_MULT = 1.75;
 /** Destroy payout multiplier on remaining metal/crystal (never deut) — massive. */
