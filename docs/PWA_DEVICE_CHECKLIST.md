@@ -59,3 +59,40 @@ Use Chrome. The in-app **Install app** button appears only after Chrome fires it
 | Same commander after reconnect | UNVERIFIED | UNVERIFIED |
 
 Status: **UNVERIFIED**. No physical install has been recorded for this build.
+
+## Push alerts
+
+Physical push delivery is **UNVERIFIED**. Playwright and a desktop browser do not complete this list. Do not mark it passed from those.
+
+Use a commander you already have. Leave the switch off on any device you are not testing. The universe must have `VAPID_PRIVATE_JWK`, `VAPID_PUBLIC_KEY`, and, if Micah set one, `VAPID_SUBJECT`.
+
+### iPhone Home Screen app
+
+Web Push on iPhone works only from the Home Screen icon (iOS 16.4 or later), not from a Safari tab. The tab should show the unsupported note and no switch.
+
+1. Open Starhold from the Home Screen icon and sign in.
+2. Turn **Push alerts** on. Allow notifications when iOS asks.
+3. From another commander, launch a raid at one of this commander's planets. Record a lock-screen alert with the planet name and arrival, and no attacker name or ship counts.
+4. Bring one of this commander's own fleets home. Record a "fleet returned" alert with no hull list.
+5. Finish a combat that writes this commander a report. Record a "combat report" alert.
+6. Tap each alert. It should open Starhold.
+7. Turn **Push alerts** off. A later raid should not alert this device.
+
+### Android Chrome
+
+1. Open https://starhold.stumpysgarage.workers.dev in Chrome and sign in. Installing to the home screen is optional.
+2. Turn **Push alerts** on and allow notifications.
+3. Repeat the three alerts: inbound raid, fleet home, combat report.
+4. Tap each one and confirm Starhold opens.
+5. Turn **Push alerts** off and confirm a later raid does not alert this device.
+
+| Check | iPhone Home Screen | Android Chrome |
+| --- | --- | --- |
+| Turn on asks only after the tap | UNVERIFIED | UNVERIFIED |
+| Inbound raid | UNVERIFIED | UNVERIFIED |
+| Fleet returned | UNVERIFIED | UNVERIFIED |
+| Combat report | UNVERIFIED | UNVERIFIED |
+| Tap opens Starhold | UNVERIFIED | UNVERIFIED |
+| Turn off stops alerts | UNVERIFIED | UNVERIFIED |
+
+Status: **UNVERIFIED**. No physical push alert has been recorded for this build.

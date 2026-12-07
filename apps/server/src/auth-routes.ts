@@ -29,7 +29,8 @@ import {
   setSessionCookie,
 } from "./cookies.js";
 import { withUniverse, withUniverseRead, isUniverseBusy } from "./store.js";
-import { reportServerError } from "./request-context.js";
+import { reportServerError, currentScope } from "./request-context.js";
+import { deletePushSubscription, validatePushEndpoint } from "./push-store.js";
 import { mountSecurityRoutes } from "./security-routes.js";
 import { mountResetRoutes } from "./reset-routes.js";
 
@@ -348,7 +349,18 @@ export function mountAuthRoutes(app: Hono): void {
 
   app.post("/api/auth/logout", async (c) => {
     const sessionId = readSessionId(c);
-    if (sessionId) await deleteSession(sessionId);
+    if (sessionId) {
+      const session = await getSession(sessionId);
+      const body = (await c.req.json().catch(() => ({}))) as { endpoint?: string };
+      const endpoint = validatePushEndpoint(body.endpoint ?? "");
+      if (session && endpoint) {
+        const account = await getAccountById(session.accountId);
+        if (account?.playerId) {
+          await deletePushSubscription(currentScope()?.db, account.playerId, endpoint);
+        }
+      }
+      await deleteSession(sessionId);
+    }
     clearSessionCookie(c);
     return c.json({ ok: true });
   });

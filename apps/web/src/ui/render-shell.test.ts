@@ -60,6 +60,8 @@ describe("planet dropdown and coords link", () => {
     assert.match(html, /data-testid="sound-toggle"/);
     assert.match(html, />Sound off</);
     assert.match(html, /aria-pressed="false"/);
+    assert.match(html, /data-testid="push-settings"/);
+    assert.match(html, /data-testid="push-unsupported"/);
     assert.match(html, /class="coord-link"/);
     assert.match(html, /Claim daily \+15 \+res/);
     assert.match(html, /Daily login reward: \+15 Starshards, \+2k metal, \+1k crystal, \+500 deut/);
@@ -220,6 +222,8 @@ describe("phone bottom nav", () => {
     assert.match(html, /data-account-nav="credits"/);
     assert.match(html, /data-testid="phone-more-sound-toggle"/);
     assert.match(html, /data-sound-toggle/);
+    assert.match(html, /data-testid="phone-push-settings"/);
+    assert.match(html, /data-testid="phone-push-unsupported"/);
     assert.doesNotMatch(html, /data-testid="phone-more-security"/);
     assert.doesNotMatch(html, /data-testid="phone-more-invite"/);
 

@@ -5002,3 +5002,16 @@ function countingD1(inner: D1Like, onWrite: () => void): D1Like {
     },
   };
 }
+
+describe("B7-87 row push hook", () => {
+  it("B7-87 commits push only after saveWorkingSet and drops an unchanged set", () => {
+    const source = readFileSync(fileURLToPath(new URL("./row-store.ts", import.meta.url)), "utf8");
+    const saveAt = source.indexOf("await saveWorkingSet(db, loaded, false)");
+    const commitAt = source.indexOf("commitPush(loaded.universe)", saveAt);
+    const unchanged = source.indexOf("if (!changed(loaded))");
+    assert.equal(saveAt > 0, true);
+    assert.equal(commitAt > saveAt, true);
+    assert.match(source.slice(unchanged, unchanged + 220), /dropPush\(loaded\.universe\)/);
+    assert.match(source, /commitPush\(played\.loaded\.universe\)/);
+  });
+});

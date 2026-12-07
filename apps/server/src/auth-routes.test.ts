@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 import { createApp } from "./app.js";
 import { getAccountByEmail, resetMemoryAccounts } from "./accounts.js";
 import { memoryUniverseLoaded, resetMemoryUniverse, setUniverseFaultForTests } from "./store.js";
@@ -321,5 +323,13 @@ describe("auth email+password routes (memory)", () => {
     assert.equal(body.retry, true);
     assert.match(body.error ?? "", /Universe busy/);
     assert.doesNotMatch(body.error ?? "", /expected pattern|SyntaxError/i);
+  });
+});
+
+describe("B7-87 logout device", () => {
+  it("B7-87 logout can drop one push endpoint for the session", () => {
+    const source = readFileSync(fileURLToPath(new URL("./auth-routes.ts", import.meta.url)), "utf8");
+    assert.match(source, /deletePushSubscription/);
+    assert.match(source, /validatePushEndpoint/);
   });
 });

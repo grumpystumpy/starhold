@@ -41,6 +41,9 @@ const STRING_VARS = [
   "EMAIL_FROM",
   "EMAIL_MOCK",
   "PUBLIC_URL",
+  "VAPID_PRIVATE_JWK",
+  "VAPID_PUBLIC_KEY",
+  "VAPID_SUBJECT",
 ] as const;
 
 export interface WorkerEnv {
@@ -74,6 +77,12 @@ export interface WorkerEnv {
   EMAIL_MOCK?: string;
   /** Public origin used in reset links. Defaults to the workers host. */
   PUBLIC_URL?: string;
+  /** ES256 JWK. Encrypted Worker secret. Missing disables push. */
+  VAPID_PRIVATE_JWK?: string;
+  /** Uncompressed P-256 public key, base64url. */
+  VAPID_PUBLIC_KEY?: string;
+  /** mailto: contact. Optional. Micah sets this. */
+  VAPID_SUBJECT?: string;
 }
 
 function applyEnv(env: WorkerEnv): void {
@@ -86,7 +95,11 @@ function applyEnv(env: WorkerEnv): void {
 }
 
 const worker = {
-  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
+  async fetch(
+    request: Request,
+    env: WorkerEnv,
+    ctx?: { waitUntil(promise: Promise<unknown>): void },
+  ): Promise<Response> {
     const url = new URL(request.url);
     if (!url.pathname.startsWith("/api")) {
       const asset = await env.ASSETS.fetch(request);
@@ -116,7 +129,12 @@ const worker = {
         budget: requestTickBudget(),
         cpuMs: 0,
       },
-      () => app.fetch(request),
+      async () => {
+        const response = await app.fetch(request);
+        const pending = currentScope()?.background;
+        if (ctx && pending && pending.length > 0) ctx.waitUntil(Promise.all(pending));
+        return response;
+      },
     );
   },
 
@@ -145,7 +163,10 @@ const worker = {
           withUniverse((universe) => {
             if (npc) tickPirates(universe, scheduledAt);
             else advanceUniverse(universe, scheduledAt);
-          }, npc ? { npc: true } : { maintenance: true }),
+          }, npc ? { npc: true } : { maintenance: true }).then(async () => {
+            const pending = currentScope()?.background;
+            if (pending && pending.length > 0) await Promise.all(pending);
+          }),
       ),
     );
   },

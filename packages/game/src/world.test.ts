@@ -10,12 +10,22 @@ import {
   bindTickBudget,
   cancelQueueItem,
   launchFleet,
+  PUSH_DEVICE_CAP,
+  pushSnap,
   queueBuildingUpgrade,
   workersTickBudget,
 } from "./world.js";
 import { addCargoToPlanet } from "./world-tick.js";
 import { storageForPlanet } from "./world-boosts.js";
 import { ensureUniverseShape } from "./world-bootstrap.js";
+
+describe("B7-87 push exports", () => {
+  it("B7-87 exposes the push helpers on the world barrel", () => {
+    const universe = createUniverse("Push", 1);
+    assert.equal(PUSH_DEVICE_CAP, 4);
+    assert.deepEqual(pushSnap(universe).fleets, []);
+  });
+});
 
 describe("advancePlanet fractional accrual", () => {
   it("names a new player's homeworld and preserves names in old-shaped saves", () => {

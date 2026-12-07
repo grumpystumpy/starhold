@@ -15,6 +15,7 @@ import { NAV_LABELS, NAV_PAGES, PHONE_BAR_PAGES, PHONE_MORE_PAGES, type NavPage 
 import { creditsHref, creditsNavHtml } from "./render-credits";
 import { accountNavHtml, securityHref } from "./render-security";
 import { soundSettingsHtml } from "./sound-settings";
+import { phonePushSettingsHtml, pushSettingsHtml } from "../push-alerts";
 import { readSoundEnabled } from "../settings";
 import { flashHtml, resBlock } from "./render-chrome";
 import { escapeAttr, escapeHtml } from "./render-escape";
@@ -187,6 +188,7 @@ function leftNav(view: PlayerView, active: NavPage, busy: boolean): string {
         ${session.account ? `<li class="nav-invite"><button type="button" class="nav-link" data-copy-invite data-testid="copy-invite" ${busy ? "disabled" : ""}>Copy invite link</button>${session.inviteShareUrl ? `<input class="invite-link-fallback" type="text" readonly value="${escapeAttr(session.inviteShareUrl)}" data-testid="invite-link-fallback" aria-label="Invite link" />` : ""}</li>` : ""}
         ${creditsNavHtml(session.accountMenu === "credits", creditsHref(`?${params.toString()}`))}
         ${soundSettingsHtml()}
+        ${pushSettingsHtml()}
       </ul>
     </nav>`;
 }
@@ -250,6 +252,7 @@ function phoneBottomNav(view: PlayerView, active: NavPage, busy: boolean): strin
           ${invite}
           ${credits}
           ${phoneSoundRow()}
+          ${phonePushSettingsHtml()}
         </ul>
       </div>
     </div>`;

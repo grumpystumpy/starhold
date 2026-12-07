@@ -71,8 +71,25 @@ async function proveOfflineShell(context, origin, label) {
   const shellPage = await context.newPage();
   try {
     await shellPage.goto(WEB, { waitUntil: "domcontentloaded", timeout: 20_000 });
-    const controlled = await shellPage.evaluate(() => Boolean(navigator.serviceWorker.controller));
-    if (!controlled) await shellPage.reload({ waitUntil: "domcontentloaded", timeout: 20_000 });
+    await shellPage.evaluate(async () => {
+      const ready = navigator.serviceWorker.ready;
+      const timeout = new Promise((_, reject) => {
+        setTimeout(() => reject(new Error("service worker ready timeout")), 8000);
+      });
+      await Promise.race([ready, timeout]);
+      if (navigator.serviceWorker.controller) return;
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("service worker controller timeout")), 8000);
+        navigator.serviceWorker.addEventListener(
+          "controllerchange",
+          () => {
+            clearTimeout(timer);
+            resolve();
+          },
+          { once: true },
+        );
+      });
+    });
     await context.setOffline(true);
     const response = await shellPage.reload({ waitUntil: "domcontentloaded", timeout: 20_000 });
     const status = response?.status() ?? 0;
@@ -299,7 +316,10 @@ async function main() {
       const resumed = await page.evaluate(() => window.starhold?.getState()?.name ?? null);
       if (resumed !== name) throw new Error(`${vp.name} resume ${resumed}`);
 
-      await page.click('[data-testid="nav-fleet"]');
+      const fleet = page.locator(
+        '[data-testid="nav-fleet"]:visible, [data-testid="phone-nav-fleet"]:visible',
+      );
+      await fleet.first().click();
       await page.waitForSelector('[data-testid="fleet-form"], [data-testid="page-fleet"]', {
         timeout: 10_000,
       });
