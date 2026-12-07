@@ -13,10 +13,18 @@ import {
   setApiFailureReporter,
   TIMEOUT_MESSAGE,
   upgradeBuilding,
+  logoutRequestInit,
   type ApiFailureContext,
 } from "./api";
 
 describe("safe JSON parse", () => {
+  it("B7-87 logout sends the push endpoint only when this device subscribed", () => {
+    assert.deepEqual(logoutRequestInit(null), { method: "POST" });
+    const init = logoutRequestInit("https://push.example/device");
+    assert.equal(init.method, "POST");
+    assert.equal(init.body, JSON.stringify({ endpoint: "https://push.example/device" }));
+  });
+
   it("fetches a public report without relying on a player session", async () => {
     const original = globalThis.fetch;
     let requestUrl = "";

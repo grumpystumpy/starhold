@@ -55,6 +55,7 @@ import type { D1Like, D1RunResult, D1Stmt } from "./d1-store.js";
 import { chunkKey, splitChunkText } from "./d1-codec.js";
 import type { KvStore } from "./kv.js";
 import { addCpu, currentScope } from "./request-context.js";
+import { commitPush, dropPush, watchPush } from "./push-bridge.js";
 import { sliceStamps, splitUniverse, withoutNpcBases, type SliceStamps } from "./universe-docs.js";
 
 export const HIGHSCORE_TTL_MS = 30 * 60 * 1000;
@@ -4420,7 +4421,14 @@ export async function withRowUniverse<T>(
     if (job?.maintenance && !job.fleetDrain) {
       ensureAllianceWars(loaded.universe, Date.now());
     }
-    const result = await runGame(loaded.universe, fn);
+    watchPush(loaded.universe);
+    let result: T;
+    try {
+      result = await runGame(loaded.universe, fn);
+    } catch (err) {
+      dropPush(loaded.universe);
+      throw err;
+    }
     if (job?.messagePurge) {
       loaded.messagePurge = job.messagePurge;
       await prepareMessagePurge(db, loaded);
@@ -4435,12 +4443,20 @@ export async function withRowUniverse<T>(
   const runOnce = async () => {
     for (let attempt = 0; attempt < 3; attempt++) {
       const { loaded, result } = await play();
-      if (!changed(loaded)) return result;
-      if (!kv || !(await acquireLocks(kv, locks, false))) return result;
+      if (!changed(loaded)) {
+        dropPush(loaded.universe);
+        return result;
+      }
+      if (!kv || !(await acquireLocks(kv, locks, false))) {
+        dropPush(loaded.universe);
+        return result;
+      }
       try {
         await saveWorkingSet(db, loaded, false);
+        commitPush(loaded.universe);
         return result;
       } catch (err) {
+        dropPush(loaded.universe);
         if (!(err instanceof RowStaleError) || attempt === 2) return result;
       } finally {
         await releaseLocks(kv, locks);
@@ -4459,10 +4475,18 @@ export async function withRowUniverse<T>(
       for (let attempt = 0; attempt < 4; attempt++) {
         try {
           const played = await play();
-          if (changed(played.loaded) || played.scoresDue) {
-            await saveWorkingSet(db, played.loaded, played.scoresDue);
+          try {
+            if (changed(played.loaded) || played.scoresDue) {
+              await saveWorkingSet(db, played.loaded, played.scoresDue);
+              commitPush(played.loaded.universe);
+            } else {
+              dropPush(played.loaded.universe);
+            }
+            return played.result;
+          } catch (err) {
+            dropPush(played.loaded.universe);
+            throw err;
           }
-          return played.result;
         } catch (err) {
           if (err instanceof SaveKilledError) {
             killed = true;

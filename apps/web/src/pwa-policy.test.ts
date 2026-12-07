@@ -19,6 +19,8 @@ import {
   networkFirst,
   networkFirstCacheUrl,
   obsoleteCacheNames,
+  onNotificationClick,
+  onPush,
 } from "../public/sw.js";
 
 const ORIGIN = "https://starhold.example";
@@ -260,5 +262,93 @@ describe("service worker allowlist", () => {
     );
     assert.equal(apple.readUInt32BE(16), 180);
     assert.equal(apple.readUInt32BE(20), 180);
+  });
+});
+
+describe("B7-87 service worker push", () => {
+  it("B7-87 shows the pending alert and still bypasses /api", async () => {
+    assert.equal(classifyRequest(`${ORIGIN}/api/push/pending`, ORIGIN), "bypass");
+    assert.equal(classifyRequest(`${ORIGIN}/api/state?playerId=secret`, ORIGIN), "bypass");
+    assert.equal(CACHE_NAME, "starhold-shell-v1");
+    const shown: Array<{ title: string; body?: string; tag?: string; data?: { url?: string } }> = [];
+    await onPush(
+      {},
+      {
+        fetchImpl: async (url: string, init: { credentials?: string }) => {
+          assert.equal(url, "/api/push/pending");
+          assert.equal(init.credentials, "include");
+          return {
+            ok: true,
+            json: async () => ({
+              alerts: [{ title: "Hostile fleet inbound", body: "Home. Arrives later.", dedupeKey: "fleet-1" }],
+            }),
+          };
+        },
+        showNotification: async (title: string, options: { body?: string; tag?: string; data?: { url?: string } }) => {
+          shown.push({ title, ...options });
+        },
+      },
+    );
+    assert.equal(shown.length, 1);
+    assert.equal(shown[0]?.title, "Hostile fleet inbound");
+    assert.equal(shown[0]?.tag, "fleet-1");
+    assert.equal(shown[0]?.data?.url, "/");
+  });
+
+  it("B7-87 shows the newest pending alert ahead of older ones", async () => {
+    const shown: Array<{ title: string; body?: string }> = [];
+    await onPush(
+      {},
+      {
+        fetchImpl: async () => ({
+          ok: true,
+          json: async () => ({
+            alerts: [
+              { title: "Newest raid", body: "Home. Arrives later.", dedupeKey: "new-fleet" },
+              { title: "Older raid", body: "Moon. Arrives later.", dedupeKey: "old-fleet" },
+            ],
+          }),
+        }),
+        showNotification: async (title: string, options: { body?: string }) => {
+          shown.push({ title, ...options });
+        },
+      },
+    );
+    assert.equal(shown[0]?.title, "Newest raid");
+    assert.equal(shown[1]?.title, "Older raid");
+    assert.equal(shown.some((row) => row.body === "Open Starhold"), false);
+  });
+
+  it("B7-87 focuses an open window or opens /", async () => {
+    let focused = 0;
+    let opened = "";
+    let closed = 0;
+    await onNotificationClick(
+      { notification: { close: () => { closed += 1; } } },
+      {
+        origin: ORIGIN,
+        clients: {
+          matchAll: async () => [{ url: `${ORIGIN}/fleet`, focus: async () => { focused += 1; } }],
+          openWindow: async (url: string) => { opened = url; },
+        },
+      },
+    );
+    assert.equal(closed, 1);
+    assert.equal(focused, 1);
+    assert.equal(opened, "");
+
+    focused = 0;
+    await onNotificationClick(
+      { notification: { close: () => undefined } },
+      {
+        origin: ORIGIN,
+        clients: {
+          matchAll: async () => [],
+          openWindow: async (url: string) => { opened = url; },
+        },
+      },
+    );
+    assert.equal(focused, 0);
+    assert.equal(opened, "/");
   });
 });

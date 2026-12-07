@@ -18,6 +18,8 @@ export interface RequestScope {
   method?: string;
   budget?: TickBudget;
   cpuMs: number;
+  /** Push tickles started after a successful save. The Worker waits on these. */
+  background?: Promise<unknown>[];
   /** Cached highscore board for this request. Only set on the row-save path. */
   highscores?: HighscoreEntry[];
   /**

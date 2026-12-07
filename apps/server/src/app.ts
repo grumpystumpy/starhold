@@ -130,6 +130,7 @@ import {
 import { readSessionId } from "./cookies.js";
 import { mountAllianceIntelRoutes } from "./alliance-intel-routes.js";
 import { mountCommanderMailRoutes } from "./commander-mail-routes.js";
+import { mountPushRoutes } from "./push-routes.js";
 import { mountAuthRoutes } from "./auth-routes.js";
 import { mountOAuthRoutes } from "./oauth-routes.js";
 import { mountCpuRoutes } from "./cpu-routes.js";
@@ -1746,6 +1747,7 @@ export function createApp(): Hono {
 
   mountAllianceIntelRoutes(app);
   mountCommanderMailRoutes(app);
+  mountPushRoutes(app);
 
   app.post("/api/alliance/diplomacy/nap", async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as {

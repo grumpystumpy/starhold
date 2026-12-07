@@ -13,6 +13,7 @@ import {
 } from "@starhold/game";
 import type { KvGetOptions, KvSetOptions, KvStore, StorageMode } from "./kv.js";
 import { addCpu, currentMethod, currentScope } from "./request-context.js";
+import { commitPush, dropPush, watchPush } from "./push-bridge.js";
 import {
   legacyMirrorIfSealed,
   migrateChunk,
@@ -517,7 +518,15 @@ async function withUniverseBody<T>(
   const client = getKvClient();
   if (!client) {
     const universe = await loadUniverse(null);
-    return runUniverse(universe, fn);
+    watchPush(universe);
+    try {
+      const result = await runUniverse(universe, fn);
+      commitPush(universe);
+      return result;
+    } catch (err) {
+      dropPush(universe);
+      throw err;
+    }
   }
 
   if (quietRead()) {
@@ -527,9 +536,17 @@ async function withUniverseBody<T>(
       universeCache.slices = sliceStamps(universe);
     }
     const before = universeCache?.slices ?? sliceStamps(universe);
-    const result = await runUniverse(universe, fn);
+    watchPush(universe);
+    let result: T;
+    try {
+      result = await runUniverse(universe, fn);
+    } catch (err) {
+      dropPush(universe);
+      throw err;
+    }
     const after = sliceStamps(universe);
     if (stampsEqual(before, after)) {
+      dropPush(universe);
       if (universeCache) universeCache.slices = after;
       return result;
     }
@@ -538,30 +555,37 @@ async function withUniverseBody<T>(
         const current = await client.get<string>(versionKey(), { fresh: true });
         if (current === version) {
           await saveUniverse(client, universe, before, version, true);
+          commitPush(universe);
           return result;
         }
       } catch (err) {
+        dropPush(universe);
         if (!(err instanceof StaleUniverseError)) throw err;
       } finally {
         await releaseLock(client);
       }
     }
+    dropPush(universe);
     universeCache = null;
   }
 
   for (let attempt = 0; attempt < 12; attempt++) {
     if (await acquireLock(client)) {
+      let universe: UniverseState | undefined;
       try {
-        const universe = await loadUniverse(client);
+        universe = await loadUniverse(client);
         if (universeCache?.universe === universe) {
           universeCache.slices = sliceStamps(universe);
         }
         const before = universeCache?.slices ?? emptyStamps();
         const expected = universeCache?.version ?? null;
+        watchPush(universe);
         const result = await runUniverse(universe, fn);
         await saveUniverse(client, universe, before, expected);
+        commitPush(universe);
         return result;
       } catch (err) {
+        if (universe) dropPush(universe);
         if (err instanceof StaleUniverseError) {
           universeCache = null;
           continue;
@@ -758,7 +782,15 @@ export async function withUniverseRead<T>(
     const client = getKvClient();
     const universe = await loadUniverse(client);
     if (!client || storageMode() !== "d1") {
-      return runUniverse(universe, fn);
+      watchPush(universe);
+      try {
+        const result = await runUniverse(universe, fn);
+        commitPush(universe);
+        return result;
+      } catch (err) {
+        dropPush(universe);
+        throw err;
+      }
     }
     const version = universeCache?.version ?? null;
     const beforeHint = structuralHint(universe);
@@ -766,8 +798,16 @@ export async function withUniverseRead<T>(
       universeCache?.universe === universe
         ? universeCache.slices
         : sliceStamps(universe);
-    const result = await runUniverse(universe, fn);
+    watchPush(universe);
+    let result: T;
+    try {
+      result = await runUniverse(universe, fn);
+    } catch (err) {
+      dropPush(universe);
+      throw err;
+    }
     if (structuralHint(universe) === beforeHint) {
+      dropPush(universe);
       return result;
     }
     if (await acquireLock(client)) {
@@ -777,18 +817,22 @@ export async function withUniverseRead<T>(
           const after = sliceStamps(universe);
           if (!stampsEqual(before, after)) {
             await saveUniverse(client, universe, before, version, true);
-          } else if (universeCache?.universe === universe) {
-            universeCache.slices = after;
+            commitPush(universe);
+          } else {
+            dropPush(universe);
+            if (universeCache?.universe === universe) universeCache.slices = after;
           }
           return result;
         }
       } catch (err) {
+        dropPush(universe);
         universeCache = null;
         if (!(err instanceof StaleUniverseError)) throw err;
       } finally {
         await releaseLock(client);
       }
     }
+    dropPush(universe);
     universeCache = null;
     return result;
   });
