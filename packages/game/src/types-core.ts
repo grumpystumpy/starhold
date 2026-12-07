@@ -338,6 +338,7 @@ export interface ResearchQueueItem extends QueueItemBase {
   kind: "research";
   researchId: ResearchId;
   targetLevel: number;
+  paidFromPlanetId?: string;
 }
 
 export interface Coordinates {

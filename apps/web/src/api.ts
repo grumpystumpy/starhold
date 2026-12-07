@@ -690,11 +690,17 @@ export async function buildDefense(
 export async function researchTech(
   playerId: string,
   researchId: ResearchId,
+  planetId?: string,
 ): Promise<PlayerView> {
+  const payload: { playerId: string; researchId: ResearchId; planetId?: string } = {
+    playerId,
+    researchId,
+  };
+  if (planetId) payload.planetId = planetId;
   const res = await credFetch("/api/research", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ playerId, researchId }),
+    body: JSON.stringify(payload),
   });
   return parse<PlayerView>(res);
 }

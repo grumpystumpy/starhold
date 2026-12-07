@@ -9,6 +9,7 @@ import { RESEARCH_ART } from "./assets";
 import { fmt } from "./format";
 import { escapeAttr, escapeHtml } from "./render-escape";
 import { bestResearchLab } from "./render-chrome-rows";
+import { researchPayer } from "./research-pay";
 
 export interface ResearchNodeState {
   id: ResearchId;
@@ -30,14 +31,14 @@ export function evaluateResearchNode(
   const def = RESEARCH[id];
   const level = view.player.research?.[id] ?? 0;
   const lab = bestResearchLab(view);
-  const localLab = view.planet.buildings.researchLab ?? 0;
+  const payer = researchPayer(view);
   const preview = previewResearchUpgrade(
     view.player,
-    view.planet,
+    { ...view.planet, resources: payer.resources },
     id,
     lab,
     view.now,
-    localLab,
+    payer.localLab,
   );
 
   const reqEntries = Object.entries(def.requires ?? {}) as [ResearchId, number][];
@@ -110,6 +111,7 @@ export const RESEARCH_TIERS: { tier: number; label: string; ids: ResearchId[] }[
 ];
 
 export function researchTreeMapHtml(view: PlayerView, busy: boolean): string {
+  const payer = researchPayer(view);
   const nodeStates = new Map<ResearchId, ResearchNodeState>();
   for (const tierGroup of RESEARCH_TIERS) {
     for (const id of tierGroup.ids) {
@@ -138,8 +140,8 @@ export function researchTreeMapHtml(view: PlayerView, busy: boolean): string {
         const labPill = `<span class="tree-req-pill ${labMet ? "met" : "unmet"}" title="${escapeAttr(`Lab L${def.labLevel}`)}">Lab L${fmt(def.labLevel)}</span>`;
 
         const titleText = isLocked
-          ? (state.lockReason ?? "Prerequisites not met")
-          : `${def.name} L${fmt(state.level)} — Tap to research`;
+          ? `${state.lockReason ?? "Prerequisites not met"} Pays from ${payer.name}.`
+          : `${def.name} L${fmt(state.level)} — Tap to research. Pays from ${payer.name}.`;
 
         return `
           <button
