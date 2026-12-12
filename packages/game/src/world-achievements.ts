@@ -165,6 +165,8 @@ function signalFor(
       return meter(player.level ?? 1, def.target);
     case "highscoreRank":
       return highscoreSignal(def, ctx);
+    case "loginStreak":
+      return meter(player.loginStreak?.best ?? 0, def.target);
     default: {
       const _exhaustive: never = metric;
       return _exhaustive;

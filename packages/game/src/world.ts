@@ -308,6 +308,9 @@ export {
   canClaimDailyLogin,
   claimDailyLogin,
   claimPlayerGoal,
+  dailyLoginRewardForCycleDay,
+  LOGIN_STREAK_DAY7_BONUS_STARSHARDS,
+  LOGIN_STREAK_MULTIPLIERS,
   emptyBoosts,
   expeditionStarshardsAmount,
   grantPirateDestroyStarshards,
@@ -319,6 +322,7 @@ export {
   tradeStarshardsForResources,
   unlockSkill,
   utcDayKey,
+  type DailyLoginReward,
   type PlayerBoosts,
   type StarshardActionResult,
 } from "./world-starshards.js";
