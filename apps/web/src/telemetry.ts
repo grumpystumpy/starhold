@@ -7,15 +7,73 @@ type PostHog = {
   captureException: (error: unknown, props?: Record<string, unknown>) => void;
 };
 
-let posthog: PostHog | null = null;
-let sentryReady = false;
-let statePollFailures = 0;
+type SentryEventLike = {
+  exception?: { values?: Array<{ value?: string }> };
+};
 
-type SentryHint = {
+export type SentryHint = {
   level: "warning" | "error";
   tags: Record<string, string>;
   fingerprint: string[];
 };
+
+export interface SentryLike {
+  init: (options: {
+    dsn: string;
+    sampleRate: number;
+    tracesSampleRate: number;
+    beforeSend: (event: SentryEventLike) => SentryEventLike | null;
+  }) => void;
+  captureException: (err: unknown, hint?: SentryHint) => unknown;
+}
+
+export interface TelemetryWindow {
+  addEventListener: (
+    type: string,
+    listener: (event: unknown) => void,
+    options?: boolean | AddEventListenerOptions,
+  ) => void;
+  removeEventListener: (
+    type: string,
+    listener: (event: unknown) => void,
+    options?: boolean | EventListenerOptions,
+  ) => void;
+  setTimeout: (cb: () => void, ms: number) => number;
+  clearTimeout: (id: number) => void;
+  requestIdleCallback?: (cb: () => void, options?: { timeout?: number }) => number;
+  cancelIdleCallback?: (id: number) => void;
+}
+
+export interface TelemetryDocument {
+  readyState: string;
+}
+
+export interface TelemetryInitOptions {
+  dsn?: string;
+  posthogKey?: string;
+  loadSentry?: () => Promise<SentryLike>;
+  win?: TelemetryWindow | null;
+  doc?: TelemetryDocument | null;
+}
+
+export const MAX_EARLY_ERRORS = 20;
+const SENTRY_IDLE_TIMEOUT_MS = 2000;
+const SENTRY_FALLBACK_DELAY_MS = 1000;
+
+type QueuedError = {
+  err: unknown;
+  hint?: SentryHint;
+};
+
+let posthog: PostHog | null = null;
+let sentryReady = false;
+let sentryModule: SentryLike | null = null;
+let sentryLoadStarted = false;
+let sentryDisabled = false;
+let statePollFailures = 0;
+let earlyErrors: QueuedError[] = [];
+let cleanupSentryListeners: (() => void) | null = null;
+let cleanupSentrySchedule: (() => void) | null = null;
 
 let testSentry: ((err: unknown, hint: SentryHint) => void) | null = null;
 let testPosthogException: ((err: unknown, props: Record<string, unknown>) => void) | null = null;
@@ -32,6 +90,165 @@ export function setTelemetrySinkForTests(
 
 export function resetFailureStateForTests(): void {
   statePollFailures = 0;
+  earlyErrors = [];
+}
+
+export function resetTelemetryForTests(): void {
+  cleanupSentryListeners?.();
+  cleanupSentryListeners = null;
+  cleanupSentrySchedule?.();
+  cleanupSentrySchedule = null;
+  sentryReady = false;
+  sentryModule = null;
+  sentryLoadStarted = false;
+  sentryDisabled = false;
+  posthog = null;
+  testSentry = null;
+  testPosthogException = null;
+  resetFailureStateForTests();
+}
+
+function enqueueEarlyError(entry: QueuedError): void {
+  if (sentryDisabled || sentryReady) return;
+  // Cap at MAX_EARLY_ERRORS so a boot error storm cannot grow unbounded; keep earliest root-cause errors.
+  if (earlyErrors.length < MAX_EARLY_ERRORS) {
+    earlyErrors.push(entry);
+  }
+}
+
+function flushEarlyErrors(Sentry: SentryLike): void {
+  if (earlyErrors.length === 0) return;
+  const pending = earlyErrors;
+  earlyErrors = [];
+  for (const item of pending) {
+    if (item.hint) Sentry.captureException(item.err, item.hint);
+    else Sentry.captureException(item.err);
+  }
+}
+
+function errorFromErrorEvent(event: unknown): unknown {
+  if (event && typeof event === "object") {
+    const rec = event as { error?: unknown; message?: unknown };
+    if (rec.error !== undefined && rec.error !== null) return rec.error;
+    if (typeof rec.message === "string" && rec.message.length > 0) {
+      return new Error(rec.message);
+    }
+  }
+  return new Error("Uncaught window error");
+}
+
+function errorFromRejectionEvent(event: unknown): unknown {
+  if (event && typeof event === "object" && "reason" in event) {
+    const reason = (event as { reason?: unknown }).reason;
+    if (reason !== undefined && reason !== null) return reason;
+  }
+  return new Error("Unhandled promise rejection");
+}
+
+function installEarlyErrorListeners(win: TelemetryWindow): () => void {
+  const onError = (event: unknown) => {
+    enqueueEarlyError({ err: errorFromErrorEvent(event) });
+  };
+  const onRejection = (event: unknown) => {
+    enqueueEarlyError({ err: errorFromRejectionEvent(event) });
+  };
+  win.addEventListener("error", onError);
+  win.addEventListener("unhandledrejection", onRejection);
+  return () => {
+    win.removeEventListener("error", onError);
+    win.removeEventListener("unhandledrejection", onRejection);
+  };
+}
+
+function scheduleDeferredSentry(
+  win: TelemetryWindow,
+  doc: TelemetryDocument | null | undefined,
+  onTrigger: () => void,
+): () => void {
+  let done = false;
+  let idleId: number | null = null;
+  let timerId: number | null = null;
+  let interactionTimerId: number | null = null;
+
+  const cleanup = () => {
+    win.removeEventListener("load", onLoad);
+    win.removeEventListener("pointerdown", onInteract, true);
+    win.removeEventListener("keydown", onInteract, true);
+    if (idleId !== null && typeof win.cancelIdleCallback === "function") {
+      win.cancelIdleCallback(idleId);
+      idleId = null;
+    }
+    if (timerId !== null) {
+      win.clearTimeout(timerId);
+      timerId = null;
+    }
+    if (interactionTimerId !== null) {
+      win.clearTimeout(interactionTimerId);
+      interactionTimerId = null;
+    }
+  };
+
+  const fire = () => {
+    if (done) return;
+    done = true;
+    cleanup();
+    onTrigger();
+  };
+
+  const scheduleIdle = () => {
+    if (done) return;
+    if (typeof win.requestIdleCallback === "function") {
+      idleId = win.requestIdleCallback(fire, { timeout: SENTRY_IDLE_TIMEOUT_MS });
+    } else {
+      timerId = win.setTimeout(fire, SENTRY_FALLBACK_DELAY_MS);
+    }
+  };
+
+  const onLoad = () => {
+    scheduleIdle();
+  };
+
+  const onInteract = () => {
+    if (done || interactionTimerId !== null) return;
+    interactionTimerId = win.setTimeout(fire, 0);
+  };
+
+  win.addEventListener("pointerdown", onInteract, { once: true, capture: true, passive: true });
+  win.addEventListener("keydown", onInteract, { once: true, capture: true, passive: true });
+
+  if (doc?.readyState === "complete") {
+    scheduleIdle();
+  } else {
+    win.addEventListener("load", onLoad, { once: true });
+  }
+
+  return cleanup;
+}
+
+async function startSentry(dsn: string, loadSentry: () => Promise<SentryLike>): Promise<void> {
+  if (sentryLoadStarted || sentryReady) return;
+  sentryLoadStarted = true;
+  try {
+    const Sentry = await loadSentry();
+    // Remove temporary listeners right before Sentry.init installs its global handlers.
+    cleanupSentryListeners?.();
+    cleanupSentryListeners = null;
+    Sentry.init({
+      dsn,
+      sampleRate: 1,
+      tracesSampleRate: 0.05,
+      beforeSend(event) {
+        const message = event.exception?.values?.[0]?.value ?? "";
+        if (message.includes("@")) return null;
+        return event;
+      },
+    });
+    sentryModule = Sentry;
+    sentryReady = true;
+    flushEarlyErrors(Sentry);
+  } catch {
+    sentryLoadStarted = false;
+  }
 }
 
 function scrub(message: string): string {
@@ -113,9 +330,10 @@ export async function reportFailure(
     fingerprint: plan.fingerprint,
   };
   if (testSentry) testSentry(err, hint);
-  else if (sentryReady) {
-    const Sentry = await import("@sentry/browser");
-    Sentry.captureException(err, hint);
+  else if (sentryReady && sentryModule) {
+    sentryModule.captureException(err, hint);
+  } else {
+    enqueueEarlyError({ err, hint });
   }
   const props = {
     ...plan.tags,
@@ -131,24 +349,53 @@ setStatePollOkHandler(() => {
 });
 
 /** Pageviews and a few game events. No-ops when the keys are unset. */
-export async function initTelemetry(): Promise<void> {
-  const dsn = __STARHOLD_SENTRY_DSN__;
-  if (dsn) {
-    const Sentry = await import("@sentry/browser");
-    Sentry.init({
-      dsn,
-      sampleRate: 1,
-      tracesSampleRate: 0.05,
-      beforeSend(event) {
-        const message = event.exception?.values?.[0]?.value ?? "";
-        if (message.includes("@")) return null;
-        return event;
-      },
-    });
-    sentryReady = true;
+export async function initTelemetry(options?: TelemetryInitOptions): Promise<void> {
+  setApiFailureReporter((status, message, ctx) => {
+    void reportFailure(status, message, ctx);
+  });
+
+  const dsn =
+    options?.dsn ??
+    (typeof __STARHOLD_SENTRY_DSN__ !== "undefined" ? __STARHOLD_SENTRY_DSN__ : "");
+  const win =
+    options?.win !== undefined
+      ? options.win
+      : typeof window !== "undefined"
+        ? (window as unknown as TelemetryWindow)
+        : null;
+  const doc =
+    options?.doc !== undefined
+      ? options.doc
+      : typeof document !== "undefined"
+        ? document
+        : null;
+
+  if (dsn && win) {
+    sentryDisabled = false;
+    if (!cleanupSentryListeners && !sentryReady) {
+      cleanupSentryListeners = installEarlyErrorListeners(win);
+    }
+    if (!cleanupSentrySchedule && !sentryLoadStarted && !sentryReady) {
+      const loadSentry =
+        options?.loadSentry ??
+        (() => import("@sentry/browser") as unknown as Promise<SentryLike>);
+      cleanupSentrySchedule = scheduleDeferredSentry(win, doc, () => {
+        cleanupSentrySchedule = null;
+        void startSentry(dsn, loadSentry);
+      });
+    }
+  } else {
+    sentryDisabled = true;
+    earlyErrors = [];
+    cleanupSentryListeners?.();
+    cleanupSentryListeners = null;
+    cleanupSentrySchedule?.();
+    cleanupSentrySchedule = null;
   }
 
-  const key = __STARHOLD_POSTHOG_KEY__;
+  const key =
+    options?.posthogKey ??
+    (typeof __STARHOLD_POSTHOG_KEY__ !== "undefined" ? __STARHOLD_POSTHOG_KEY__ : "");
   if (key && typeof window !== "undefined") {
     const mod = await import("posthog-js");
     const client = mod.default;
@@ -177,10 +424,6 @@ export async function initTelemetry(): Promise<void> {
     });
     posthog = client;
   }
-
-  setApiFailureReporter((status, message, ctx) => {
-    void reportFailure(status, message, ctx);
-  });
 }
 
 export function identifyCommander(username: string): void {
