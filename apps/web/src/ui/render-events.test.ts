@@ -6,6 +6,8 @@ import {
   eventsBannerHtml,
   formatEventCountdown,
   pirateBossEventCard,
+  setBossBannerExpanded,
+  isBossBannerExpanded,
   startEventsCountdown,
   stopEventsCountdown,
   watchFleetLaunches,
@@ -225,5 +227,78 @@ describe("events banner", () => {
     watchFleetLaunches(launched, notify);
 
     assert.equal(refresh.calls, 1);
+  });
+});
+
+describe("pirate boss banner collapse", () => {
+  it("defaults to collapsed with aria-expanded false", () => {
+    setBossBannerExpanded(false);
+    const html = pirateBossEventCard(view({
+      pirateBoss: {
+        id: "boss-1",
+        coords: { galaxy: 1, system: 1, slot: 1 },
+        shipsLeft: 5,
+        hpPct: 100,
+        activeUntil: null,
+        nextSpawnAt: 1_700_000_000_000 + 6 * 86_400_000,
+        myDamage: 0,
+        myRank: null,
+        totalDamage: 0,
+        myTier: null,
+        flavorTitle: null,
+        projectedSpawnAt: null,
+        top: [],
+      },
+    }));
+    assert.match(html, /aria-expanded="false"/);
+    assert.match(html, /data-testid="pirate-boss-toggle"/);
+    assert.match(html, /▾/);
+    assert.match(html, /hidden/);
+    assert.equal(isBossBannerExpanded(), false);
+  });
+
+  it("expands and keeps the choice across re-render", () => {
+    setBossBannerExpanded(true);
+    const html = pirateBossEventCard(view({
+      pirateBoss: {
+        id: "boss-1",
+        coords: { galaxy: 1, system: 1, slot: 1 },
+        shipsLeft: 5,
+        hpPct: 80,
+        activeUntil: 1_700_000_000_000 + 3600_000,
+        nextSpawnAt: null,
+        myDamage: 100,
+        myRank: 2,
+        totalDamage: 500,
+        myTier: null,
+        flavorTitle: null,
+        projectedSpawnAt: null,
+        top: [],
+      },
+    }));
+    assert.match(html, /aria-expanded="true"/);
+    assert.match(html, /is-expanded/);
+    assert.doesNotMatch(html, /hidden/);
+    assert.match(html, /80% hull/);
+    assert.match(html, /data-testid="pirate-boss-event-me"/);
+    // Re-render keeps it
+    const again = pirateBossEventCard(view({
+      pirateBoss: {
+        id: "boss-1",
+        coords: { galaxy: 1, system: 1, slot: 1 },
+        shipsLeft: 5,
+        hpPct: 80,
+        activeUntil: 1_700_000_000_000 + 3600_000,
+        nextSpawnAt: null,
+        myDamage: 100,
+        myRank: 2,
+        totalDamage: 500,
+        myTier: null,
+        flavorTitle: null,
+        projectedSpawnAt: null,
+        top: [],
+      },
+    }));
+    assert.match(again, /aria-expanded="true"/);
   });
 });

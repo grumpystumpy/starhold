@@ -2293,6 +2293,39 @@ code {
   min-width: 0;
 }
 
+.pirate-boss-toggle {
+  display: none; /* only on phone */
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+  padding: 0.4rem 0.5rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+.pirate-boss-details {
+  width: 100%;
+}
+@media (max-width: 639px) {
+  .pirate-boss-card {
+    padding: 0;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .pirate-boss-toggle {
+    display: block;
+  }
+  .pirate-boss-card:not(.is-expanded) .pirate-boss-details {
+    display: none;
+  }
+  .pirate-boss-card.is-expanded .pirate-boss-details {
+    display: block;
+    padding: 0 0.5rem 0.5rem;
+  }
+}
+
 .pirate-boss-banner p,
 .pirate-boss-card p {
   margin: 0;

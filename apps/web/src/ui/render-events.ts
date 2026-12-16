@@ -9,6 +9,31 @@ import { isFleetSaveDismissed } from "./fleet-save-dismiss";
 import { escapeAttr, escapeHtml } from "./render-escape";
 import { bossDamageCallout, formatBossCountdown } from "./render-seasons";
 
+
+/** Phone mothership banner expanded state. Survives morphs and polls. */
+let bossBannerExpanded = false;
+try {
+  if (typeof sessionStorage !== "undefined") {
+    bossBannerExpanded = sessionStorage.getItem("starhold-boss-banner-expanded") === "1";
+  }
+} catch {
+  /* private mode */
+}
+
+export function setBossBannerExpanded(expanded: boolean): void {
+  bossBannerExpanded = expanded;
+  try {
+    if (typeof sessionStorage !== "undefined") {
+      sessionStorage.setItem("starhold-boss-banner-expanded", expanded ? "1" : "0");
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+export function isBossBannerExpanded(): boolean {
+  return bossBannerExpanded;
+}
 export interface EventPresentation {
   className: "event-outgoing" | "event-returning" | "event-hostile";
   label: "Outgoing" | "Returning" | "Hostile incoming";
@@ -120,7 +145,15 @@ export function pirateBossEventCard(view: PlayerView, now = view.now): string {
     active && boss.projectedSpawnAt != null
       ? `<p class="hint" data-testid="pirate-boss-event-next">Next spawn ${formatBossCountdown(boss.projectedSpawnAt, now)}</p>`
       : "";
-  return `<section class="pirate-boss-card" data-testid="pirate-boss-event-card" aria-label="Seasonal pirate boss"><p><strong>Pirate mothership</strong>${flavor} · ${active ? "Active" : "Cooldown"}${when} · ${fmtCoordsLink(boss.coords)} · ${fmt(boss.hpPct)}% hull</p><p class="hint" data-testid="pirate-boss-event-me">You ${fmtCompact(boss.myDamage)} · ${rank}</p>${next}${bossDamageCallout(view)}</section>`;
+  const full = `<p><strong>Pirate mothership</strong>${flavor} · ${active ? "Active" : "Cooldown"}${when} · ${fmtCoordsLink(boss.coords)} · ${fmt(boss.hpPct)}% hull</p><p class="hint" data-testid="pirate-boss-event-me">You ${fmtCompact(boss.myDamage)} · ${rank}</p>${next}${bossDamageCallout(view)}`;
+  const summary = `Pirate mothership · ${fmt(boss.hpPct)}% hull${when ? when.replace(" · ", " · ") : ""}`;
+  const expanded = isBossBannerExpanded();
+  const aria = expanded ? "true" : "false";
+  const cls = expanded ? " is-expanded" : "";
+  return `<section class="pirate-boss-card${cls}" data-testid="pirate-boss-event-card" aria-label="Seasonal pirate boss">
+    <button type="button" class="pirate-boss-toggle" data-testid="pirate-boss-toggle" data-boss-banner-toggle aria-expanded="${aria}" aria-controls="pirate-boss-details">${escapeHtml(summary)} ${expanded ? "▴" : "▾"}</button>
+    <div class="pirate-boss-details" id="pirate-boss-details" ${expanded ? "" : "hidden"}>${full}</div>
+  </section>`;
 }
 
 export function eventsBannerHtml(view: PlayerView, now = Date.now()): string {

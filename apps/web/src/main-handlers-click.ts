@@ -1,3 +1,4 @@
+import { setBossBannerExpanded } from "./ui/render-events";
 import {
   fortressRelocateDeutCost,
   fortressRelocateLandingWindow,
@@ -349,6 +350,22 @@ export function bindClickHandlers(): void {
 
       const target = ev.target;
       if (!(target instanceof Element)) return;
+
+      const bossToggle = closestActionEl(target, "[data-boss-banner-toggle]");
+      if (bossToggle) {
+        ev.preventDefault();
+        const card = bossToggle.closest("[data-testid='pirate-boss-event-card']");
+        const details = card?.querySelector(".pirate-boss-details") as HTMLElement | null;
+        const expanded = bossToggle.getAttribute("aria-expanded") === "true";
+        const next = !expanded;
+        bossToggle.setAttribute("aria-expanded", next ? "true" : "false");
+        const text = bossToggle.textContent ?? "";
+        bossToggle.textContent = text.replace(/[▾▴]\s*$/, next ? "▴" : "▾");
+        if (details) details.hidden = !next;
+        card?.classList.toggle("is-expanded", next);
+        setBossBannerExpanded(next);
+        return;
+      }
 
       const donateMax = closestActionEl(
         target,
