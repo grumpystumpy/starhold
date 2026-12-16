@@ -2549,3 +2549,65 @@ export const PLAYER_ACTIVITY_STAMP_MS = 60 * 60 * 1000;
 export const PLAYER_INACTIVE_MS = 7 * 24 * 60 * 60 * 1000;
 /** Galaxy mark `I`. */
 export const PLAYER_LONG_INACTIVE_MS = 28 * 24 * 60 * 60 * 1000;
+
+/**
+ * Daily bonus chest (set B, medium).
+ * About half of one full day of daily-goal rewards.
+ * 20 points per finished daily goal. Milestones at 25 / 50 / 75 / 100.
+ */
+export const DAILY_CHEST_POINTS_PER_GOAL = 20;
+
+export const DAILY_CHEST_MILESTONE_25 = 25;
+export const DAILY_CHEST_MILESTONE_50 = 50;
+export const DAILY_CHEST_MILESTONE_75 = 75;
+export const DAILY_CHEST_MILESTONE_100 = 100;
+
+export const DAILY_CHEST_25_METAL = 1_000;
+export const DAILY_CHEST_25_CRYSTAL = 500;
+export const DAILY_CHEST_25_DEUTERIUM = 250;
+
+export const DAILY_CHEST_50_METAL = 1_500;
+export const DAILY_CHEST_50_CRYSTAL = 750;
+export const DAILY_CHEST_50_DEUTERIUM = 375;
+
+export const DAILY_CHEST_75_STARSHARDS = 15;
+export const DAILY_CHEST_100_STARSHARDS = 25;
+
+export interface DailyChestRewardTuning {
+  points: number;
+  starshards: number;
+  metal: number;
+  crystal: number;
+  deuterium: number;
+}
+
+export const DAILY_CHEST_REWARDS: readonly DailyChestRewardTuning[] = [
+  {
+    points: DAILY_CHEST_MILESTONE_25,
+    starshards: 0,
+    metal: DAILY_CHEST_25_METAL,
+    crystal: DAILY_CHEST_25_CRYSTAL,
+    deuterium: DAILY_CHEST_25_DEUTERIUM,
+  },
+  {
+    points: DAILY_CHEST_MILESTONE_50,
+    starshards: 0,
+    metal: DAILY_CHEST_50_METAL,
+    crystal: DAILY_CHEST_50_CRYSTAL,
+    deuterium: DAILY_CHEST_50_DEUTERIUM,
+  },
+  {
+    points: DAILY_CHEST_MILESTONE_75,
+    starshards: DAILY_CHEST_75_STARSHARDS,
+    metal: 0,
+    crystal: 0,
+    deuterium: 0,
+  },
+  {
+    points: DAILY_CHEST_MILESTONE_100,
+    starshards: DAILY_CHEST_100_STARSHARDS,
+    metal: 0,
+    crystal: 0,
+    deuterium: 0,
+  },
+];

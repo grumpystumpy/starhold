@@ -893,6 +893,35 @@ export async function claimOnboarding(
   return parse<PlayerView>(res);
 }
 
+export interface ClaimAllRewardsResult {
+  view: PlayerView;
+  claimed: string[];
+  skipped: Array<{ id: string; reason: string }>;
+}
+
+export async function claimAllRewards(
+  playerId: string,
+): Promise<ClaimAllRewardsResult> {
+  const res = await credFetch("/api/claim-all-rewards", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ playerId }),
+  });
+  return parse<ClaimAllRewardsResult>(res);
+}
+
+export async function claimDailyChestReward(
+  playerId: string,
+  milestone: number,
+): Promise<PlayerView> {
+  const res = await credFetch("/api/claim-daily-chest", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ playerId, milestone }),
+  });
+  return parse<PlayerView>(res);
+}
+
 export async function dismissOnboarding(
   playerId: string,
   dismissed: boolean,

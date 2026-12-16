@@ -195,4 +195,130 @@ describe("goal reward text", () => {
     assert.ok(goals.includes("Resets Monday 00:00 UTC"));
     assert.equal(goals.includes("_"), false);
   });
+
+  it("shows claim all only when a reward is ready and renders the chest bar", () => {
+    const chest = {
+      points: 40,
+      pointsPerGoal: 20,
+      cap: 100,
+      milestones: [
+        {
+          points: 25,
+          state: "ready" as const,
+          reward: { starshards: 0, metal: 1000, crystal: 500, deuterium: 250 },
+        },
+        {
+          points: 50,
+          state: "locked" as const,
+          reward: { starshards: 0, metal: 1500, crystal: 750, deuterium: 375 },
+        },
+        {
+          points: 75,
+          state: "locked" as const,
+          reward: { starshards: 15, metal: 0, crystal: 0, deuterium: 0 },
+        },
+        {
+          points: 100,
+          state: "claimed" as const,
+          reward: { starshards: 25, metal: 0, crystal: 0, deuterium: 0 },
+        },
+      ],
+    };
+    const ready = {
+      player: { id: "p1", name: "Commander" },
+      planet: { id: "pl1", name: "Home" },
+      goals: [
+        {
+          id: "dailyPirateWins",
+          cadence: "daily",
+          title: "<script>alert(1)</script>",
+          detail: "Win pirate fights",
+          progress: 3,
+          target: 3,
+          claimed: false,
+          reward: { starshards: 25, metal: 0, crystal: 0, deuterium: 0 },
+        },
+        {
+          id: "weeklyResearch",
+          cadence: "weekly",
+          title: "Weekly research",
+          detail: "Finish research",
+          progress: 4,
+          target: 4,
+          claimed: false,
+          reward: { starshards: 60, metal: 0, crystal: 0, deuterium: 0 },
+        },
+      ],
+      onboarding: {
+        steps: [
+          {
+            id: "metalMine1",
+            title: "Ore Mine",
+            description: "Build it",
+            targetNavPage: "buildings",
+            completed: true,
+            claimed: false,
+            reward: { starshards: 0, metal: 600, crystal: 250, deuterium: 0 },
+          },
+        ],
+        dismissed: false,
+        allClaimed: false,
+        completedCount: 1,
+      },
+      dailyChest: chest,
+    } as unknown as PlayerView;
+
+    const html = goalsPageHtml(ready, false);
+    assert.ok(html.includes('data-testid="claim-all-rewards"'));
+    assert.ok(html.includes("Claim all (4 ready)"));
+    assert.ok(html.includes('data-testid="claim-goal-dailyPirateWins"'));
+    assert.equal(html.includes("<script>"), false);
+    assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
+    assert.ok(html.includes('data-testid="daily-chest-bar"'));
+    assert.ok(html.includes('data-testid="daily-chest-points"'));
+    assert.ok(html.includes("40 / 100 points"));
+    assert.ok(html.includes('data-testid="daily-chest-25"'));
+    assert.ok(html.includes('data-chest-state="ready"'));
+    assert.ok(html.includes('data-testid="claim-chest-25"'));
+    assert.ok(html.includes("1k metal"));
+    assert.ok(html.includes('data-testid="daily-chest-50"'));
+    assert.ok(html.includes('data-chest-state="locked"'));
+    assert.ok(html.includes('data-testid="daily-chest-75"'));
+    assert.ok(html.includes("15 Starshards"));
+    assert.ok(html.includes('data-testid="daily-chest-100"'));
+    assert.ok(html.includes('data-chest-state="claimed"'));
+    assert.equal(html.includes("_"), false);
+
+    const busy = goalsPageHtml(ready, true);
+    assert.match(busy, /data-testid="claim-all-rewards"[^>]*disabled/);
+    assert.match(busy, /data-testid="claim-chest-25"[^>]*disabled/);
+
+    const idle = {
+      goals: [
+        {
+          id: "dailyPirateWins",
+          cadence: "daily",
+          title: "Pirate victories",
+          detail: "Win pirate fights",
+          progress: 1,
+          target: 3,
+          claimed: false,
+          reward: { starshards: 25, metal: 0, crystal: 0, deuterium: 0 },
+        },
+      ],
+      dailyChest: {
+        ...chest,
+        points: 0,
+        milestones: chest.milestones.map((row) => ({
+          ...row,
+          state: "locked" as const,
+        })),
+      },
+    } as unknown as PlayerView;
+    const quiet = goalsPageHtml(idle, false);
+    assert.equal(quiet.includes('data-testid="claim-all-rewards"'), false);
+    assert.ok(quiet.includes('data-testid="daily-chest-bar"'));
+    assert.ok(quiet.includes("0 / 100 points"));
+    assert.equal(quiet.includes("_"), false);
+  });
 });

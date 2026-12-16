@@ -1930,6 +1930,68 @@ code {
   background: var(--accent);
 }
 
+.claim-all-rewards {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 0 0.75rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.claim-all-rewards button {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+}
+
+.daily-chest {
+  min-width: 0;
+  max-width: 100%;
+  margin: 0.35rem 0 0.75rem;
+}
+
+.daily-chest h3,
+.daily-chest .hint,
+.daily-chest strong {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.daily-chest-meter {
+  max-width: 100%;
+}
+
+.daily-chest-markers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0.55rem 0 0;
+  padding: 0;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.daily-chest-marker {
+  flex: 1 1 9rem;
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+}
+
+.daily-chest-marker button {
+  min-height: 44px;
+  max-width: 100%;
+}
+
+.daily-chest-locked {
+  opacity: 0.72;
+}
+
 .achievement-locked {
   opacity: 0.55;
 }

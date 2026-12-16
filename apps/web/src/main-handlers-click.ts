@@ -52,7 +52,9 @@ import {
   doCancelQueue,
   doChangeClass,
   doChooseClass,
+  doClaimAllRewards,
   doClaimDaily,
+  doClaimDailyChest,
   doClaimGoal,
   doClaimOnboarding,
   doDismissMidgameBriefing,
@@ -1330,6 +1332,22 @@ export function bindClickHandlers(): void {
         ev.preventDefault();
         const fleetId = recallFleet.getAttribute("data-recall-fleet");
         if (fleetId) void doRecallFleet(fleetId);
+        return;
+      }
+
+      const claimAllBtn = closestActionEl(target, "[data-claim-all-rewards]");
+      if (claimAllBtn) {
+        ev.preventDefault();
+        void doClaimAllRewards();
+        return;
+      }
+
+      const chestBtn = closestActionEl(target, "[data-claim-chest]");
+      if (chestBtn) {
+        ev.preventDefault();
+        const raw = chestBtn.getAttribute("data-claim-chest");
+        const milestone = Number(raw);
+        if (raw && Number.isInteger(milestone)) void doClaimDailyChest(milestone);
         return;
       }
 
