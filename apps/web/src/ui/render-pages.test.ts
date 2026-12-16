@@ -574,3 +574,17 @@ describe("affordable-in page wiring", () => {
     }
   });
 });
+
+describe("empire idle markers", () => {
+  it("shows idle on table for empty build queue", () => {
+    const view = overviewView([
+      overviewBody("home", "Home", { metal: 1, crystal: 2, deuterium: 3 }),
+      overviewBody("colony", "Colony", { metal: 4, crystal: 5, deuterium: 6 }),
+    ]);
+    // Force empty build
+    view.ownedPlanets[0].buildQueueHead = null;
+    const html = pageHtml("overview", view, false, null);
+    assert.match(html, /data-testid="idle-marker"/);
+    assert.match(html, /Idle/);
+  });
+});

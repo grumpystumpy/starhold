@@ -21,6 +21,9 @@ import {
   empireExpeditionCap,
   economySnapshot,
   empirePoints,
+  energyFactor,
+  energyProduced,
+  energyUsed,
   levelBonuses,
   maxExpeditions,
   maxFleetSlots,
@@ -752,6 +755,21 @@ export function playerView(
         if (!p) return null;
         const art = artForBody(universe, p, artCtx);
         const sensorArrayLevel = p.buildings.sensorArray ?? 0;
+        const energyMult =
+          boosts.energyOutput * cls.energyOutput *
+          (1 + (player.research.energyTech ?? 0) * 0.05); // ENERGY_TECH_ENERGY_PER_LEVEL
+        const storage = storageForPlanet(universe, p, now);
+        const produced = energyProduced(p, energyMult);
+        const used = energyUsed(p);
+        const factor = energyFactor(p, energyMult);
+        const mines = {
+          metal: p.buildings.metalMine ?? 0,
+          crystal: p.buildings.crystalMine ?? 0,
+          deuterium: p.buildings.deutSynth ?? 0,
+          solar: p.buildings.solarPlant ?? 0,
+        };
+        let shipTotal = 0;
+        for (const n of Object.values(p.ships ?? {})) shipTotal += n ?? 0;
         return {
           id: p.id,
           name: p.name,
@@ -784,6 +802,12 @@ export function playerView(
                 completesAt: p.defenseQueue[0].completesAt,
               }
             : null,
+          storage,
+          energyFactor: factor,
+          energyProduced: produced,
+          energyUsed: used,
+          mines,
+          shipTotal,
           ...(sensorArrayLevel > 0 ? { sensorArrayLevel } : {}),
           ...art,
         };
