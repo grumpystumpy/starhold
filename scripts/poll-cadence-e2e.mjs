@@ -318,7 +318,12 @@ async function runIdlePause(browser, viewport) {
     return { metal, sub };
   });
   const beforeGets = stateGets(await readLog(page)).length;
-  await page.clock.fastForward(10_000);
+  // Wait 10s of real time instead of fast-forwarding the browser clock.
+  // fastForward moves the browser clock ahead of the server clock for good,
+  // and the shipyard ETA below is painted from Date.now(): with the browser
+  // 10s ahead, a 2.5s shipyard build (20s / universe speed 8) already reads
+  // 0s once the countdown tick repaints, so the ETA could never change.
+  await new Promise((resolve) => setTimeout(resolve, 10_000));
   const metalAfter = await page.evaluate(
     () =>
       document.querySelector('[data-testid="res-metal"] .value')?.textContent ??
