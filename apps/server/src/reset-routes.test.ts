@@ -9,7 +9,7 @@ import {
   resetMemoryAccounts,
   updateAccount,
 } from "./accounts.js";
-import { lastMockEmail, resetMockMailbox } from "./email.js";
+import { lastMockEmail, resetMockMailbox, publicBaseUrl } from "./email.js";
 import { RESET_REQUEST_BODY, resetPasswordResetIndex } from "./reset-routes.js";
 import { resetMemoryUniverse } from "./store.js";
 
@@ -105,9 +105,8 @@ describe("email password reset", () => {
     assert.equal(((await shown.json()) as { emailReset: boolean }).emailReset, true);
   });
 
-  it("returns the same body for known and unknown emails", async () => {
+  it("returns the same body for known and unknown emails and defaults reset link to thestarhold.com", async () => {
     process.env.EMAIL_MOCK = "1";
-    process.env.PUBLIC_URL = "https://starhold.stumpysgarage.workers.dev";
     const app = createApp();
     await signup(app, "known@starhold.test", "hunter2xx");
     const known = await requestReset(app, "known@starhold.test");
@@ -118,10 +117,32 @@ describe("email password reset", () => {
     assert.deepEqual(await unknown.json(), GENERIC);
     const mail = lastMockEmail();
     assert.equal(mail?.to, "known@starhold.test");
-    assert.match(mail?.text ?? "", /https:\/\/starhold\.stumpysgarage\.workers\.dev\/\?reset=/);
+    assert.match(mail?.text ?? "", /https:\/\/thestarhold\.com\/\?reset=/);
     const account = await getAccountByEmail("known@starhold.test");
     assert.equal(typeof account?.resetTokenHash, "string");
     assert.ok((account?.resetTokenExpiresAt ?? 0) > Date.now());
+  });
+
+  it("uses PUBLIC_URL for reset link when set", async () => {
+    process.env.EMAIL_MOCK = "1";
+    process.env.PUBLIC_URL = "https://starhold.stumpysgarage.workers.dev";
+    const app = createApp();
+    await signup(app, "custom@starhold.test", "hunter2xx");
+    const res = await requestReset(app, "custom@starhold.test");
+    assert.equal(res.status, 200);
+    const mail = lastMockEmail();
+    assert.match(mail?.text ?? "", /https:\/\/starhold\.stumpysgarage\.workers\.dev\/\?reset=/);
+  });
+
+  it("publicBaseUrl defaults to thestarhold.com and respects PUBLIC_URL with trailing slash trimming", () => {
+    delete process.env.PUBLIC_URL;
+    assert.equal(publicBaseUrl(), "https://thestarhold.com");
+
+    process.env.PUBLIC_URL = "https://custom.starhold.test/";
+    assert.equal(publicBaseUrl(), "https://custom.starhold.test");
+
+    process.env.PUBLIC_URL = "https://starhold.stumpysgarage.workers.dev";
+    assert.equal(publicBaseUrl(), "https://starhold.stumpysgarage.workers.dev");
   });
 
   it("expires, works once, and bumps the epoch so old sessions die", async () => {
