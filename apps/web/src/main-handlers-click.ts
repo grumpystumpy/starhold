@@ -199,9 +199,28 @@ import {
   salvageFleetForm,
 } from "./ui/render-fleets-draft";
 import { resolveNavPage } from "./ui/nav";
-import { closeAccountMenu, navigateShopTab, navigateTo, openCredits, openSecurity } from "./ui/router";
+import { closeAccountMenu, navigateShopTab, navigateTo, openCredits, openSecurity, setBeforeNavigate } from "./ui/router";
 import { battleShareClipboard } from "./ui/shared-report";
 import { onResearchPayFromChange } from "./ui/research-pay";
+import {
+  applyGalaxySpotlight,
+  clearGalaxySpotlight,
+  closeQuickJump,
+  openQuickJumpPhone,
+  quickJumpActive,
+  quickJumpHitAt,
+  quickJumpListOpen,
+  quickJumpPhoneOpen,
+  quickJumpQuery,
+  quickJumpResults,
+  reduceQuickJumpKey,
+  setGalaxySpotlight,
+  setQuickJumpKeyState,
+  setQuickJumpQuery,
+  sourcesFromView,
+  syncQuickJump,
+  type QuickJumpHit,
+} from "./ui/quick-jump";
 
 function parseGalaxyFleetCoords(raw: string | null): Coordinates | null {
   const parts = raw?.split(":").map(Number);
@@ -307,7 +326,60 @@ export function pressAllianceDonateMax(resource: AllianceDonateResource): void {
   input.value = String(Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0);
 }
 
+async function runQuickJump(hit: QuickJumpHit): Promise<void> {
+  closeQuickJump();
+  syncQuickJump(root, session.view);
+  if (hit.kind === "page") {
+    clearGalaxySpotlight();
+    navigateTo(hit.page);
+    return;
+  }
+  if (hit.kind === "commander" && hit.playerId) {
+    clearGalaxySpotlight();
+    openCommanderDossier(hit.playerId);
+    schedulePaint();
+    return;
+  }
+  session.galaxyGalaxy = hit.galaxy;
+  session.galaxySystem = hit.system;
+  if (hit.slot) setGalaxySpotlight({ galaxy: hit.galaxy, system: hit.system, slot: hit.slot });
+  else clearGalaxySpotlight();
+  navigateTo("galaxy");
+  await doGalaxyJump(hit.galaxy, hit.system);
+  applyGalaxySpotlight(root, session.view, session.activePage);
+}
+
+function handleQuickJumpKey(ev: KeyboardEvent): boolean {
+  const target = ev.target;
+  if (!(target instanceof Element) || !target.closest("[data-quick-jump-root]")) return false;
+  const inInput = target instanceof HTMLInputElement && target.dataset.testid === "quick-jump";
+  const model = quickJumpResults(quickJumpQuery(), sourcesFromView(session.view));
+  const next = reduceQuickJumpKey(ev.key, {
+    listOpen: quickJumpListOpen(),
+    phoneOpen: quickJumpPhoneOpen(),
+    active: quickJumpActive(),
+    count: model.ranked.length,
+    inInput,
+  });
+  if (!next.handled) return false;
+  ev.preventDefault();
+  setQuickJumpKeyState({
+    listOpen: next.listOpen,
+    phoneOpen: next.phoneOpen,
+    active: next.active,
+  });
+  const hit = next.activateIndex >= 0 ? model.ranked[next.activateIndex] ?? null : null;
+  syncQuickJump(root, session.view);
+  if (hit) void runQuickJump(hit);
+  return true;
+}
+
 export function bindClickHandlers(): void {
+  setBeforeNavigate(() => {
+    closeQuickJump();
+    syncQuickJump(root, session.view);
+  });
+
   document.addEventListener("keydown", (ev) => {
     if (ev.key === "Enter" || ev.key === " ") {
       const res = closestActionEl(ev.target, "[data-res-exact]");
@@ -317,6 +389,7 @@ export function bindClickHandlers(): void {
         return;
       }
     }
+    if (handleQuickJumpKey(ev)) return;
     onShellKeydown(ev);
   });
 
@@ -362,6 +435,12 @@ export function bindClickHandlers(): void {
   };
   root.addEventListener("input", onMarketField);
   root.addEventListener("change", onMarketField);
+  root.addEventListener("input", (ev) => {
+    const target = ev.target;
+    if (!(target instanceof HTMLInputElement) || target.id !== "quick-jump") return;
+    setQuickJumpQuery(target.value);
+    syncQuickJump(root, session.view);
+  });
   root.addEventListener(
     "click",
     (ev) => {
@@ -388,6 +467,37 @@ export function bindClickHandlers(): void {
         ev.preventDefault();
         togglePlanetRename(root);
         return;
+      }
+
+      const jumpToggle = closestActionEl(target, "[data-quick-jump-toggle]");
+      if (jumpToggle) {
+        ev.preventDefault();
+        if (quickJumpPhoneOpen()) closeQuickJump();
+        else openQuickJumpPhone();
+        if (session.phoneMoreOpen) {
+          session.phoneMoreOpen = false;
+          syncPhoneMore(root);
+        }
+        syncQuickJump(root, session.view, { focus: quickJumpPhoneOpen() });
+        return;
+      }
+
+      const jumpOption = closestActionEl(target, "[data-quick-jump-index]");
+      if (jumpOption) {
+        ev.preventDefault();
+        const raw = jumpOption.getAttribute("data-quick-jump-index");
+        const index = raw == null ? Number.NaN : Number(raw);
+        const hit = Number.isInteger(index) ? quickJumpHitAt(index) : null;
+        if (hit) void runQuickJump(hit);
+        return;
+      }
+
+      if (
+        (quickJumpListOpen() || quickJumpPhoneOpen()) &&
+        !closestActionEl(target, "[data-quick-jump-root]")
+      ) {
+        closeQuickJump();
+        syncQuickJump(root, session.view);
       }
 
       const donateMax = closestActionEl(

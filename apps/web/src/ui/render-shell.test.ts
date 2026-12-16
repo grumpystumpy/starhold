@@ -9,6 +9,7 @@ const { shellHtml, levelBonusLines, syncWhatsNewPopup, vacationBannerHtml, enric
 const { pageHtml } = await import("./render-pages.js");
 const { session } = await import("../session.js");
 const { hrefForPage } = await import("./router.js");
+const { resetQuickJumpForTests, setQuickJumpQuery, closeQuickJump } = await import("./quick-jump.js");
 
 describe("newbie bonus header badge", () => {
   it("shows remaining time while active and omits the badge when forfeited or expired", () => {
@@ -352,6 +353,49 @@ describe("what's new popup", () => {
     const again = shell.querySelector('[data-testid="whats-new"]');
     assert.ok(again);
     assert.equal(again?.getAttribute("data-release-id"), "271");
+  });
+});
+
+describe("quick jump shell", () => {
+  it("puts a labeled combobox in the top bar, outside the morphed page", () => {
+    resetQuickJumpForTests();
+    try {
+      const now = 100_000_000;
+      const universe = createUniverse("JumpShell", 1);
+      const { player } = joinUniverse(universe, "Seeker", now);
+      const view = playerView(universe, player.id, now);
+      const closed = shellHtml(view, { error: null, notice: null, busy: false }, "overview", "<div>Main</div>");
+      assert.match(closed, /data-testid="quick-jump"/);
+      assert.match(closed, /role="combobox"/);
+      assert.match(closed, /aria-expanded="false"/);
+      assert.match(closed, /aria-controls="quick-jump-list"/);
+      assert.match(closed, /aria-autocomplete="list"/);
+      assert.match(closed, /role="listbox"/);
+      assert.match(closed, /for="quick-jump"/);
+      assert.match(closed, /Jump to page, commander or coordinates/);
+      assert.match(closed, /placeholder="Jump to page, commander or coords"/);
+      assert.match(closed, /data-testid="quick-jump-toggle"/);
+      assert.match(closed, /aria-label="Search"/);
+      const jumpAt = closed.indexOf('data-testid="quick-jump"');
+      const mainAt = closed.indexOf('id="page-main"');
+      assert.ok(jumpAt > 0 && mainAt > jumpAt);
+
+      setQuickJumpQuery("ship");
+      const open = shellHtml(view, { error: null, notice: null, busy: false }, "overview", "<div>Main</div>");
+      assert.match(open, /aria-expanded="true"/);
+      assert.match(open, /value="ship"/);
+      assert.match(open, />Shipyard</);
+      assert.match(open, /data-testid="quick-jump-list">/);
+      assert.ok(open.indexOf(">Shipyard<") < open.indexOf('id="page-main"'));
+
+      closeQuickJump();
+      const after = shellHtml(view, { error: null, notice: null, busy: false }, "buildings", "<div>Main</div>");
+      assert.match(after, /aria-expanded="false"/);
+      assert.match(after, /data-testid="quick-jump-list" hidden>/);
+      assert.match(after, /value="ship"/);
+    } finally {
+      resetQuickJumpForTests();
+    }
   });
 });
 
