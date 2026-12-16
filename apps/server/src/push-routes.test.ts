@@ -9,6 +9,17 @@ import { resetMemoryUniverse } from "./store.js";
 
 const KEYS = { p256dh: "p256dhkey", auth: "authkey12" };
 
+async function installVapid(): Promise<void> {
+  const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const privateJwk = await crypto.subtle.exportKey("jwk", pair.privateKey);
+  const publicJwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
+  const x = Buffer.from(publicJwk.x ?? "", "base64url");
+  const y = Buffer.from(publicJwk.y ?? "", "base64url");
+  process.env.VAPID_PRIVATE_JWK = JSON.stringify(privateJwk);
+  process.env.VAPID_PUBLIC_KEY = Buffer.concat([Buffer.from([0x04]), x, y]).toString("base64url");
+  resetVapidCacheForTests();
+}
+
 describe("B7-87 push routes", () => {
   beforeEach(() => {
     resetMemoryAccounts();
@@ -62,7 +73,7 @@ describe("B7-87 push routes", () => {
       const res = await app.request(path, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ endpoint: "https://push.example/a", keys: KEYS }),
+        body: JSON.stringify({ endpoint: "https://fcm.googleapis.com/wp/a", keys: KEYS }),
       });
       assert.equal(res.status, 401);
     }
@@ -70,42 +81,57 @@ describe("B7-87 push routes", () => {
     const config = await player.app.request("/api/push/config", { headers: { Cookie: player.cookie } });
     assert.equal(config.status, 200);
     assert.deepEqual(await config.json(), { enabled: false, publicKey: null });
+    const rejected = await player.app.request("/api/push/subscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: player.cookie },
+      body: JSON.stringify({ endpoint: "https://fcm.googleapis.com/wp/a", keys: KEYS }),
+    });
+    assert.equal(rejected.status, 503);
+    assert.match((await rejected.json()).error, /push keys/);
   });
 
   it("B7-87 keeps rows to the signed-in commander and caps devices", async () => {
+    await installVapid();
     const a = await signup("push-a@example.com", "Alpha");
     const b = await signup("push-b@example.com", "Beta");
     const http = await a.app.request("/api/push/subscribe", {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: a.cookie },
-      body: JSON.stringify({ endpoint: "http://push.example/nope", keys: KEYS }),
+      body: JSON.stringify({ endpoint: "http://fcm.googleapis.com/wp/nope", keys: KEYS }),
     });
     assert.equal(http.status, 400);
     const huge = await a.app.request("/api/push/subscribe", {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: a.cookie },
-      body: JSON.stringify({ endpoint: `https://push.example/${"a".repeat(2100)}`, keys: KEYS }),
+      body: JSON.stringify({ endpoint: `https://fcm.googleapis.com/wp/${"a".repeat(2100)}`, keys: KEYS }),
     });
     assert.equal(huge.status, 400);
     const shortKey = await a.app.request("/api/push/subscribe", {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: a.cookie },
-      body: JSON.stringify({ endpoint: "https://push.example/short", keys: { p256dh: "abc", auth: KEYS.auth } }),
+      body: JSON.stringify({ endpoint: "https://fcm.googleapis.com/wp/short", keys: { p256dh: "abc", auth: KEYS.auth } }),
     });
     assert.equal(shortKey.status, 400);
+    const evil = await a.app.request("/api/push/subscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: a.cookie },
+      body: JSON.stringify({ endpoint: "https://evil.example/hook", keys: KEYS }),
+    });
+    assert.equal(evil.status, 400);
+    assert.match((await evil.json()).error, /known browser push service/);
 
     for (let i = 0; i < PUSH_DEVICE_CAP; i += 1) {
       const saved = await a.app.request("/api/push/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json", Cookie: a.cookie },
-        body: JSON.stringify({ endpoint: `https://push.example/a${i}`, keys: KEYS }),
+        body: JSON.stringify({ endpoint: `https://fcm.googleapis.com/wp/a${i}`, keys: KEYS }),
       });
       assert.equal(saved.status, 200);
     }
     const extra = await a.app.request("/api/push/subscribe", {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: a.cookie },
-      body: JSON.stringify({ endpoint: "https://push.example/extra", keys: KEYS }),
+      body: JSON.stringify({ endpoint: "https://fcm.googleapis.com/wp/extra", keys: KEYS }),
     });
     assert.equal(extra.status, 400);
     assert.match((await extra.json()).error, /4/);
@@ -113,13 +139,13 @@ describe("B7-87 push routes", () => {
     const stolen = await b.app.request("/api/push/unsubscribe", {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: b.cookie },
-      body: JSON.stringify({ endpoint: "https://push.example/a0" }),
+      body: JSON.stringify({ endpoint: "https://fcm.googleapis.com/wp/a0" }),
     });
     assert.equal(stolen.status, 404);
     const taken = await b.app.request("/api/push/subscribe", {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: b.cookie },
-      body: JSON.stringify({ endpoint: "https://push.example/a0", keys: KEYS }),
+      body: JSON.stringify({ endpoint: "https://fcm.googleapis.com/wp/a0", keys: KEYS }),
     });
     assert.equal(taken.status, 400);
 
@@ -143,8 +169,9 @@ describe("B7-87 push routes", () => {
   });
 
   it("B7-87 logout removes only that device", async () => {
+    await installVapid();
     const a = await signup("push-out@example.com", "Leaver");
-    for (const endpoint of ["https://push.example/phone", "https://push.example/desk"]) {
+    for (const endpoint of ["https://fcm.googleapis.com/wp/phone", "https://fcm.googleapis.com/wp/desk"]) {
       const saved = await a.app.request("/api/push/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json", Cookie: a.cookie },
@@ -155,7 +182,7 @@ describe("B7-87 push routes", () => {
     const loggedOut = await a.app.request("/api/auth/logout", {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: a.cookie },
-      body: JSON.stringify({ endpoint: "https://push.example/phone" }),
+      body: JSON.stringify({ endpoint: "https://fcm.googleapis.com/wp/phone" }),
     });
     assert.equal(loggedOut.status, 200);
     const again = await login(a.app, a.email);
@@ -163,19 +190,19 @@ describe("B7-87 push routes", () => {
     const freed = await b.app.request("/api/push/subscribe", {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: b.cookie },
-      body: JSON.stringify({ endpoint: "https://push.example/phone", keys: KEYS }),
+      body: JSON.stringify({ endpoint: "https://fcm.googleapis.com/wp/phone", keys: KEYS }),
     });
     assert.equal(freed.status, 200);
     const kept = await b.app.request("/api/push/subscribe", {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: b.cookie },
-      body: JSON.stringify({ endpoint: "https://push.example/desk", keys: KEYS }),
+      body: JSON.stringify({ endpoint: "https://fcm.googleapis.com/wp/desk", keys: KEYS }),
     });
     assert.equal(kept.status, 400);
     const still = await a.app.request("/api/push/unsubscribe", {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: again },
-      body: JSON.stringify({ endpoint: "https://push.example/desk" }),
+      body: JSON.stringify({ endpoint: "https://fcm.googleapis.com/wp/desk" }),
     });
     assert.equal(still.status, 200);
   });

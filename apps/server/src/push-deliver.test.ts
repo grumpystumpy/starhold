@@ -75,7 +75,7 @@ describe("B7-87 push sender", () => {
   it("B7-87 sends a tickle with TTL, Urgency, Topic, and a verifiable VAPID JWT", async () => {
     const material = await testMaterial();
     await savePushSubscription(undefined, {
-      endpoint: "https://push.example/device",
+      endpoint: "https://fcm.googleapis.com/wp/device",
       playerId: "p1",
       p256dh: "p256dhkey",
       auth: "authkey12",
@@ -91,13 +91,13 @@ describe("B7-87 push sender", () => {
     const result = await deliverPushIntents([intent("p1", 1)], { fetchImpl, now: 5_000, material });
     assert.equal(result.sent, 1);
     assert.equal(calls.length, 1);
-    assert.equal(calls[0]?.url, "https://push.example/device");
+    assert.equal(calls[0]?.url, "https://fcm.googleapis.com/wp/device");
     assert.equal(calls[0]?.init.method, "POST");
     assert.equal(calls[0]?.init.headers.TTL, "120");
     assert.equal(calls[0]?.init.headers.Urgency, "high");
     assert.equal(calls[0]?.init.headers.Topic, "flt-1");
     assert.equal(calls[0]?.init.headers["Content-Length"], "0");
-    await verifyAuth(calls[0]?.init.headers.Authorization ?? "", "https://push.example", material.publicJwk);
+    await verifyAuth(calls[0]?.init.headers.Authorization ?? "", "https://fcm.googleapis.com", material.publicJwk);
     const again = await deliverPushIntents([intent("p1", 1)], { fetchImpl, now: 6_000, material });
     assert.equal(again.sent, 0);
     assert.equal(calls.length, 1);
@@ -106,9 +106,9 @@ describe("B7-87 push sender", () => {
   it("B7-87 deletes a subscription on 404 and 410 and does not throw on other errors", async () => {
     const material = await testMaterial();
     for (const [endpoint, status] of [
-      ["https://push.example/gone", 404],
-      ["https://push.example/expired", 410],
-      ["https://push.example/down", 500],
+      ["https://fcm.googleapis.com/wp/gone", 404],
+      ["https://fcm.googleapis.com/wp/expired", 410],
+      ["https://fcm.googleapis.com/wp/down", 500],
     ] as const) {
       await savePushSubscription(undefined, {
         endpoint,
@@ -127,9 +127,29 @@ describe("B7-87 push sender", () => {
       assert.equal(result.sent, 0);
     }
     const left = await listPushSubscriptions(undefined, "p1");
-    assert.deepEqual(left.map((row) => row.endpoint), ["https://push.example/down"]);
-    // gone and down share a dedupe key; the 410 alert is still untickled, so both hit this device.
-    assert.equal(left[0]?.failureCount, 2);
+    assert.deepEqual(left.map((row) => row.endpoint), ["https://fcm.googleapis.com/wp/down"]);
+    // gone and down share a dedupe key. Coalesce sends one tickle, so one failure is recorded.
+    assert.equal(left[0]?.failureCount, 1);
+    const retried = await deliverPushIntents([], {
+      now: 5_000,
+      material,
+      fetchImpl: async () => ({ status: 500 }),
+    });
+    assert.equal(retried.sent, 0);
+    const afterRetry = await listPushSubscriptions(undefined, "p1");
+    assert.equal(afterRetry[0]?.failureCount, 2);
+    const recovered = await deliverPushIntents([], {
+      now: 6_000,
+      material,
+      fetchImpl: async () => ({ status: 201 }),
+    });
+    assert.equal(recovered.sent, 1);
+    const done = await deliverPushIntents([], {
+      now: 7_000,
+      material,
+      fetchImpl: async () => ({ status: 201 }),
+    });
+    assert.equal(done.sent, 0);
     const thrown = await deliverPushIntents([intent("p1", 9)], {
       now: 5_000,
       material,
@@ -147,7 +167,7 @@ describe("B7-87 push sender", () => {
     for (let i = 0; i < total; i += 1) {
       const playerId = `p${i}`;
       await savePushSubscription(undefined, {
-        endpoint: `https://push.example/d${i}`,
+        endpoint: `https://fcm.googleapis.com/wp/d${i}`,
         playerId,
         p256dh: "p256dhkey",
         auth: "authkey12",
@@ -189,7 +209,7 @@ describe("B7-87 push sender", () => {
   it("B7-87 does not send an alert past its TTL", async () => {
     const material = await testMaterial();
     await savePushSubscription(undefined, {
-      endpoint: "https://push.example/late",
+      endpoint: "https://fcm.googleapis.com/wp/late",
       playerId: "p1",
       p256dh: "p256dhkey",
       auth: "authkey12",
@@ -241,5 +261,110 @@ describe("B7-87 push sender", () => {
     const query = source.slice(source.indexOf("FROM push_alert_outbox"));
     assert.match(query, /ttl_sec \* 1000/);
     assert.match(query, /ORDER BY created_at DESC/);
+  });
+
+  it("B7-87 one tickle per device for 1, 2, and 3 queued alerts", async () => {
+    const material = await testMaterial();
+    const endpoint = "https://fcm.googleapis.com/wp/coalesce";
+    await savePushSubscription(undefined, {
+      endpoint,
+      playerId: "p1",
+      p256dh: "p256dhkey",
+      auth: "authkey12",
+      createdAt: 1,
+      lastSuccessAt: null,
+      failureCount: 0,
+    });
+    const other = "https://updates.push.services.mozilla.com/wpush/v2/other";
+    await savePushSubscription(undefined, {
+      endpoint: other,
+      playerId: "p2",
+      p256dh: "p256dhkey",
+      auth: "authkey12",
+      createdAt: 1,
+      lastSuccessAt: null,
+      failureCount: 0,
+    });
+    for (const count of [1, 2, 3]) {
+      resetPushStoreForTests();
+      await savePushSubscription(undefined, {
+        endpoint,
+        playerId: "p1",
+        p256dh: "p256dhkey",
+        auth: "authkey12",
+        createdAt: 1,
+        lastSuccessAt: null,
+        failureCount: 0,
+      });
+      const calls: string[] = [];
+      const intents = [];
+      for (let i = 0; i < count; i += 1) intents.push(intent("p1", i + count * 10));
+      const result = await deliverPushIntents(intents, {
+        now: 5_000,
+        material,
+        fetchImpl: async (url) => {
+          calls.push(url);
+          return { status: 201 };
+        },
+      });
+      assert.equal(result.sent, 1, `count ${count}`);
+      assert.deepEqual(calls, [endpoint]);
+    }
+    resetPushStoreForTests();
+    await savePushSubscription(undefined, {
+      endpoint,
+      playerId: "p1",
+      p256dh: "p256dhkey",
+      auth: "authkey12",
+      createdAt: 1,
+      lastSuccessAt: null,
+      failureCount: 0,
+    });
+    await savePushSubscription(undefined, {
+      endpoint: other,
+      playerId: "p2",
+      p256dh: "p256dhkey",
+      auth: "authkey12",
+      createdAt: 1,
+      lastSuccessAt: null,
+      failureCount: 0,
+    });
+    const calls: string[] = [];
+    const result = await deliverPushIntents([intent("p1", 1), intent("p2", 2)], {
+      now: 8_000,
+      material,
+      fetchImpl: async (url) => {
+        calls.push(url);
+        return { status: 201 };
+      },
+    });
+    assert.equal(result.sent, 2);
+    assert.equal(calls.length, 2);
+    assert.equal(new Set(calls).size, 2);
+  });
+
+  it("B7-87 does not post a tickle to a host that is not a browser push service", async () => {
+    const material = await testMaterial();
+    await savePushSubscription(undefined, {
+      endpoint: "https://evil.example/hook",
+      playerId: "p1",
+      p256dh: "p256dhkey",
+      auth: "authkey12",
+      createdAt: 1,
+      lastSuccessAt: null,
+      failureCount: 0,
+    });
+    let calls = 0;
+    const result = await deliverPushIntents([intent("p1", 3)], {
+      now: 5_000,
+      material,
+      fetchImpl: async () => {
+        calls += 1;
+        return { status: 201 };
+      },
+    });
+    assert.equal(result.sent, 0);
+    assert.equal(calls, 0);
+    assert.deepEqual(await listPushSubscriptions(undefined, "p1"), []);
   });
 });

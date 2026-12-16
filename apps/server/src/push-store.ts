@@ -36,18 +36,42 @@ export function resetPushStoreForTests(): void {
   memoryTickles.clear();
 }
 
-export function validatePushEndpoint(raw: string): string | null {
-  if (typeof raw !== "string") return null;
+const EXACT_PUSH_HOSTS = new Set([
+  "fcm.googleapis.com",
+  "android.googleapis.com",
+  "jmt17.google.com",
+  "updates.push.services.mozilla.com",
+]);
+
+function pushHostAllowed(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/\.$/, "");
+  if (EXACT_PUSH_HOSTS.has(host)) return true;
+  if (host === "notify.windows.com" || host.endsWith(".notify.windows.com")) return true;
+  if (host === "push.apple.com" || host.endsWith(".push.apple.com")) return true;
+  return false;
+}
+
+/** `invalid` is malformed. `host` is https but not a known browser push service. */
+export function checkPushEndpoint(raw: string): { endpoint: string } | { error: "invalid" | "host" } {
+  if (typeof raw !== "string") return { error: "invalid" };
   const endpoint = raw.trim();
-  if (endpoint.length < 12 || endpoint.length > PUSH_ENDPOINT_MAX) return null;
+  if (endpoint.length < 12 || endpoint.length > PUSH_ENDPOINT_MAX) return { error: "invalid" };
   let url: URL;
   try {
     url = new URL(endpoint);
   } catch {
-    return null;
+    return { error: "invalid" };
   }
-  if (url.protocol !== "https:") return null;
-  return endpoint;
+  if (url.protocol !== "https:") return { error: "invalid" };
+  if (url.username || url.password) return { error: "invalid" };
+  if (url.port) return { error: "invalid" };
+  if (!pushHostAllowed(url.hostname)) return { error: "host" };
+  return { endpoint };
+}
+
+export function validatePushEndpoint(raw: string): string | null {
+  const checked = checkPushEndpoint(raw);
+  return "endpoint" in checked ? checked.endpoint : null;
 }
 
 export function validatePushKey(raw: unknown): string | null {
@@ -312,6 +336,35 @@ export async function listDueTickles(
       endpoint: string;
     }>();
   return (result.results ?? []).map((row) => ({ row: mapOutbox(row), endpoint: row.endpoint }));
+}
+
+/** True when some device still needs a tickle. One indexed lookup on D1. */
+export async function hasDueTickle(db: D1Like | undefined, now: number): Promise<boolean> {
+  if (!db) {
+    for (const row of memoryOutbox) {
+      if (now - row.createdAt > row.ttlSec * 1000) continue;
+      for (const sub of memorySubs) {
+        if (sub.playerId !== row.playerId) continue;
+        if (memoryTickles.has(tickleId(row.dedupeKey, sub.endpoint))) continue;
+        return true;
+      }
+    }
+    return false;
+  }
+  const row = await db
+    .prepare(
+      `SELECT 1 AS ok
+       FROM push_alert_outbox o
+       JOIN push_subscriptions s ON s.player_id = o.player_id
+       LEFT JOIN push_alert_tickle t
+         ON t.dedupe_key = o.dedupe_key AND t.endpoint = s.endpoint
+       WHERE t.dedupe_key IS NULL
+         AND o.created_at + o.ttl_sec * 1000 >= ?
+       LIMIT 1`,
+    )
+    .bind(now)
+    .first<{ ok: number }>();
+  return Boolean(row);
 }
 
 export async function pruneExpiredPush(db: D1Like | undefined, now: number): Promise<void> {
