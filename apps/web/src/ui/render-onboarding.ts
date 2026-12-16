@@ -1,9 +1,10 @@
-import type {
-  NextGoalSuggestion,
-  OnboardingNavPage,
-  OnboardingRewardView,
-  OnboardingView,
-  PlayerView,
+import {
+  BUILDINGS,
+  type NextGoalSuggestion,
+  type OnboardingNavPage,
+  type OnboardingRewardView,
+  type OnboardingView,
+  type PlayerView,
 } from "@starhold/game";
 import { fmt } from "./format";
 import type { NavPage } from "./nav";
@@ -35,10 +36,25 @@ function navPageFor(target: OnboardingNavPage): NavPage {
   }
 }
 
-function visible(view: PlayerView): OnboardingView | null {
+const STARTER_STEP_IDS = new Set(["metalMine1", "solarPlant1", "crystalMine1"]);
+
+/** Overview briefing is on screen, so it is the only "do this next" line. */
+export function overviewBriefingOpen(view: PlayerView): boolean {
   const briefing = view.onboarding;
-  if (!briefing || briefing.dismissed || briefing.allClaimed) return null;
-  return briefing;
+  return Boolean(briefing && !briefing.dismissed && !briefing.allClaimed);
+}
+
+function visible(view: PlayerView): OnboardingView | null {
+  if (!overviewBriefingOpen(view)) return null;
+  return view.onboarding ?? null;
+}
+
+/** True when the next Deuterium Extractor level would use more energy than the colony produces. */
+function extractorWouldDeficit(view: PlayerView): boolean {
+  const use = BUILDINGS.deutSynth.energyUsePerLevel ?? 0;
+  const energy = view.economy?.energy;
+  if (!energy || use <= 0) return false;
+  return energy.used + use > energy.produced;
 }
 
 function stepList(
@@ -60,11 +76,18 @@ function stepList(
     const doneHint = step.completed && !step.claimed
       ? `<span class="hint" data-testid="onboarding-claim-hint-${escapeAttr(step.id)}">Already done. Claim the reward.</span>`
       : "";
+    const rule = STARTER_STEP_IDS.has(step.id) && step.completed
+      ? ""
+      : `<span class="hint">${escapeHtml(step.description)}</span>`;
+    const energyHint = step.id === "deutSynth1" && !step.completed && extractorWouldDeficit(view)
+      ? `<span class="hint" data-testid="onboarding-energy-hint">Energy will run short. Raise the Solar Array first.</span>`
+      : "";
     return `<li class="onboarding-step${step.id === nextId ? " is-next" : ""}" data-testid="onboarding-step-${escapeAttr(step.id)}" data-completed="${step.completed ? "true" : "false"}" data-claimed="${step.claimed ? "true" : "false"}">
       <div class="onboarding-step-copy">
         <strong>${escapeHtml(step.title)}</strong>
-        <span class="hint">${escapeHtml(step.description)}</span>
+        ${rule}
         ${doneHint}
+        ${energyHint}
         <span class="hint">${escapeHtml(onboardingRewardText(step.reward))}</span>
       </div>
       <div class="onboarding-step-actions">
@@ -108,7 +131,6 @@ export function onboardingPanelHtml(view: PlayerView, busy: boolean): string {
     <h2>Commander briefing</h2>
     <p class="hint" data-testid="onboarding-progress">${progressText(briefing)}</p>
     <ul class="onboarding-steps">${stepList(view, briefing, busy, briefing.steps)}</ul>
-    ${nextGoalHtml(view, briefing.suggestion)}
     <button type="button" data-onboarding-dismiss="true" data-testid="onboarding-dismiss" ${busy ? "disabled" : ""}>Dismiss tutorial</button>
   </section>`;
 }

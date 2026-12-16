@@ -19,9 +19,23 @@ Join showed `3 / 8 complete` with claim buttons on the three starter steps. Goal
 
 ## Proposals
 
-These were not implemented.
+P1, P2, P3, P6, and P8 are done in the first-hour follow-up. P4, P5, and P7 stay open for Micah. Production, energy, and cost numbers were not changed.
+
+### Done
+
+| Id | What changed |
+| --- | --- |
+| P1 | Phone shell spacing is tighter, and the manual install note hides once the game shell is showing, so the three starter Claim reward buttons fit at 390×844 and 360×740. `claimInView=false` fails the audit. |
+| P2 | While the briefing is open, Overview shows only the highlighted step. `next-goal` stays on Goals. `recommended-next` returns when the briefing is dismissed or finished. |
+| P3 | The Deuterium Extractor step shows "Energy will run short. Raise the Solar Array first." when that build would use more energy than the colony produces. The extractor stays highlighted. |
+| P6 | A completed Ore Mine, Solar Array, or Crystalizer row omits "Raise … to level 1". A level-0 step still shows that sentence. |
+| P8 | The buildings footer says one construction runs at a time and another can wait in the queue. |
+
+### Original notes
 
 ### B7-70-P1 — Claim buttons start below the phone fold
+
+Status: done.
 
 Symptom: on 390×844 the three Claim reward buttons are not in the first screen.
 
@@ -31,6 +45,8 @@ Follow-up: shorten the existing mobile nav so this briefing starts on the first 
 
 ### B7-70-P2 — The briefing, the optional next step, and Overview disagree
 
+Status: done. The highlighted briefing step leads on Overview.
+
 Symptom: three different "next" lines are on Overview at once.
 
 Evidence: `competing-next` — the highlighted briefing step was `deutSynth1` (Deuterium Extractor), `next-goal` was `building:researchLab` ("Power Discipline needs Research Lab level 1 (best lab 0)."), and the recommended line pointed at the lab as well. After the copy fix the recommended line matches the optional next step. It still does not match the highlighted briefing step.
@@ -38,6 +54,8 @@ Evidence: `competing-next` — the highlighted briefing step was `deutSynth1` (D
 Follow-up: decide whether the highlighted briefing step should follow `nextGoalSuggestionFor` or stay on the extractor. That is a tutorial change, not a copy correction.
 
 ### B7-70-P3 — The highlighted extractor spends energy the homeworld was balancing
+
+Status: done, by a warning on the extractor step. Highlighting Solar Array level 2 first is still an option.
 
 Symptom: the next briefing build is the one that puts the colony into an energy deficit. The buildings footer only says to raise the Solar Array if mines stall.
 
@@ -47,6 +65,8 @@ Follow-up: say, on the extractor row or the briefing step, that it draws energy,
 
 ### B7-70-P4 — Fleet Next stays off until a count is typed
 
+Status: open. No behavior change. Prefilling 1 is still an option.
+
 Symptom: hulls in orbit are not enough. Next is disabled until the player types a count.
 
 Evidence: `fleet-next-before-count` was `disabled Select at least one ship.` with a Recon Drone and a Spy Satellite already in orbit. Typing 1 enabled the review.
@@ -54,6 +74,8 @@ Evidence: `fleet-next-before-count` was `disabled Select at least one ship.` wit
 Follow-up: consider starting the count at 1 for the first hull in orbit. Leave send as a separate confirmation.
 
 ### B7-70-P5 — Daily claim sits above the briefing
+
+Status: open. The button stays. Phone spacing keeps it from pushing the starter claims below the fold.
 
 Symptom: the first reward button on the screen is the daily login claim, not the briefing.
 
@@ -63,6 +85,8 @@ Follow-up: decide whether that button should wait until the briefing is dismisse
 
 ### B7-70-P6 — Starter step sentences still describe a build the homeworld already has
 
+Status: done.
+
 Symptom: after the claim hint, the rule text is still "Raise an Ore Mine to level 1 on any world you own." A save that really is at level 0 needs that sentence. A brand-new homeworld does not.
 
 Evidence: the same step rows that were `completed=true` still showed the raise-to-level-1 sentence. `joinUniverse` sets Ore Mine, Crystalizer, and Solar Array to 1. This matches the open question already in `docs/FEATURE_MAP.md`.
@@ -71,6 +95,8 @@ Follow-up: separate starter copy, or an auto-claim, only if old level-0 saves ke
 
 ### B7-70-P7 — Galaxy offers Send max expeditions on the first visit
 
+Status: open. No behavior change.
+
 Symptom: Look outward opens Galaxy, and that page includes Send max expeditions next to Scan system (probes).
 
 Evidence: `galaxy` recorded `scan="Scan system (probes)"` and `maxExpeditions="Send max expeditions"` on the first Galaxy open.
@@ -78,6 +104,8 @@ Evidence: `galaxy` recorded `scan="Scan system (probes)"` and `maxExpeditions="S
 Follow-up: decide whether Send max expeditions should wait until one expedition has resolved. The scan button can stay.
 
 ### B7-70-P8 — Buildings footer says one construction at a time
+
+Status: done.
 
 Symptom: the footer is stricter than the queue.
 

@@ -874,7 +874,8 @@ async function uiSmoke() {
   }
   await goNav(page, "overview");
   const rec = await page.locator('[data-testid="recommended-next"]').count();
-  if (rec < 1) throw new Error("recommended-next hint missing");
+  const briefing = await page.locator('[data-testid="onboarding-panel"]').count();
+  if (rec < 1 && briefing < 1) throw new Error("recommended-next hint missing");
   await goNav(page, "resources");
   const thumb = await page.locator('[data-testid="building-metalMine"] img.thumb').count();
   if (thumb < 1) throw new Error("building thumbnail missing");

@@ -108,7 +108,8 @@ describe("onboarding ui", () => {
     assert.doesNotMatch(shown, /onboarding-claim-hint-solarPlant1/);
     assert.match(shown, /data-testid="onboarding-step-colonyFoundation"/);
     assert.match(shown, /1 \/ 8 complete · 1 ready to claim/);
-    assert.match(shown, /raise the Research Lab, then start Power Discipline/);
+    assert.doesNotMatch(shown, /data-testid="recommended-next"/);
+    assert.doesNotMatch(shown, /data-testid="next-goal"/);
     assert.doesNotMatch(shown, /Shadow Optics/);
     assert.match(shown, /data-testid="overview-daily-missions-ready"/);
     assert.doesNotMatch(shown, /Metal ×1\.20/);
@@ -123,6 +124,8 @@ describe("onboarding ui", () => {
       null,
     );
     assert.doesNotMatch(hidden, /data-testid="onboarding-panel"/);
+    assert.match(hidden, /data-testid="recommended-next"/);
+    assert.match(hidden, /raise the Research Lab, then start Power Discipline/);
 
     const done = pageHtml(
       "overview",
@@ -135,6 +138,7 @@ describe("onboarding ui", () => {
     const legacy = pageHtml("overview", overviewView(undefined), false, null);
     assert.doesNotMatch(legacy, /data-testid="onboarding-panel"/);
     assert.match(legacy, /data-testid="overview-panel"/);
+    assert.match(legacy, /data-testid="recommended-next"/);
   });
 
   it("restores a dismissed briefing from the goals page", () => {
@@ -173,16 +177,9 @@ describe("onboarding ui", () => {
       false,
       null,
     );
-    assert.match(open, /data-testid="next-goal"/);
-    assert.match(open, /data-next-goal-id="research:energyTech"/);
-    assert.match(open, /Optional next step/);
-    assert.match(open, /data-testid="next-goal-open"/);
-    assert.match(open, /href="\/research\?playerId=p1&amp;planet=pl1"/);
-    assert.match(open, /data-nav="research"/);
-    assert.match(open, /&lt;script&gt;/);
-    assert.doesNotMatch(open, /<script>alert/);
-    const goalBlock = open.slice(open.indexOf('data-testid="next-goal"'));
-    assert.doesNotMatch(goalBlock, /data-onboarding-claim/);
+    assert.doesNotMatch(open, /data-testid="next-goal"/);
+    assert.match(open, /class="onboarding-step is-next"/);
+    assert.doesNotMatch(open, /data-testid="recommended-next"/);
 
     const goals = pageHtml(
       "goals",
@@ -192,7 +189,15 @@ describe("onboarding ui", () => {
     );
     assert.match(goals, /data-testid="onboarding-goals"/);
     assert.match(goals, /data-testid="next-goal"/);
+    assert.match(goals, /data-next-goal-id="research:energyTech"/);
+    assert.match(goals, /Optional next step/);
+    assert.match(goals, /data-testid="next-goal-open"/);
     assert.match(goals, /href="\/research\?playerId=p1&amp;planet=pl1"/);
+    assert.match(goals, /data-nav="research"/);
+    assert.match(goals, /&lt;script&gt;/);
+    assert.doesNotMatch(goals, /<script>alert/);
+    const goalBlock = goals.slice(goals.indexOf('data-testid="next-goal"'));
+    assert.doesNotMatch(goalBlock, /data-onboarding-claim/);
 
     const hidden = pageHtml(
       "goals",
@@ -211,6 +216,7 @@ describe("onboarding ui", () => {
       null,
     );
     assert.doesNotMatch(overviewHidden, /data-testid="next-goal"/);
+    assert.match(overviewHidden, /data-testid="recommended-next"/);
 
     const finished = pageHtml(
       "goals",
@@ -231,6 +237,7 @@ describe("onboarding ui", () => {
       null,
     );
     assert.doesNotMatch(finishedOverview, /data-testid="next-goal"/);
+    assert.match(finishedOverview, /data-testid="recommended-next"/);
 
     const bringBack = pageHtml(
       "goals",
@@ -250,6 +257,64 @@ describe("onboarding ui", () => {
     );
     assert.doesNotMatch(clear, /data-testid="next-goal"/);
     assert.doesNotMatch(clear, /Hide suggestion/);
+  });
+
+  it("warns on the extractor step only when that build would run short of energy", () => {
+    const withEnergy = (produced: number, used: number, deutDone = false) => {
+      const view = overviewView(briefing());
+      view.economy.energy.produced = produced;
+      view.economy.energy.used = used;
+      const deut = view.onboarding?.steps.find((step) => step.id === "deutSynth1");
+      if (deut) deut.completed = deutDone;
+      return view;
+    };
+    const short = pageHtml("overview", withEnergy(100, 70), false, null);
+    const deutStep = short.slice(
+      short.indexOf('data-testid="onboarding-step-deutSynth1"'),
+      short.indexOf('data-testid="onboarding-step-researchLab1"'),
+    );
+    assert.match(deutStep, /data-testid="onboarding-energy-hint"/);
+    assert.match(deutStep, /Energy will run short\. Raise the Solar Array first\./);
+    assert.equal(short.match(/data-testid="onboarding-energy-hint"/g)?.length, 1);
+
+    const room = pageHtml("overview", withEnergy(100, 50), false, null);
+    assert.doesNotMatch(room, /onboarding-energy-hint/);
+    const exact = pageHtml("overview", withEnergy(100, 60), false, null);
+    assert.doesNotMatch(exact, /onboarding-energy-hint/);
+    const done = pageHtml("overview", withEnergy(40, 40, true), false, null);
+    assert.doesNotMatch(done, /onboarding-energy-hint/);
+  });
+
+  it("keeps the raise-to-level-1 sentence only while a starter building is still missing", () => {
+    const tuned = briefing();
+    for (const step of tuned.steps) {
+      if (step.id === "metalMine1") {
+        step.completed = true;
+        step.description = "Raise an Ore Mine to level 1 on any world you own.";
+      } else if (step.id === "solarPlant1") {
+        step.completed = false;
+        step.description = "Raise a Solar Array to level 1 on any world you own.";
+      } else if (step.id === "crystalMine1") {
+        step.completed = false;
+        step.description = "Raise a Crystalizer to level 1 on any world you own.";
+      }
+    }
+    const html = pageHtml("overview", overviewView(tuned), false, null);
+    assert.doesNotMatch(html, /Raise an Ore Mine to level 1/);
+    assert.match(html, /data-testid="onboarding-claim-hint-metalMine1"/);
+    assert.match(html, /Raise a Solar Array to level 1 on any world you own\./);
+    assert.match(html, /Raise a Crystalizer to level 1 on any world you own\./);
+
+    const level0 = briefing({ completedCount: 0 });
+    for (const step of level0.steps) {
+      step.completed = false;
+      if (step.id === "metalMine1") {
+        step.description = "Raise an Ore Mine to level 1 on any world you own.";
+      }
+    }
+    const fresh = pageHtml("overview", overviewView(level0), false, null);
+    assert.match(fresh, /Raise an Ore Mine to level 1 on any world you own\./);
+    assert.doesNotMatch(fresh, /data-testid="onboarding-claim-metalMine1"/);
   });
 
   it("hides locked superweapon presets until the hull is owned", () => {

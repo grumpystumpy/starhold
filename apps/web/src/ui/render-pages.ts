@@ -58,7 +58,7 @@ import { recommendedNext } from "./render-helpers";
 import { goalsPageHtml } from "./render-goals";
 import { midgameBriefingHtml } from "./render-midgame";
 import { awayRecapHtml } from "./render-away-recap";
-import { onboardingPanelHtml } from "./render-onboarding";
+import { onboardingPanelHtml, overviewBriefingOpen } from "./render-onboarding";
 import { messagesPageHtml } from "./render-messages";
 import { shopPageHtml } from "./render-shop";
 import {
@@ -191,7 +191,7 @@ function overviewPage(view: PlayerView, busy: boolean): string {
       </p>
       <h3 class="subhead">Build queues</h3>
       ${overviewQueuesHtml(view)}
-      <p class="hint" data-testid="recommended-next">${escapeHtml(recommendedNext(view))}</p>
+      ${overviewBriefingOpen(view) ? "" : `<p class="hint" data-testid="recommended-next">${escapeHtml(recommendedNext(view))}</p>`}
     </section>
     ${classPanelHtml(view, busy)}`;
 }
@@ -301,7 +301,7 @@ function buildingsPage(view: PlayerView, busy: boolean): string {
           ? `<p class="hint">Minis allow normal buildings plus Rift Siphon, Data Archive, Anomaly Lab, and Fleet Command Post (+1 fleet slot and +1 expedition slot per owned mini with a beacon).</p>`
           : planet.kind === "moon"
           ? `<p class="hint">Moons have no mines — expand crater structures on the moon.</p>`
-          : `<p class="hint">One construction at a time. Upgrade the Solar Array if mines stall.</p>`)
+          : `<p class="hint" data-testid="buildings-queue-hint">One construction runs at a time; another can wait in the queue.</p>`)
       }
       ${fortressRelocatePanel(view, busy)}
     </section>`;

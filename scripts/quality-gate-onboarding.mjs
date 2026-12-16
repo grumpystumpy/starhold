@@ -54,6 +54,17 @@ async function assertNoHorizontalScroll(page, label) {
   if (overflow > 1) throw new Error(`${label} horizontal overflow ${overflow}px`);
 }
 
+async function assertBriefingLeads(page, label) {
+  if (await page.getByTestId("next-goal").count()) {
+    throw new Error(`${label} shows next-goal beside the briefing`);
+  }
+  if (await page.getByTestId("recommended-next").count()) {
+    throw new Error(`${label} shows recommended-next beside the briefing`);
+  }
+  const highlighted = await page.locator(".onboarding-step.is-next").count();
+  if (highlighted !== 1) throw new Error(`${label} highlighted steps ${highlighted}`);
+}
+
 async function assertNextGoal(page, label) {
   const goal = page.getByTestId("next-goal");
   await goal.waitFor({ timeout: 10_000 });
@@ -111,15 +122,17 @@ async function main() {
   await page.getByTestId("onboarding-panel").waitFor({ timeout: 10_000 });
   const stepCount = await page.locator("[data-testid^='onboarding-step-']").count();
   if (stepCount !== 8) throw new Error(`expected 8 onboarding steps, saw ${stepCount}`);
-  await assertNextGoal(page, "phone");
+  await assertBriefingLeads(page, "phone");
   logs.push("briefing_phone");
   await assertNoHorizontalScroll(page, "phone overview");
 
   await page.setViewportSize({ width: 1280, height: 800 });
-  await assertNextGoal(page, "desktop");
+  await assertBriefingLeads(page, "desktop");
   await assertNoHorizontalScroll(page, "desktop overview");
   logs.push("briefing_desktop");
 
+  await page.getByTestId("nav-goals").click();
+  await assertNextGoal(page, "goals");
   await page.getByTestId("next-goal-open").click();
   await page.getByTestId("upgrade-metalMine").waitFor({ timeout: 10_000 });
   logs.push("next_goal_buildings");
@@ -184,7 +197,7 @@ async function main() {
   await page.getByTestId("onboarding-restore").click();
   await page.getByTestId("nav-overview").click();
   await page.getByTestId("onboarding-panel").waitFor({ timeout: 10_000 });
-  await assertNextGoal(page, "restored");
+  await assertBriefingLeads(page, "restored");
   logs.push("dismiss_restore");
 
   const noise = errors.filter((line) => !/favicon|Failed to load resource/i.test(line));
