@@ -1008,6 +1008,33 @@ export function bindClickHandlers(): void {
         return;
       }
 
+      const galaxyMessage = closestActionEl(target, "[data-galaxy-message]");
+      if (galaxyMessage) {
+        ev.preventDefault();
+        const slot = Number(galaxyMessage.getAttribute("data-galaxy-message"));
+        const galaxy = session.view?.galaxy;
+        const slotData = galaxy?.slots?.find((s) => s.coords.slot === slot);
+        const name = slotData?.playerName;
+        if (name) {
+          setMailReplyTo(name);
+          navigateTo("messages");
+        }
+        return;
+      }
+
+      const spyMessage = closestActionEl(target, "[data-spy-message]");
+      if (spyMessage) {
+        ev.preventDefault();
+        const id = spyMessage.getAttribute("data-spy-message") ?? "";
+        const report = session.view?.spyReports?.find((r) => r.id === id);
+        const name = report?.targetName;
+        if (name) {
+          setMailReplyTo(name);
+          navigateTo("messages");
+        }
+        return;
+      }
+
       const spySlot = closestActionEl(target, "[data-galaxy-spy]");
       if (spySlot) {
         ev.preventDefault();

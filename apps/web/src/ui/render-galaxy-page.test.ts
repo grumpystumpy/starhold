@@ -134,6 +134,7 @@ describe("galaxy page rendering", () => {
     assert.match(html, /data-testid="galaxy-marker-2"/);
     assert.match(html, /data-testid="galaxy-spy-2"/);
     assert.match(html, /data-testid="galaxy-attack-2"/);
+    assert.match(html, /data-testid="galaxy-message-2"/);
     assert.match(html, /data-testid="galaxy-preset-raid-2"/);
     assert.match(
       html,
