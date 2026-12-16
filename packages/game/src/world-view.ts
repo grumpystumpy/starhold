@@ -88,6 +88,7 @@ import {
   evaluatePlayerAchievements,
 } from "./world-achievements.js";
 import { onboardingViewFor } from "./world-onboarding.js";
+import { playerHasResolvedExpedition } from "./world-expedition.js";
 import { inactivityMark } from "./player-activity.js";
 import { whatsNewViewFor } from "./release-notes.js";
 import { pirateBossSummary } from "./world-pirate-boss.js";
@@ -862,6 +863,7 @@ export function playerView(
     goals: goalsView(player, now),
     achievements: achievementsView(universe, player, now, achievementCtx),
     onboarding: onboardingViewFor(universe, player),
+    hasResolvedExpedition: playerHasResolvedExpedition(player, universe),
     whatsNew: whatsNewViewFor(player),
     presetUnlockPlanets: player.planetIds
       .map((id) => universe.planets[id])

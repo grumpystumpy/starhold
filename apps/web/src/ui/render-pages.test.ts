@@ -483,6 +483,15 @@ function assertCatalogTip(
   assert.ok(buttonAt > actionsAt);
 }
 
+describe("buildings queue hint", () => {
+  it("says one construction runs while another can wait", () => {
+    const html = pageHtml("buildings", catalogView(), false, null);
+    assert.match(html, /data-testid="buildings-queue-hint"/);
+    assert.match(html, /One construction runs at a time; another can wait in the queue\./);
+    assert.doesNotMatch(html, /One construction at a time\. Upgrade the Solar Array if mines stall\./);
+  });
+});
+
 describe("catalog row tooltips", () => {
   it("gives every building row cost, requirements, and effect", () => {
     const html = pageHtml("buildings", catalogView(), false, null);

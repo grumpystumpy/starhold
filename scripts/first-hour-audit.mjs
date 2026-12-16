@@ -65,11 +65,46 @@ async function assertNoHorizontalScroll(page, label, notes) {
   }
 }
 
-async function shot(page, name) {
+async function shot(page, name, fullPage = true) {
   await mkdir(SHOTS, { recursive: true });
   const path = `${SHOTS}/${name}.png`;
-  await page.screenshot({ path, fullPage: true });
+  await page.screenshot({ path, fullPage });
   return path;
+}
+
+async function resetScroll(page) {
+  await page.evaluate(() => {
+    document.getElementById("app")?.scrollTo(0, 0);
+    window.scrollTo(0, 0);
+  });
+}
+
+async function openNav(page, id) {
+  const bar = page.getByTestId(`phone-nav-${id}`);
+  if (await bar.isVisible().catch(() => false)) {
+    await bar.click();
+    return;
+  }
+  const side = page.getByTestId(`nav-${id}`);
+  if (await side.isVisible().catch(() => false)) {
+    await side.click();
+    return;
+  }
+  const more = page.getByTestId("phone-bottom-more");
+  if (await more.isVisible().catch(() => false)) await more.click();
+  await page.getByTestId(`phone-more-${id}`).click();
+}
+
+function assertStarterClaimsInView(steps, label) {
+  for (const stepId of STARTER_CLAIMS) {
+    const step = steps.find((row) => row.id === stepId);
+    if (!step) throw new Error(`missing starter step ${stepId} at ${label}`);
+    if (!step.claimInView) {
+      throw new Error(
+        `${stepId} claimInView=false at ${label} (bottom ${step.claimBottom} viewH ${step.viewH})`,
+      );
+    }
+  }
 }
 
 async function readSteps(page) {
@@ -90,7 +125,9 @@ async function readSteps(page) {
         claimInView: claimRect
           ? claimRect.top >= 0 && claimRect.bottom <= window.innerHeight && claimRect.width > 0
           : false,
+        claimBottom: claimRect ? Math.round(claimRect.bottom) : null,
         rowTop: Math.round(rect.top),
+        viewH: window.innerHeight,
       };
     }),
   );
@@ -161,7 +198,19 @@ async function main() {
   await page.getByTestId("onboarding-panel").waitFor({ timeout: 15_000 });
 
   const daily = await visibleText(page, "claim-daily");
-  notes.push({ kind: "observe", where: "resource-bar", detail: `daily control: ${daily || "(missing)"}` });
+  const dailyBox = await page.getByTestId("claim-daily").boundingBox();
+  const panelBox = await page.getByTestId("onboarding-panel").boundingBox();
+  const claimBelow = Boolean(
+    dailyBox && panelBox && dailyBox.y >= panelBox.y + panelBox.height - 1,
+  );
+  notes.push({
+    kind: "observe",
+    where: "daily-claim",
+    detail: `label=${daily || "(missing)"} claimTop=${Math.round(dailyBox?.y ?? -1)} panelBottom=${Math.round(panelBox ? panelBox.y + panelBox.height : -1)} belowBriefing=${claimBelow}`,
+  });
+  if (!daily || !claimBelow) {
+    throw new Error(`daily claim is not under the briefing: ${daily || "(missing)"}`);
+  }
 
   const energyClass = await page.getByTestId("res-energy").getAttribute("class");
   const energyText = await page.getByTestId("res-energy").innerText();
@@ -192,38 +241,57 @@ async function main() {
     notes.push({
       kind: "observe",
       where: `step:${step.id}`,
-      detail: `status=${step.status} completed=${step.completed} claimed=${step.claimed} claimInView=${step.claimInView} title=${step.title} copy=${step.hints.join(" | ")}`,
+      detail: `status=${step.status} completed=${step.completed} claimed=${step.claimed} claimInView=${step.claimInView} bottom=${step.claimBottom} viewH=${step.viewH} title=${step.title} copy=${step.hints.join(" | ")}`,
     });
-    if (step.completed === "true" && step.claimed === "false" && !step.claimInView) {
-      notes.push({
-        kind: "friction",
-        where: `step:${step.id}`,
-        detail: "Claim reward is outside the phone viewport on arrival",
-      });
-    }
   }
+  assertStarterClaimsInView(steps, "390x844");
+  const deutJoin = steps.find((step) => step.id === "deutSynth1");
+  const energyWarning = deutJoin?.hints.find((line) => line.includes("Solar Array")) ?? "";
+  notes.push({
+    kind: "observe",
+    where: "energy-warning",
+    detail: energyWarning || "(none)",
+  });
 
-  const nextGoalId = await page.getByTestId("next-goal").getAttribute("data-next-goal-id");
-  const nextGoalTitle = await page.getByTestId("next-goal").locator("strong").innerText();
-  const nextGoalWhy = await page.getByTestId("next-goal-rationale").innerText();
-  const recommended = await page.getByTestId("recommended-next").innerText();
+  await page.setViewportSize({ width: 360, height: 740 });
+  await resetScroll(page);
+  const narrowSteps = await readSteps(page);
+  for (const stepId of STARTER_CLAIMS) {
+    const step = narrowSteps.find((row) => row.id === stepId);
+    notes.push({
+      kind: "observe",
+      where: `step360:${stepId}`,
+      detail: `claimInView=${step?.claimInView ?? false} bottom=${step?.claimBottom ?? "?"} viewH=${step?.viewH ?? "?"}`,
+    });
+  }
+  assertStarterClaimsInView(narrowSteps, "360x740");
+  shots.push(await shot(page, "b7-152-phone-360-fold", false));
+  shots.push(await shot(page, "b7-152-phone-360-overview"));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await resetScroll(page);
+
+  const nextGoalCount = await page.getByTestId("next-goal").count();
+  const recommendedCount = await page.getByTestId("recommended-next").count();
+  const highlightedAttr = await page.locator(".onboarding-step.is-next").getAttribute("data-testid");
+  const highlighted = (highlightedAttr ?? "").replace("onboarding-step-", "");
   const nextIncomplete = steps.find((step) => step.completed !== "true");
   notes.push({
     kind: "observe",
-    where: "next-goal",
-    detail: `${nextGoalId} ${nextGoalTitle} — ${nextGoalWhy}`,
+    where: "competing-next",
+    detail: `one next step: briefing ${highlighted || "(none)"}; next-goal=${nextGoalCount}; recommended-next=${recommendedCount}`,
   });
-  notes.push({ kind: "observe", where: "recommended-next", detail: recommended });
-  if (!/Power Discipline/.test(recommended) || /Shadow Optics/.test(recommended)) {
-    throw new Error(`recommended next still points past the first research: ${recommended}`);
+  if (nextGoalCount !== 0 || recommendedCount !== 0) {
+    throw new Error(
+      `competing next hints while the briefing is open (next-goal=${nextGoalCount}, recommended-next=${recommendedCount})`,
+    );
   }
-  if (nextIncomplete && nextGoalId && !nextGoalId.includes(nextIncomplete.id.replace(/1$/, ""))) {
-    notes.push({
-      kind: "friction",
-      where: "competing-next",
-      detail: `briefing highlights ${nextIncomplete.id} (${nextIncomplete.title}); optional next step is ${nextGoalId}; recommended says "${recommended}"`,
-    });
+  if (energyWarning && highlighted !== "solarPlant1") {
+    throw new Error(`energy warning should highlight Solar Array, saw ${highlighted}`);
   }
+  if (!energyWarning && highlighted !== (nextIncomplete?.id ?? "")) {
+    throw new Error(`highlighted ${highlighted} is not the next step ${nextIncomplete?.id ?? ""}`);
+  }
+  shots.push(await shot(page, "b7-152-phone-overview-fold", false));
   shots.push(await shot(page, "b7-70-phone-overview-join"));
   await assertNoHorizontalScroll(page, "phone overview", notes);
 
@@ -253,7 +321,7 @@ async function main() {
     detail: `metal ${metalBefore} -> ${metalAfter}; crystal ${crystalBefore} -> ${crystalAfter}`,
   });
 
-  await page.getByTestId("nav-goals").click();
+  await openNav(page, "goals");
   await page.getByTestId("onboarding-goals").waitFor({ timeout: 15_000 });
   const goalSteps = await readSteps(page);
   const goalIds = goalSteps.map((step) => step.id).join(",");
@@ -281,14 +349,18 @@ async function main() {
   await waitLevel(page, "buildings", "deutSynth", 1);
   const energyAfterDeut = (await page.getByTestId("res-energy").innerText()).replace(/\s+/g, " ");
   const energyClassAfter = await page.getByTestId("res-energy").getAttribute("class");
+  const deutDeficit = Boolean(energyClassAfter?.includes("deficit"));
   notes.push({
-    kind: energyClassAfter?.includes("deficit") ? "friction" : "observe",
+    kind: deutDeficit && !energyWarning ? "friction" : "observe",
     where: "energy-after-deut",
-    detail: `${energyAfterDeut} class=${energyClassAfter}`,
+    detail: `${energyAfterDeut} class=${energyClassAfter} warning=${energyWarning || "(none)"}`,
   });
+  if (deutDeficit && !energyWarning) {
+    throw new Error(`extractor dropped energy into deficit with no briefing warning: ${energyAfterDeut}`);
+  }
   notes.push({ kind: "observe", where: "deut-built", detail: "Deuterium Extractor reached level 1" });
 
-  await page.getByTestId("nav-overview").click();
+  await openNav(page, "overview");
   await page.getByTestId("onboarding-claim-deutSynth1").waitFor({ timeout: 15_000 });
   await page.getByTestId("onboarding-claim-deutSynth1").click();
   await page.waitForFunction(
@@ -297,7 +369,7 @@ async function main() {
     { timeout: 20_000 },
   );
 
-  await page.getByTestId("nav-research").click();
+  await openNav(page, "research");
   await page.getByTestId("research-btn-energyTech").waitFor({ timeout: 15_000 });
   const powerLabel = await page.getByTestId("research-btn-energyTech").innerText();
   const powerReason = await visibleText(page, "blocked-research-energyTech");
@@ -310,20 +382,26 @@ async function main() {
   });
   shots.push(await shot(page, "b7-70-phone-research-before-lab"));
 
-  await page.getByTestId("nav-buildings").click();
+  await openNav(page, "buildings");
   await page.getByTestId("upgrade-researchLab").waitFor({ timeout: 15_000 });
   await clickUpgrade(page, "researchLab", notes);
   await waitLevel(page, "buildings", "researchLab", 1);
   notes.push({ kind: "observe", where: "lab-built", detail: "Research Lab reached level 1" });
 
-  await page.getByTestId("nav-overview").click();
-  const recommendedAfterLab = await page.getByTestId("recommended-next").innerText();
-  notes.push({ kind: "observe", where: "recommended-after-lab", detail: recommendedAfterLab });
-  if (!/Recon Drone or Spy Satellite/.test(recommendedAfterLab)) {
-    throw new Error(`recommended next after the lab: ${recommendedAfterLab}`);
+  await openNav(page, "overview");
+  const recommendedAfterLabCount = await page.getByTestId("recommended-next").count();
+  notes.push({
+    kind: "observe",
+    where: "recommended-after-lab",
+    detail: recommendedAfterLabCount === 0
+      ? "hidden while the briefing is open"
+      : await page.getByTestId("recommended-next").innerText(),
+  });
+  if (recommendedAfterLabCount !== 0) {
+    throw new Error("recommended-next is visible while the briefing is still open");
   }
 
-  await page.getByTestId("nav-research").click();
+  await openNav(page, "research");
   const powerButton = page.getByTestId("research-btn-energyTech");
   await powerButton.scrollIntoViewIfNeeded();
   const powerBlocked = await visibleText(page, "blocked-research-energyTech");
@@ -335,16 +413,16 @@ async function main() {
   await waitLevel(page, "research", "energyTech", 1);
   notes.push({ kind: "observe", where: "research-done", detail: "Power Discipline reached level 1" });
 
-  await page.getByTestId("nav-overview").click();
+  await openNav(page, "overview");
   await page.getByTestId("onboarding-claim-researchLab1").waitFor({ timeout: 20_000 });
   await page.getByTestId("onboarding-claim-researchLab1").click();
 
-  await page.getByTestId("nav-buildings").click();
+  await openNav(page, "buildings");
   await clickUpgrade(page, "shipyard", notes);
   await waitLevel(page, "buildings", "shipyard", 1);
   notes.push({ kind: "observe", where: "yard-built", detail: "Shipyard reached level 1" });
 
-  await page.getByTestId("nav-shipyard").click();
+  await openNav(page, "shipyard");
   const scoutButton = page.getByTestId("build-scout");
   await scoutButton.scrollIntoViewIfNeeded();
   const scoutName = await page.getByTestId("ship-scout").locator("h3").innerText();
@@ -372,7 +450,7 @@ async function main() {
   await waitLevel(page, "ships", "probe", 1);
   notes.push({ kind: "observe", where: "hulls", detail: "Recon Drone and Spy Satellite built" });
 
-  await page.getByTestId("nav-overview").click();
+  await openNav(page, "overview");
   await page.getByTestId("onboarding-claim-shipyardScout1").waitFor({ timeout: 20_000 });
   await page.getByTestId("onboarding-claim-shipyardScout1").click();
   await page.waitForFunction(
@@ -394,14 +472,22 @@ async function main() {
   const scanLabel = await visibleText(page, "galaxy-scan-system");
   const maxExpedition = await visibleText(page, "galaxy-max-expeditions");
   const deepSpace = await visibleText(page, "galaxy-deep-space");
+  if (!scanLabel) throw new Error("scan button missing on the first Galaxy visit");
+  if (maxExpedition) {
+    throw new Error(`Send max expeditions visible before a resolved expedition: ${maxExpedition}`);
+  }
+  const galaxyText = await page.getByTestId("galaxy-panel").innerText();
+  if (/Send max uses the Expedition preset/.test(galaxyText)) {
+    throw new Error("Send max help text visible before a resolved expedition");
+  }
   notes.push({
     kind: "observe",
     where: "galaxy",
-    detail: `scan="${scanLabel}" maxExpeditions="${maxExpedition}" deepSpace="${deepSpace.replace(/\s+/g, " ")}"`,
+    detail: `scan="${scanLabel}" maxExpeditions="(hidden)" deepSpace="${deepSpace.replace(/\s+/g, " ")}"`,
   });
   shots.push(await shot(page, "b7-70-phone-galaxy"));
 
-  await page.getByTestId("nav-fleet").click();
+  await openNav(page, "fleet");
   await page.getByTestId("fleet-form").waitFor({ timeout: 15_000 });
   const presetText = await page.getByTestId("fleet-preset").innerText();
   const orbit = await visibleText(page, "fleet-orbit-ships");
@@ -448,15 +534,18 @@ async function main() {
   await page.getByTestId("fleet-back").click();
   await assertNoHorizontalScroll(page, "phone fleet", notes);
   shots.push(await shot(page, "b7-70-phone-fleet"));
+  await page.setViewportSize({ width: 360, height: 740 });
+  shots.push(await shot(page, "b7-152-phone-360-fleet", false));
 
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.getByTestId("nav-overview").click();
+  await openNav(page, "overview");
   await page.getByTestId("onboarding-panel").waitFor({ timeout: 15_000 });
   await assertNoHorizontalScroll(page, "desktop overview", notes);
+  shots.push(await shot(page, "b7-152-desktop-overview-fold", false));
   shots.push(await shot(page, "b7-70-desktop-overview"));
-  await page.getByTestId("nav-goals").click();
+  await openNav(page, "goals");
   await assertNoHorizontalScroll(page, "desktop goals", notes);
-  await page.getByTestId("nav-fleet").click();
+  await openNav(page, "fleet");
   await page.getByTestId("fleet-form").waitFor({ timeout: 15_000 });
   await assertNoHorizontalScroll(page, "desktop fleet", notes);
   shots.push(await shot(page, "b7-70-desktop-fleet"));
@@ -466,6 +555,52 @@ async function main() {
     where: "colony-foundation",
     detail: `${progressLate}; colony foundation stays open after the first builds`,
   });
+
+  for (let sample = 1; sample <= 2; sample += 1) {
+    const sampleContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const samplePage = await armWhatsNewDismiss(await sampleContext.newPage());
+    const sampleStamp = `${Date.now().toString(36)}${sample}`;
+    await samplePage.goto(WEB, { waitUntil: "networkidle" });
+    await samplePage.getByTestId("auth-email").fill(`slot_${sampleStamp}@example.com`);
+    await samplePage.getByTestId("auth-password").fill(`HourTest1!${sampleStamp}`);
+    await Promise.all([
+      samplePage.waitForResponse(
+        (response) => response.url().includes("/api/auth/signup") && response.ok(),
+        { timeout: 20_000 },
+      ),
+      samplePage.getByTestId("auth-signup-btn").click(),
+    ]);
+    await samplePage.getByTestId("commander-input").fill(`Slot${sampleStamp.slice(-4)}`);
+    await samplePage.getByTestId("join-btn").click();
+    await samplePage.getByTestId("onboarding-panel").waitFor({ timeout: 30_000 });
+    await resetScroll(samplePage);
+    const sampleEnergy = (await samplePage.getByTestId("res-energy").innerText()).replace(/\s+/g, " ");
+    const sampleCoords = (await samplePage.getByTestId("planet-coords").innerText()).replace(/\s+/g, " ");
+    const sampleSteps = await readSteps(samplePage);
+    const sampleWarning = sampleSteps.find((step) => step.id === "deutSynth1")?.hints.find((line) => line.includes("Solar Array")) ?? "";
+    const sampleHighlight = await samplePage.locator(".onboarding-step.is-next").getAttribute("data-testid");
+    assertStarterClaimsInView(sampleSteps, `sample ${sample} 390x844`);
+    notes.push({
+      kind: "observe",
+      where: `energy-sample-${sample}-before`,
+      detail: `${sampleCoords} | ${sampleEnergy} | warning=${sampleWarning || "(none)"} | highlight=${sampleHighlight ?? "(none)"}`,
+    });
+    await samplePage.getByTestId("onboarding-jump-deutSynth1").click();
+    await samplePage.getByTestId("upgrade-deutSynth").waitFor({ timeout: 15_000 });
+    await clickUpgrade(samplePage, "deutSynth", notes);
+    await waitLevel(samplePage, "buildings", "deutSynth", 1);
+    const sampleAfter = (await samplePage.getByTestId("res-energy").innerText()).replace(/\s+/g, " ");
+    const sampleClass = await samplePage.getByTestId("res-energy").getAttribute("class");
+    notes.push({
+      kind: "observe",
+      where: `energy-sample-${sample}-after`,
+      detail: `${sampleAfter} class=${sampleClass} warning=${sampleWarning || "(none)"}`,
+    });
+    if (sampleClass?.includes("deficit") && !sampleWarning) {
+      throw new Error(`sample ${sample} extractor deficit without a warning: ${sampleAfter}`);
+    }
+    await sampleContext.close();
+  }
 
   const noise = errors.filter((line) => !/favicon|Failed to load resource/i.test(line));
   if (noise.length) throw new Error(`console/page errors: ${noise.join(" | ")}`);

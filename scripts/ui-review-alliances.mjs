@@ -102,7 +102,7 @@ async function main() {
   const report = {
     verdict: "LGTM",
     date: new Date().toISOString(),
-    method: "Playwright local prod dual-viewport (build:vercel + npm start)",
+    method: "Playwright local prod dual-viewport (npm run build + npm start)",
     viewports: ["1280x800", "390x844"],
     checks: [
       "Alliances nav + create form readable",

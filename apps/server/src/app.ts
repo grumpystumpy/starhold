@@ -197,19 +197,14 @@ function allowedOrigins(): Set<string> {
     "http://127.0.0.1:5173",
     "http://localhost:3001",
     "http://127.0.0.1:3001",
-    "https://starhold-two.vercel.app",
   ];
-  const vercel = process.env.VERCEL_URL
-    ? [`https://${process.env.VERCEL_URL}`]
-    : [];
-  return new Set([...defaults, ...fromEnv, ...vercel]);
+  return new Set([...defaults, ...fromEnv]);
 }
 
 /** Lightweight CORS — avoids hono/cors Headers quirks on some Node adapters. */
 async function simpleCors(c: Context, next: Next): Promise<Response | void> {
   const origin = c.req.header("Origin");
-  const allow =
-    origin && (allowedOrigins().has(origin) || process.env.VERCEL === "1");
+  const allow = origin && allowedOrigins().has(origin);
   if (c.req.method === "OPTIONS") {
     const res = new Response(null, { status: 204 });
     if (origin && allow) {
@@ -254,7 +249,7 @@ async function stampAuthenticatedActivity(
   stampPlayerActivity(player, now);
 }
 
-/** Shared Hono app — used by local Node server and Vercel serverless. */
+/** Shared Hono app — used by the local Node server and the Cloudflare Worker. */
 export function createApp(): Hono {
   const app = new Hono();
 

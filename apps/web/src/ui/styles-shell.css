@@ -831,3 +831,140 @@
     font-size: 16px;
   }
 }
+
+@media (max-width: 640px) {
+  body:has([data-testid="game-shell"]) #pwa-chrome {
+    display: none;
+  }
+
+  #app {
+    padding: 0.3rem 0.45rem 0.45rem;
+  }
+
+  .game-shell {
+    gap: 0.28rem;
+  }
+
+  .shell-top.topbar {
+    gap: 0.2rem 0.45rem;
+    margin-bottom: 0;
+  }
+
+  .topbar-brand .planet-disc-top {
+    display: none;
+  }
+
+  .topbar-brand {
+    gap: 0.35rem;
+  }
+
+  .brand {
+    font-size: 1.05rem;
+    letter-spacing: 0.08em;
+  }
+
+  .topbar-brand .coords {
+    display: none;
+  }
+
+  .nav-dropdown-wrap {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .nav-dropdown-label {
+    font-size: 0.58rem;
+  }
+
+  .nav-dropdown {
+    padding: 0.2rem 0.4rem;
+    min-height: 2.25rem;
+    font-size: 0.82rem;
+  }
+
+  .topbar-newbie-badge {
+    font-size: 0.68rem;
+    line-height: 1.2;
+    padding: 0.08rem 0.35rem;
+  }
+
+  .topbar-progress {
+    min-width: 0;
+    flex: 1 1 8rem;
+    max-width: none;
+    gap: 0.3rem;
+  }
+
+  .topbar-progress .level-label {
+    font-size: 0.82rem;
+  }
+
+  .xp-bar {
+    height: 0.65rem;
+  }
+
+  .resource-bar {
+    gap: 0.22rem;
+  }
+
+  .resource-bar .res {
+    padding: 0.22rem 0.35rem;
+  }
+
+  .resource-bar .icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  .resource-bar .res-head {
+    gap: 0.2rem;
+    margin-bottom: 0;
+  }
+
+  .resource-bar .res .label {
+    font-size: 0.62rem;
+    letter-spacing: 0.04em;
+  }
+
+  .resource-bar .res .value {
+    font-size: 0.92rem;
+    min-width: 0;
+  }
+
+  .resource-bar .res .sub {
+    font-size: 0.65rem;
+    min-height: 0;
+    line-height: 1.15;
+  }
+
+  .resource-bar .res.starshards .claim-daily {
+    margin-top: 0.1rem;
+    min-height: 2.25rem;
+    padding: 0.2rem 0.4rem;
+  }
+
+  .flash {
+    margin: 0;
+    padding: 0.28rem 0.45rem;
+    font-size: 0.8rem;
+    line-height: 1.25;
+  }
+
+  #page-main:has([data-testid="onboarding-panel"]) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  #page-main:has([data-testid="onboarding-panel"]) [data-testid="overview-panel"] {
+    order: -1;
+  }
+
+  [data-testid="overview-panel"]:has([data-testid="onboarding-panel"]) {
+    padding: 0.35rem 0.45rem 0.45rem;
+    margin-bottom: 0.35rem;
+  }
+
+  [data-testid="overview-panel"]:has([data-testid="onboarding-panel"]) > h2 {
+    display: none;
+  }
+}

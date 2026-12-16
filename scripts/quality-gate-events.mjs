@@ -5,7 +5,7 @@ import { createActiveWaitClock } from "./active-wait-clock.mjs";
  * Signup → build complete + fleet return → rows persist across reload →
  * mark read clears the nav badge. Desktop and phone viewports.
  *
- * Requires build:vercel (or build + web dist), server on STARHOLD_WEB
+ * Requires npm run build (or build + web dist), server on STARHOLD_WEB
  * (default :3001), and playwright chromium.
  */
 import { createRequire } from "node:module";

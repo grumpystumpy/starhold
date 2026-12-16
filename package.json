@@ -10,8 +10,6 @@
   "scripts": {
     "dev": "npm run build -w @starhold/game && concurrently -n server,web -c blue,green \"npm run dev -w @starhold/server\" \"npm run dev -w @starhold/web\"",
     "build": "npm run build -w @starhold/game && npm run build -w @starhold/server && npm run build -w @starhold/web && npm run check:sourcemaps",
-    "build:vercel": "npm run build -w @starhold/game && npm run build -w @starhold/server && npm run build -w @starhold/web && node scripts/bundle-api.mjs",
-    "vercel-build": "node scripts/bundle-api.mjs",
     "typecheck": "npm run typecheck -w @starhold/game && npm run typecheck -w @starhold/server && npm run typecheck -w @starhold/web",
     "lint": "node scripts/lint-check.mjs",
     "test": "node --test scripts/check-no-public-sourcemaps.test.mjs scripts/upload-sentry-sourcemaps.test.mjs scripts/lint-check.test.mjs scripts/cpu-burst.test.mjs && npm run lint && npm run test -w @starhold/game && npm run test -w @starhold/server && npm run test -w @starhold/web",

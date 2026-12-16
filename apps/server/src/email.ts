@@ -7,7 +7,7 @@ import { isWorkersRuntime } from "./accounts.js";
 
 export const RESET_EMAIL_SUBJECT = "Reset your Starhold password";
 export const RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
-const PUBLIC_DEFAULT = "https://starhold.stumpysgarage.workers.dev";
+const PUBLIC_DEFAULT = "https://thestarhold.com";
 
 export interface OutboundEmail {
   to: string;

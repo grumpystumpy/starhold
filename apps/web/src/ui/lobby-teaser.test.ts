@@ -4,6 +4,7 @@ import {
   joinScreenHtml,
   loadLobbyTeaser,
   lobbyTeaserHtml,
+  reconnectScreenHtml,
   resetLobbyTeaserCacheForTests,
 } from "./render-chrome-join";
 
@@ -101,5 +102,41 @@ describe("join lobby teaser", () => {
     globalThis.fetch = async () =>
       new Response(JSON.stringify({ commanders: "many", top: [] }), { status: 200 });
     assert.equal(await loadLobbyTeaser(), null);
+  });
+
+  it("renders the filtered list from the server and still escapes names", () => {
+    const html = lobbyTeaserHtml({
+      commanders: 3,
+      top: [
+        { rank: 1, name: "Grumpy", points: 21_838_073 },
+        { rank: 2, name: "Ender <The>", points: 0 },
+        { rank: 3, name: "djos", points: 0 },
+      ],
+    });
+    const escaped = "Ender " + "&" + "lt;The" + "&" + "gt;";
+    assert.match(html, /3 commanders/);
+    assert.match(html, /Grumpy/);
+    assert.equal(html.includes(escaped), true);
+    assert.match(html, /djos/);
+    assert.equal(html.includes("<The>"), false);
+    assert.doesNotMatch(html, /zzDeploy1019|zz_deploycheck/);
+    assert.equal(html.match(/data-testid="lobby-commander"/g)?.length, 3);
+    assert.match(html, /class="lobby-rank">1</);
+    assert.match(html, /class="lobby-rank">2</);
+    assert.match(html, /class="lobby-rank">3</);
+  });
+
+  it("uses the finished tagline and parks an install slot under the title", () => {
+    const html = joinScreenHtml(base);
+    assert.match(html, /Mine the crust, raise the yard, launch hulls — and raid rival colonies\./);
+    assert.doesNotMatch(html, /open another tab for attacking another rival/);
+    const hero = html.indexOf('class="join-hero"');
+    const slot = html.indexOf('data-testid="join-install-slot"');
+    const panel = html.indexOf('class="join-panel"');
+    assert.ok(hero >= 0 && slot > hero && panel > slot);
+    const reconnect = reconnectScreenHtml({ error: null, notice: null });
+    assert.match(reconnect, /Reconnecting to the universe…/);
+    assert.doesNotMatch(reconnect, /raid rival colonies/);
+    assert.match(reconnect, /data-testid="join-install-slot"/);
   });
 });

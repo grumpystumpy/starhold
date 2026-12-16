@@ -31,7 +31,7 @@ Automation joins: `/?commander=Name` or `window.starhold.join("Name")`.
 
 ## Production hosting
 
-Live on Cloudflare Workers Free with D1: https://starhold.stumpysgarage.workers.dev. Production deploys use `npm run deploy:prod` with Node 22 and are run only by Coding Bot with Micah's approval. See **[docs/hosting.md](docs/hosting.md)**. The retired Vercel deployment guide is preserved as historical reference at [docs/vercel-deploy.md](docs/vercel-deploy.md).
+Live on Cloudflare Workers Free with D1: https://starhold.stumpysgarage.workers.dev. Production deploys use `npm run deploy:prod` with Node 22 and are run only by Coding Bot with Micah's approval. See **[docs/hosting.md](docs/hosting.md)**.
 
 ## Layout
 
@@ -40,7 +40,6 @@ Live on Cloudflare Workers Free with D1: https://starhold.stumpysgarage.workers.
 | `packages/game` | Shared types, catalog, formulas, world sim |
 | `apps/server` | Hono API (`app.ts`) + D1/memory store |
 | `apps/web` | Vite + TypeScript UI + original SVG assets |
-| `api/` | Legacy Vercel serverless path — committed `index.js` stub; not the production host |
 | `AGENTS.md` | Short agent quality gate + doc pointers |
 | `.github/workflows/ci.yml` | Unit + Playwright e2e on every change |
 
@@ -49,7 +48,7 @@ Live on Cloudflare Workers Free with D1: https://starhold.stumpysgarage.workers.
 | Command | What it does |
 |---------|----------------|
 | `npm run dev` | API + Vite together |
-| `npm run build` / `build:vercel` | Production build (game + server + web); `build:vercel` is legacy |
+| `npm run build` | Production build (game + server + web) |
 | `npm run test` | Game unit tests |
 | `npm run typecheck` | Strict TypeScript |
 | `npm run e2e` / `smoke` | Playwright UI smoke (Upgrade, Shipyard, fleets) |

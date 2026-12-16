@@ -4,7 +4,7 @@ import { createActiveWaitClock } from "./active-wait-clock.mjs";
  * Quality gate for ACS / Joint Strike — local production build only (no Vercel preview).
  * Covers: signup → login → cookie persist + alliance create + ACS UI on Fleets (raid).
  *
- * Requires: build:vercel done, server on STARHOLD_WEB (default :3001) with
+ * Requires: npm run build, server on STARHOLD_WEB (default :3001) with
  * SESSION_SECRET set, playwright chromium installed.
  */
 import { createRequire } from "node:module";

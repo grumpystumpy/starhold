@@ -69,4 +69,4 @@ Universe players stay in `STARHOLD_UNIVERSE_KEY`. `PlayerState.accountId` links 
 
 **Remove** any `RESEND_API_KEY` / `RESEND_FROM` — unused.
 
-Full Micah steps: starhold `docs/vercel-deploy.md`.
+Full Micah steps: starhold [docs/hosting.md](../hosting.md) (Cloudflare Workers + D1).

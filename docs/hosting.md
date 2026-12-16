@@ -15,9 +15,9 @@
 - Production deploys use `npm run deploy:prod` with Node 22. The script applies D1 migrations before deploying the Worker.
 - Only Coding Bot runs production deploys, with Micah's approval. Other agents must not deploy.
 
-## Legacy: Vercel + Upstash
+## Retired host
 
-Vercel (`starhold-two.vercel.app`) with Upstash Redis was the first host and is retired. `vercel.json`, `api/`, `npm run build:vercel` and [vercel-deploy.md](./vercel-deploy.md) are historical/legacy artifacts, not the live site or deploy target. Don't build new work on them.
+The first host, with Upstash Redis, is retired and is not a deploy target. Its config, serverless entry, and deploy doc have been removed. Imported password hashes from that era still verify. Don't add another host.
 
 ## Local / CI
 

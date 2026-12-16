@@ -4683,6 +4683,16 @@ export async function readHighscoreMeta(
 /** Names shown on the join page. The cached board is already ranked. */
 const LOBBY_TOP = 5;
 
+/**
+ * Deploy and test accounts use a zz prefix (zzDeploy1019, zz_deploycheck_1018).
+ * Join-screen teaser only. Not a ban, and not written back to the board.
+ */
+const PUBLIC_LOBBY_HIDDEN_NAME = /^zz/i;
+
+export function isHiddenFromPublicLobby(name: string): boolean {
+  return PUBLIC_LOBBY_HIDDEN_NAME.test(name);
+}
+
 export interface PublicLobbyTeaser {
   commanders: number;
   top: Array<{ rank: number; name: string; points: number }>;
@@ -4692,6 +4702,8 @@ export interface PublicLobbyTeaser {
  * Join-page teaser. One SELECT of the cached `board` row.
  * Does not rescore, read players, or load the world document.
  * Mothership status is not on this row.
+ * Hidden names are skipped while the scan continues, so the teaser still
+ * returns up to five visible commanders. Displayed ranks are 1..n.
  */
 export async function readPublicLobby(db: D1Like): Promise<PublicLobbyTeaser> {
   const row = await first<{ doc: string }>(
@@ -4701,12 +4713,25 @@ export async function readPublicLobby(db: D1Like): Promise<PublicLobbyTeaser> {
   if (!row) return { commanders: 0, top: [] };
   const list = lobbyBoardRows(timedParse(row.doc));
   const top: PublicLobbyTeaser["top"] = [];
+  let hidden = 0;
   for (const item of list) {
-    if (top.length >= LOBBY_TOP) break;
+    const name = lobbyRowName(item);
+    if (name != null && isHiddenFromPublicLobby(name)) {
+      hidden += 1;
+      continue;
+    }
+    if (top.length >= LOBBY_TOP) continue;
     const entry = lobbyEntry(item, top.length + 1);
-    if (entry) top.push(entry);
+    if (!entry) continue;
+    top.push({ rank: top.length + 1, name: entry.name, points: entry.points });
   }
-  return { commanders: list.length, top };
+  return { commanders: list.length - hidden, top };
+}
+
+function lobbyRowName(item: unknown): string | null {
+  if (!item || typeof item !== "object") return null;
+  const name = (item as { name?: unknown }).name;
+  return typeof name === "string" ? name : null;
 }
 
 function lobbyBoardRows(parsed: unknown): unknown[] {

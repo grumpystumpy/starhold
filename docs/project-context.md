@@ -18,14 +18,14 @@ Bring **Starhold** (default branch **`main`**) to the friends-multiplayer vision
 
 ## Process (effective now)
 
-See **[process.md](./process.md)** and root **[AGENTS.md](../AGENTS.md)** — branch off `main`, small PR per batch, never push retired `cursor/core-loop-prototype-1093`, Cloudflare Workers Free + D1 is production, CI required (`api/index.js` stub is a legacy Vercel artifact; `build:vercel` overwrites it with the bundle), one agent playtest per **merged milestone**.
+See **[process.md](./process.md)** and root **[AGENTS.md](../AGENTS.md)** — branch off `main`, small PR per batch, never push retired `cursor/core-loop-prototype-1093`, Cloudflare Workers Free + D1 is production, CI required, one agent playtest per **merged milestone**.
 
 ## Status
 
 - **Live:** https://starhold.stumpysgarage.workers.dev — Cloudflare Workers Free + D1
 - **Tip:** track `main` — contract PR lands schema docs first; then thread A
 - **Systems:** P0/P1 + combat rounds + expeditions + highscores + **moons** (design/code on main) — designs in [design/](./design/)
-- **Hosting:** [hosting.md](./hosting.md); [vercel-deploy.md](./vercel-deploy.md) is historical
+- **Hosting:** [hosting.md](./hosting.md)
 - **Next:** Land universe contract on `main` → thread **A** (universe + economy) → B–E in parallel
 
 ## Stack
@@ -40,6 +40,5 @@ TypeScript + Vite client, shared `@starhold/game`, Hono API on Cloudflare Worker
 | [design/universe-contract.md](./design/universe-contract.md) | Shared schema + balance contract |
 | [process.md](./process.md) | Micah process rules |
 | [hosting.md](./hosting.md) | Current hosting and deploy process |
-| [vercel-deploy.md](./vercel-deploy.md) | Historical Vercel deployment reference |
 | [design/](./design/) | Per-system designs |
 | [project-context.md](./project-context.md) | This file |

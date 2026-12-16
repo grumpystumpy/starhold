@@ -1,10 +1,11 @@
 import "../test-dom";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createUniverse, joinUniverse, levelBonuses, playerView } from "@starhold/game";
+import { createUniverse, joinUniverse, levelBonuses, playerView, setOnboardingDismissed } from "@starhold/game";
 import type { CombatReport } from "@starhold/game";
 
 const { shellHtml, levelBonusLines, syncWhatsNewPopup, vacationBannerHtml } = await import("./render-shell.js");
+const { pageHtml } = await import("./render-pages.js");
 const { session } = await import("../session.js");
 const { hrefForPage } = await import("./router.js");
 
@@ -20,6 +21,37 @@ describe("newbie bonus header badge", () => {
     assert.doesNotMatch(html(now + 96 * 60 * 60 * 1000), /data-testid="newbie-bonus-badge"/);
     universe.players[player.id]!.newbieForfeitedAt = now + 1;
     assert.doesNotMatch(html(now + 2), /data-testid="newbie-bonus-badge"/);
+  });
+});
+
+describe("daily claim while the briefing is open", () => {
+  it("moves the button under the briefing and restores the resource bar after dismiss", () => {
+    const now = 100_000_000;
+    const universe = createUniverse("Daily", 1);
+    const { player } = joinUniverse(universe, "Fresh", now);
+    const open = playerView(universe, player.id, now);
+    const bar = shellHtml(open, { error: null, notice: null, busy: false }, "overview", "");
+    const resources = bar.slice(bar.indexOf('data-testid="resources"'), bar.indexOf('data-testid="page-overview"'));
+    assert.doesNotMatch(resources, /data-testid="claim-daily"/);
+    const page = pageHtml("overview", open, false, null);
+    const panelAt = page.indexOf('data-testid="onboarding-panel"');
+    const claimAt = page.indexOf('data-testid="claim-daily"');
+    assert.ok(panelAt >= 0 && claimAt > panelAt);
+    setOnboardingDismissed(universe, player.id, true);
+    const later = playerView(universe, player.id, now);
+    const restored = shellHtml(later, { error: null, notice: null, busy: false }, "overview", "");
+    const laterBar = restored.slice(
+      restored.indexOf('data-testid="resources"'),
+      restored.indexOf('data-testid="page-overview"'),
+    );
+    assert.match(laterBar, /data-testid="claim-daily"/);
+    assert.equal(later.dailyLoginAvailable, open.dailyLoginAvailable);
+    const skills = shellHtml(open, { error: null, notice: null, busy: false }, "skills", "");
+    const skillsBar = skills.slice(
+      skills.indexOf('data-testid="resources"'),
+      skills.indexOf('data-testid="page-skills"'),
+    );
+    assert.match(skillsBar, /data-testid="claim-daily"/);
   });
 });
 
@@ -63,8 +95,10 @@ describe("planet dropdown and coords link", () => {
     assert.match(html, /data-testid="push-settings"/);
     assert.match(html, /data-testid="push-unsupported"/);
     assert.match(html, /class="coord-link"/);
-    assert.match(html, /Claim daily \+15 \+res/);
-    assert.match(html, /Daily login reward: \+15 Starshards, \+2k metal, \+1k crystal, \+500 deut/);
+    assert.doesNotMatch(html, /Claim daily \+15 \+res/);
+    const page = pageHtml("overview", view, false, null);
+    assert.match(page, /Claim daily \+15 \+res/);
+    assert.match(page, /Daily login reward: \+15 Starshards, \+2k metal, \+1k crystal, \+500 deut/);
   });
 });
 

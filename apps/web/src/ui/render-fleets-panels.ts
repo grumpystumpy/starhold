@@ -748,10 +748,14 @@ export function galaxyPanel(
         </div>
         ${scanner.hint}
         <div class="galaxy-actions" data-testid="galaxy-actions">
-          <span class="galaxy-action">
+          ${
+            view.hasResolvedExpedition === false
+              ? ""
+              : `<span class="galaxy-action">
             <button type="button" data-galaxy-max-expeditions data-testid="galaxy-max-expeditions" ${busy ? "disabled" : ""} title="${maxTip.title}">Send max expeditions</button>
             ${maxTip.html}
-          </span>
+          </span>`
+          }
           ${
             galaxy.pirateBase
               ? `<span class="galaxy-action"><button type="button" data-galaxy-attack-pirates="${galaxy.pirateBase.coords.galaxy}:${galaxy.pirateBase.coords.system}:${galaxy.pirateBase.coords.slot}" data-galaxy-pirate-base="${escapeAttr(galaxy.pirateBase.id)}" data-testid="galaxy-attack-pirates" ${busy ? "disabled" : ""}>Attack pirates</button></span>`
@@ -768,7 +772,11 @@ export function galaxyPanel(
           </span>
         </div>
       </div>
-      <p class="hint">Send max uses the Expedition preset and fills free expedition slots from ships in orbit on the selected colony. Scan probes every foreign-owned planet and mini planet in this system.</p>
+      <p class="hint">${
+        view.hasResolvedExpedition === false
+          ? ""
+          : "Send max uses the Expedition preset and fills free expedition slots from ships in orbit on the selected colony. "
+      }Scan probes every foreign-owned planet and mini planet in this system.</p>
       ${markerTools}
       ${galaxyFavoritesListHtml(favorites, busy)}
       <p class="hint galaxy-inactive-legend" data-testid="galaxy-inactive-legend">${galaxyInactivityBadge("i", "galaxy-inactive-legend-i")} inactive 7+ days · ${galaxyInactivityBadge("I", "galaxy-inactive-legend-I")} inactive 28+ days</p>

@@ -1,13 +1,17 @@
-import type {
-  BuildingId,
-  Coordinates,
-  DefenseId,
-  FleetShips,
-  MissionType,
-  PlayerView,
-  ResearchId,
-  Resources,
-  ShipId,
+import {
+  BUILDINGS,
+  RESEARCH,
+  SHIPS,
+  type BuildingId,
+  type Coordinates,
+  type DefenseId,
+  type FleetShips,
+  type MissionType,
+  type NextGoalSuggestion,
+  type PlayerView,
+  type ResearchId,
+  type Resources,
+  type ShipId,
 } from "@starhold/game";
 
 /** Session path hint so mines-first play still sees yard → scout → fleet mission. */
@@ -64,6 +68,32 @@ export function recommendedNext(view: PlayerView): string {
     return "Recommended next: build a Recon Drone or Spy Satellite, then open Fleet.";
   }
   return "Recommended next: browse Galaxy, spy or raid a rival, or colonize an empty slot.";
+}
+
+/** True when the catalog hint names the same step as the optional next goal. */
+export function recommendedNextRepeats(
+  suggestion: NextGoalSuggestion | null | undefined,
+  text: string,
+): boolean {
+  if (!suggestion) return false;
+  if (text.includes(suggestion.title)) return true;
+  const split = suggestion.id.indexOf(":");
+  if (split < 0) return false;
+  const kind = suggestion.id.slice(0, split);
+  const key = suggestion.id.slice(split + 1);
+  if (kind === "building") {
+    const name = BUILDINGS[key as BuildingId]?.name;
+    return Boolean(name && text.includes(name));
+  }
+  if (kind === "research") {
+    const name = RESEARCH[key as ResearchId]?.name;
+    return Boolean(name && text.includes(name));
+  }
+  if (kind === "ship") {
+    const name = SHIPS[key as ShipId]?.name;
+    return Boolean(name && text.includes(name));
+  }
+  return false;
 }
 
 export type UiHandlers = {

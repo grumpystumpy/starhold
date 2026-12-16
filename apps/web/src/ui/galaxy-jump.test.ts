@@ -532,4 +532,34 @@ describe("galaxy jump controls", () => {
       globalThis.fetch = originalFetch;
     }
   });
+
+  it("hides Send max expeditions until one expedition has resolved", () => {
+    const base = {
+      player: { id: "p1", name: "Cmd" },
+      planet: { id: "pl1", coords: { galaxy: 1, system: 1, slot: 1 }, ships: {} },
+      galaxy: {
+        galaxy: 1,
+        system: 1,
+        slots: [],
+        asteroids: [],
+        pirateBase: null,
+        alienBase: null,
+        minis: [],
+        deepSpace: { coords: { galaxy: 1, system: 1, slot: 16 } },
+      },
+      fleets: [],
+    } as unknown as PlayerView;
+    const hidden = galaxyPanel({ ...base, hasResolvedExpedition: false }, false);
+    assert.doesNotMatch(hidden, /data-testid="galaxy-max-expeditions"/);
+    assert.doesNotMatch(hidden, /Send max uses the Expedition preset/);
+    assert.match(hidden, /data-testid="galaxy-scan-system"/);
+    assert.match(hidden, /Scan probes every foreign-owned planet/);
+    const shown = galaxyPanel({ ...base, hasResolvedExpedition: true }, false);
+    assert.match(shown, /data-testid="galaxy-max-expeditions"/);
+    assert.match(shown, /Send max expeditions/);
+    assert.match(shown, /Send max uses the Expedition preset and fills free expedition slots/);
+    const legacy = galaxyPanel(base, false);
+    assert.match(legacy, /data-testid="galaxy-max-expeditions"/);
+    assert.match(legacy, /Send max uses the Expedition preset/);
+  });
 });
