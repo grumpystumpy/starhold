@@ -10,14 +10,20 @@ import {
   inboxBucket,
   inboxUnreadCount,
   messagesPageHtml,
+  collectCommanderNames,
+  matchCommanderSuggestions,
+  setMailReplyTo,
   openReportWindow,
   previousSpyReport,
   setCompareSpy,
   setConfirmDelete,
   setCommanderMail,
+  setMessagesTab,
+  spyReportActionsHtml,
   setInboxFilter,
   spyCompareSections,
   setMessagesTab,
+  spyReportActionsHtml,
 } from "./render-messages";
 import { fmt, fmtCompact } from "./format";
 import { combatBattleExtrasHtml } from "./render-fleets-panels";
@@ -1280,5 +1286,59 @@ describe("spy report compare", () => {
     assert.equal(mail.includes(rawBody), false);
     setMessagesTab("inbox");
     setCommanderMail([]);
+  });
+});
+
+describe("commander name suggestions", () => {
+  it("matches prefix then substring, case-insensitive, limits to 8", () => {
+    const names = ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel", "India", "AlphaTwo"];
+    const matches = matchCommanderSuggestions("a", names);
+    assert.ok(matches.includes("Alpha"));
+    assert.ok(matches.length <= 8);
+    const lower = matchCommanderSuggestions("ALP", names);
+    assert.equal(lower[0], "Alpha");
+    const none = matchCommanderSuggestions("zzz", names);
+    assert.equal(none.length, 0);
+  });
+
+  it("collects names from view and skips own", () => {
+    const view = baseView() as any;
+    view.player = { name: "Me" };
+    view.roster = [{ name: "Ally" }, { name: "Me" }];
+    view.highscores = [{ name: "Top" }];
+    view.galaxy = { slots: [{ playerName: "Gal" }] };
+    view.spyReports = [{ targetName: "SpyTarget" }];
+    const names = collectCommanderNames(view, "Me");
+    assert.ok(names.includes("Ally"));
+    assert.ok(names.includes("Top"));
+    assert.ok(names.includes("Gal"));
+    assert.ok(names.includes("SpyTarget"));
+    assert.ok(!names.includes("Me"));
+  });
+
+  it("renders the suggestion datalist on the mail tab", () => {
+    const view = baseView() as any;
+    view.player = { name: "Me" };
+    view.roster = [{ name: "CommanderA" }];
+    setMessagesTab("mail");
+    setMailReplyTo("");
+    const html = messagesPageHtml(view);
+    assert.match(html, /data-testid="commander-mail-suggestions"/);
+    assert.match(html, /value="CommanderA"/);
+    setMessagesTab("inbox");
+  });
+});
+
+describe("spy report Message button", () => {
+  it("includes a Message button", () => {
+    const report = {
+      id: "spy-1",
+      targetName: "TargetCmd",
+      targetCoords: { galaxy: 1, system: 2, slot: 3 },
+    } as any;
+    const view = baseView() as any;
+    const html = spyReportActionsHtml(report, view, false);
+    assert.match(html, /data-testid="spy-message-spy-1"/);
+    assert.match(html, />Message</);
   });
 });

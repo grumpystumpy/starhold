@@ -25,6 +25,7 @@ import { session } from "../session";
 import { infoTooltip, storageFillTitle } from "./render-tooltips";
 import { inboxUnreadCount } from "./render-messages";
 import { overviewBriefingOpen } from "./render-onboarding";
+import { quickJumpChromeHtml } from "./quick-jump";
 
 export function levelBonusLines(level: number): string[] {
   const b = levelBonuses(level);
@@ -91,7 +92,7 @@ function resourceBar(view: PlayerView, busy: boolean, activePage: NavPage): stri
     title: "Metal",
     lines: [
       "Primary build and hull material.",
-      "Hover/tap the bar for live storage fill (amount / cap / rate).",
+      "Tap the number for the exact stock, cap, and hourly income.",
     ],
     testId: "res-tip-metal",
   });
@@ -99,7 +100,7 @@ function resourceBar(view: PlayerView, busy: boolean, activePage: NavPage): stri
     title: "Crystal",
     lines: [
       "Used for research, electronics, and advanced hulls.",
-      "Hover/tap the bar for live storage fill (amount / cap / rate).",
+      "Tap the number for the exact stock, cap, and hourly income.",
     ],
     testId: "res-tip-crystal",
   });
@@ -107,7 +108,7 @@ function resourceBar(view: PlayerView, busy: boolean, activePage: NavPage): stri
     title: "Deuterium",
     lines: [
       "Fuel for fleets and some facilities.",
-      "Hover/tap the bar for live storage fill (amount / cap / rate).",
+      "Tap the number for the exact stock, cap, and hourly income.",
     ],
     testId: "res-tip-deuterium",
   });
@@ -438,6 +439,7 @@ export function shellHtml(
             <span class="xp-text">${fmt(progress.xp)} / ${fmt(progress.xpToNext)}</span>
           </div>
         </div>
+        ${quickJumpChromeHtml(view)}
       </header>
       ${vacationBannerHtml(view)}
       <div data-flash-slot>${flashHtml(state.error, state.notice)}</div>

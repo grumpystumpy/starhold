@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { fmt, fmtCompact, fmtCoordsLink, fmtLabel, fmtBonusPct } from "./format";
+import { writeExactResource } from "./exact-resources";
+import { exactResourceLine, fmt, fmtCompact, fmtCoordsLink, fmtExact, fmtLabel, fmtBonusPct } from "./format";
 
 describe("fmt", () => {
   it("uses compact notation for numbers >= 1000 with floored rounding", () => {
@@ -15,6 +16,39 @@ describe("fmt", () => {
 
   it("floors fractional display values", () => {
     assert.equal(fmt(12.9), "12");
+  });
+});
+
+describe("fmtExact", () => {
+  it("keeps the full number with thousands separators", () => {
+    assert.equal(fmtExact(0), "0");
+    assert.equal(fmtExact(999), "999");
+    assert.equal(fmtExact(30412), "30,412");
+    assert.equal(fmtExact(250000), "250,000");
+    assert.equal(fmtExact(-1200), "-1,200");
+    assert.equal(fmtExact(12.9), "12");
+    assert.notEqual(fmtExact(30412), fmt(30412));
+  });
+});
+
+describe("exactResourceLine", () => {
+  it("shows stock, cap, and hourly income without compact rounding", () => {
+    const line = exactResourceLine(30412, 30000, 1734);
+    assert.equal(line, "30,412 stock · cap 30,000 · +1,734/h");
+    assert.doesNotMatch(line, /\d+(?:\.\d+)?[kMBT]/);
+    assert.equal(exactResourceLine(10, 30000, -50), "10 stock · cap 30,000 · -50/h");
+  });
+
+  it("writes the same exact line into the resource popover", () => {
+    const figures = { textContent: "" };
+    const scope = {
+      querySelector(selector: string) {
+        return selector === '[data-testid="res-metal"] .res-exact-figures' ? figures : null;
+      },
+    };
+    writeExactResource(scope, "metal", 30412, 30000, 1734);
+    assert.equal(figures.textContent, "30,412 stock · cap 30,000 · +1,734/h");
+    assert.notEqual(figures.textContent, fmt(30412));
   });
 });
 

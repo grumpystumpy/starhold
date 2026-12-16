@@ -3,11 +3,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createUniverse, joinUniverse, levelBonuses, playerView, setOnboardingDismissed } from "@starhold/game";
 import type { CombatReport } from "@starhold/game";
+import { exactResourceLine, fmt, fmtExact } from "./format";
 
-const { shellHtml, levelBonusLines, syncWhatsNewPopup, vacationBannerHtml } = await import("./render-shell.js");
+const { shellHtml, levelBonusLines, syncWhatsNewPopup, vacationBannerHtml, enrichResourceTitles } = await import("./render-shell.js");
 const { pageHtml } = await import("./render-pages.js");
 const { session } = await import("../session.js");
 const { hrefForPage } = await import("./router.js");
+const { resetQuickJumpForTests, setQuickJumpQuery, closeQuickJump } = await import("./quick-jump.js");
 
 describe("newbie bonus header badge", () => {
   it("shows remaining time while active and omits the badge when forfeited or expired", () => {
@@ -354,6 +356,49 @@ describe("what's new popup", () => {
   });
 });
 
+describe("quick jump shell", () => {
+  it("puts a labeled combobox in the top bar, outside the morphed page", () => {
+    resetQuickJumpForTests();
+    try {
+      const now = 100_000_000;
+      const universe = createUniverse("JumpShell", 1);
+      const { player } = joinUniverse(universe, "Seeker", now);
+      const view = playerView(universe, player.id, now);
+      const closed = shellHtml(view, { error: null, notice: null, busy: false }, "overview", "<div>Main</div>");
+      assert.match(closed, /data-testid="quick-jump"/);
+      assert.match(closed, /role="combobox"/);
+      assert.match(closed, /aria-expanded="false"/);
+      assert.match(closed, /aria-controls="quick-jump-list"/);
+      assert.match(closed, /aria-autocomplete="list"/);
+      assert.match(closed, /role="listbox"/);
+      assert.match(closed, /for="quick-jump"/);
+      assert.match(closed, /Jump to page, commander or coordinates/);
+      assert.match(closed, /placeholder="Jump to page, commander or coords"/);
+      assert.match(closed, /data-testid="quick-jump-toggle"/);
+      assert.match(closed, /aria-label="Search"/);
+      const jumpAt = closed.indexOf('data-testid="quick-jump"');
+      const mainAt = closed.indexOf('id="page-main"');
+      assert.ok(jumpAt > 0 && mainAt > jumpAt);
+
+      setQuickJumpQuery("ship");
+      const open = shellHtml(view, { error: null, notice: null, busy: false }, "overview", "<div>Main</div>");
+      assert.match(open, /aria-expanded="true"/);
+      assert.match(open, /value="ship"/);
+      assert.match(open, />Shipyard</);
+      assert.match(open, /data-testid="quick-jump-list">/);
+      assert.ok(open.indexOf(">Shipyard<") < open.indexOf('id="page-main"'));
+
+      closeQuickJump();
+      const after = shellHtml(view, { error: null, notice: null, busy: false }, "buildings", "<div>Main</div>");
+      assert.match(after, /aria-expanded="false"/);
+      assert.match(after, /data-testid="quick-jump-list" hidden>/);
+      assert.match(after, /value="ship"/);
+    } finally {
+      resetQuickJumpForTests();
+    }
+  });
+});
+
 function fakeEl(testid: string | null) {
   const node: {
     testid: string | null;
@@ -396,3 +441,40 @@ function fakeEl(testid: string | null) {
   };
   return node;
 }
+
+describe("exact resource amounts", () => {
+  it("renders full stock, cap, and hourly figures for metal, crystal, and deuterium", () => {
+    const now = 100_000_000;
+    const universe = createUniverse("Exact", 1);
+    const { player, planet } = joinUniverse(universe, "Exact", now);
+    planet.resources.metal = 30_412;
+    planet.resources.crystal = 1_800;
+    planet.resources.deuterium = 250_000;
+    const view = playerView(universe, player.id, now);
+    const html = shellHtml(view, { error: null, notice: null, busy: false }, "overview", "<div>Main</div>");
+    const enriched = enrichResourceTitles(view, html);
+    for (const cls of ["metal", "crystal", "deuterium"] as const) {
+      const amount = view.planet.resources[cls];
+      const line = exactResourceLine(
+        amount,
+        view.economy.storage[cls],
+        view.economy.productionPerHour[cls],
+      );
+      assert.notEqual(fmtExact(amount), fmt(amount));
+      assert.match(line, new RegExp(`${fmtExact(amount).replace(/,/g, ",")} stock`));
+      assert.doesNotMatch(line, /\d+(?:\.\d+)?[kMBT]/);
+      const start = html.indexOf(`data-testid="res-${cls}"`);
+      const end = html.indexOf('class="res ', start + 10);
+      const block = html.slice(start, end < 0 ? undefined : end);
+      assert.match(block, new RegExp(`data-testid="res-exact-${cls}"`));
+      assert.match(block, /aria-expanded="false"/);
+      assert.match(block, /hidden/);
+      assert.ok(block.includes(line), line);
+      assert.match(block, new RegExp(`class="value">${fmt(amount).replace(".", "\\.")}<`));
+      assert.match(block, new RegExp(`data-testid="res-tip-${cls}"`));
+    }
+    assert.doesNotMatch(html, /data-testid="res-exact-energy"/);
+    assert.match(enriched, /data-testid="res-metal" title="/);
+    assert.match(enriched, /data-res-exact="metal"/);
+  });
+});

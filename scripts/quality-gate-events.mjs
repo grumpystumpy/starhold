@@ -344,23 +344,31 @@ async function main() {
 
   await page.getByTestId("nav-galaxy").click();
   await page.getByTestId("galaxy-panel").waitFor({ timeout: 15_000 });
-  await page.getByTestId("galaxy-boss-banner").waitFor({ timeout: 15_000 });
+  await page.getByTestId("pirate-boss-event-card").waitFor({ timeout: 15_000 });
+  if ((await page.getByTestId("galaxy-boss-banner").count()) !== 0) {
+    throw new Error("galaxy still shows a second mothership banner");
+  }
   const raid = page.getByTestId("galaxy-raid-boss");
   const raidCoords = await raid.getAttribute("data-galaxy-attack-pirates");
   const raidBase = await raid.getAttribute("data-galaxy-pirate-base");
   if (!raidCoords || !/^\d+:\d+:\d+$/.test(raidCoords) || !raidBase) {
     throw new Error(`raid boss prefill missing: ${raidCoords} ${raidBase}`);
   }
-  await assertFitsViewport(page, "galaxy-boss-banner");
-  logs.push(`galaxy_boss_banner_${raidCoords}`);
+  await assertFitsViewport(page, "pirate-boss-event-card");
+  await assertFitsViewport(page, "galaxy-raid-boss");
+  logs.push(`galaxy_boss_card_${raidCoords}`);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByTestId("nav-seasons").click();
   await page.getByTestId("pirate-boss-panel").waitFor({ timeout: 10_000 });
   await assertFitsViewport(page, "pirate-boss-panel");
   await page.getByTestId("nav-galaxy").click();
-  await page.getByTestId("galaxy-boss-banner").waitFor({ timeout: 10_000 });
-  await assertFitsViewport(page, "galaxy-boss-banner");
+  await page.getByTestId("pirate-boss-event-card").waitFor({ timeout: 10_000 });
+  if ((await page.getByTestId("galaxy-boss-banner").count()) !== 0) {
+    throw new Error("galaxy phone view still shows a second mothership banner");
+  }
+  await assertFitsViewport(page, "pirate-boss-event-card");
+  await assertFitsViewport(page, "galaxy-raid-boss");
   logs.push("boss_phone_ok");
 
   await browser.close();

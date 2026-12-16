@@ -1,5 +1,6 @@
 import { session } from "../session";
 import { fmtAffordableDuration } from "./affordable";
+import { writeExactResource } from "./exact-resources";
 import { fmt, fmtEta, remainingSeconds } from "./format";
 
 let timer: number | undefined;
@@ -24,6 +25,7 @@ function paintLocalResources(now: number): void {
       `[data-testid="res-${cls}"] .value`,
     );
     if (value) value.textContent = fmt(shown[cls]);
+    writeExactResource(document, cls, shown[cls], caps[cls], rates[cls]);
   }
 }
 

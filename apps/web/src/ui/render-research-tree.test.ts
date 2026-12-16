@@ -55,6 +55,16 @@ function mockPlayerView(overrides?: Partial<PlayerView>): PlayerView {
   } as unknown as PlayerView;
 }
 
+function nodeHtml(html: string, id: string): string {
+  const marker = `data-testid="research-tree-node-${id}"`;
+  const start = html.indexOf(marker);
+  assert.ok(start >= 0, marker);
+  const open = html.lastIndexOf("<button", start);
+  const close = html.indexOf("</button>", start);
+  assert.ok(open >= 0 && close > start);
+  return html.slice(open, close + "</button>".length);
+}
+
 describe("research tree map", () => {
   it("covers all 17 RESEARCH_ORDER technologies across the configured tiers", () => {
     const tieredIds = RESEARCH_TIERS.flatMap((t) => t.ids);
@@ -186,6 +196,49 @@ describe("research tree map", () => {
       html,
       /data-research="astrophysics"\s+data-locked="1"/,
     );
+  });
+
+  it("marks locked nodes with a decorative lock and keeps available and researched nodes unlabeled", () => {
+    const fresh = mockPlayerView();
+    const freshHtml = researchTreeMapHtml(fresh, false);
+
+    for (const id of ["combustionDrive", "shieldingTech", "metallurgistTech"] as const) {
+      const node = nodeHtml(freshHtml, id);
+      assert.match(node, /class="tree-node tree-node-locked"/);
+      assert.match(node, new RegExp(`data-research="${id}"`));
+      assert.match(node, /data-locked="1"/);
+      assert.match(node, /<span class="tree-node-lock" aria-hidden="true">/);
+      assert.match(node, /<span class="tree-node-name">[^<]+<\/span>/);
+      assert.match(node, /Locked\s*<\/span>/);
+    }
+    assert.match(nodeHtml(freshHtml, "combustionDrive"), /Pulse Drive/);
+    assert.match(nodeHtml(freshHtml, "shieldingTech"), /Aegis Lattice/);
+    assert.match(nodeHtml(freshHtml, "metallurgistTech"), /Metallurgist/);
+
+    const available = nodeHtml(freshHtml, "energyTech");
+    assert.match(available, /class="tree-node tree-node-available"/);
+    assert.match(available, /data-research="energyTech"/);
+    assert.match(available, /data-locked="0"/);
+    assert.match(available, /Power Discipline/);
+    assert.doesNotMatch(available, /tree-node-lock/);
+    assert.match(available, /Available\s*<\/span>/);
+
+    const studied = mockPlayerView({
+      player: {
+        id: "p1",
+        name: "Commander",
+        research: { energyTech: 1 },
+        researchQueue: [],
+        skillsUnlocked: [],
+        fleetPresets: [],
+      },
+    });
+    const researched = nodeHtml(researchTreeMapHtml(studied, false), "energyTech");
+    assert.match(researched, /class="tree-node tree-node-researched"/);
+    assert.match(researched, /data-locked="0"/);
+    assert.match(researched, /Power Discipline/);
+    assert.doesNotMatch(researched, /tree-node-lock/);
+    assert.match(researched, /Researched\s*<\/span>/);
   });
 
   it("renders on the research tab inside research-panel alongside researchRow items", () => {

@@ -21,6 +21,7 @@ import {
   doUpgrade,
 } from "./main-actions";
 import { collapseTips, positionTip, toggleTip } from "./ui/render-tooltips";
+import { closeExactAmounts } from "./ui/exact-resources";
 
 function dispatchArmedUpgrade(buildingId: BuildingId): void {
   session.suppressClickUntil = Date.now() + GESTURE_PAINT_GRACE_MS;
@@ -71,6 +72,7 @@ export function bindPointerHandlers(): void {
       if (tipEl) {
         ev.preventDefault();
         ev.stopPropagation();
+        closeExactAmounts(root);
         toggleTip(root, tipEl);
         session.suppressClickUntil = Date.now() + GESTURE_PAINT_GRACE_MS;
         session.armedUpgrade = null;

@@ -342,25 +342,6 @@ export function hostileInboundHtml(
   `;
 }
 
-function pirateBossGalaxyBanner(view: PlayerView, busy: boolean): string {
-  const boss = view.pirateBoss;
-  if (!boss?.activeUntil) return "";
-  const coords = `${boss.coords.galaxy}:${boss.coords.system}:${boss.coords.slot}`;
-  const rank = boss.myRank == null ? "unranked" : `#${fmt(boss.myRank)}`;
-  const flavor = boss.flavorTitle ? ` · ${escapeHtml(boss.flavorTitle)}` : "";
-  const clock =
-    typeof view.now === "number" && Number.isFinite(view.now)
-      ? ` · window ends in ${formatBossCountdown(boss.activeUntil, view.now)}`
-      : "";
-  const next =
-    typeof view.now === "number" &&
-    Number.isFinite(view.now) &&
-    boss.projectedSpawnAt != null
-      ? ` · next spawn ${formatBossCountdown(boss.projectedSpawnAt, view.now)}`
-      : "";
-  return `<div class="pirate-boss-banner" data-testid="galaxy-boss-banner"><p>Seasonal mothership${flavor}${clock} · ${fmtCoordsLink(boss.coords)} · ${fmt(boss.hpPct)}% hull · you ${rank}${next}</p><button type="button" data-galaxy-attack-pirates="${coords}" data-galaxy-pirate-base="${escapeAttr(boss.id)}" data-testid="galaxy-raid-boss" ${busy ? "disabled" : ""}>Raid boss</button></div>`;
-}
-
 /** Harvest control for a slot that actually holds metal or crystal debris. */
 function galaxyDebrisControl(
   slot: number,
@@ -614,7 +595,7 @@ export function galaxyPanel(
         ? `<button type="button" data-galaxy-moon-destroy="${s.coords.slot}" data-testid="galaxy-preset-moonDestruction-${s.coords.slot}" title="Destroy moon" aria-label="Destroy moon" ${busy ? "disabled" : ""}>💥</button>`
         : "";
       const fleetActions = foreignPlanet
-        ? `<span class="galaxy-slot-actions"><button type="button" data-galaxy-spy="${s.coords.slot}" data-testid="galaxy-spy-${s.coords.slot}" title="Spy" aria-label="Spy" ${busy ? "disabled" : ""}>👁️</button><button type="button" data-galaxy-attack="${s.coords.slot}" data-testid="galaxy-attack-${s.coords.slot}" data-galaxy-preset="raid" ${busy ? "disabled" : ""} title="Attack" aria-label="Attack"><span data-testid="galaxy-preset-raid-${s.coords.slot}">⚔️</span></button>${moonDestroyBtn}</span>`
+        ? `<span class="galaxy-slot-actions galaxy-fleet-actions"><button type="button" data-galaxy-spy="${s.coords.slot}" data-testid="galaxy-spy-${s.coords.slot}" title="Spy" aria-label="Spy" ${busy ? "disabled" : ""}><span class="galaxy-action-icon" aria-hidden="true">👁️</span><span class="galaxy-action-label">Spy</span></button><button type="button" data-galaxy-attack="${s.coords.slot}" data-testid="galaxy-attack-${s.coords.slot}" data-galaxy-preset="raid" ${busy ? "disabled" : ""} title="Attack" aria-label="Attack"><span data-testid="galaxy-preset-raid-${s.coords.slot}"><span class="galaxy-action-icon" aria-hidden="true">⚔️</span><span class="galaxy-action-label">Attack</span></span></button><button type="button" data-galaxy-message="${s.coords.slot}" data-testid="galaxy-message-${s.coords.slot}" title="Message" aria-label="Message" ${busy ? "disabled" : ""}>Message</button>${moonDestroyBtn}</span>`
         : colonizableSlot
           ? `<span class="galaxy-slot-actions"><button type="button" data-galaxy-colonize="${s.coords.slot}" data-testid="galaxy-colonize-${s.coords.slot}" title="Colonize" aria-label="Colonize" ${busy ? "disabled" : ""}>🚀</button>${moonDestroyBtn}</span>`
           : moonDestroyBtn
@@ -715,7 +696,6 @@ export function galaxyPanel(
   return `
     <section class="panel" data-testid="galaxy-panel">
       <h2>Galaxy Navigation</h2>
-      ${pirateBossGalaxyBanner(view, busy)}
       ${galaxyEventBanner(view)}
       <div class="galaxy-system-bar${scanner.inRange ? " is-scanner-range" : ""}" data-testid="galaxy-system-bar"${scanner.inRange ? ' data-scanner-in-range="1"' : ""}>
         <div class="galaxy-nav">

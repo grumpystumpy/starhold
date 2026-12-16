@@ -382,6 +382,35 @@ describe("abandon colony control", () => {
     );
     assert.doesNotMatch(moon, /data-testid="abandon-colony"/);
   });
+
+  it("shows a pencil beside the colony name and keeps the rename form closed", () => {
+    const colony = pageHtml(
+      "overview",
+      overview({ planetId: "col1", planetName: "Far Reach", homePlanetId: "home1" }),
+      false,
+      null,
+    );
+    const nameAt = colony.indexOf('data-testid="overview-planet-name"');
+    const pencilAt = colony.indexOf('data-testid="planet-rename-pencil"');
+    const formAt = colony.indexOf('id="planet-rename-form"');
+    const abandonAt = colony.indexOf('data-testid="abandon-colony"');
+    assert.ok(nameAt >= 0 && pencilAt > nameAt && pencilAt < formAt);
+    assert.ok(abandonAt > formAt);
+    const pencilTag = colony.slice(Math.max(0, pencilAt - 80), pencilAt + 280);
+    assert.match(pencilTag, /<button type="button"/);
+    assert.match(pencilTag, /aria-label="Rename colony"/);
+    assert.match(pencilTag, /aria-expanded="false"/);
+    assert.match(pencilTag, /aria-controls="planet-rename-form"/);
+    assert.match(colony, /id="planet-rename-input"/);
+    assert.match(colony, /data-testid="planet-rename-input"/);
+    assert.match(colony, /data-testid="planet-rename-btn"/);
+    assert.match(colony, /maxlength="24"/);
+    assert.match(colony, /minlength="2"/);
+    assert.match(colony, /<details class="planet-rename-details"/);
+    assert.doesNotMatch(colony, /planet-rename-details[^>]*\sopen\b/);
+    assert.match(colony, /data-testid="overview-planet-name">Far Reach</);
+    assert.match(colony, /data-testid="abandon-colony-open"/);
+  });
 });
 
 describe("fleet tab", () => {

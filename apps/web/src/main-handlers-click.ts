@@ -16,6 +16,8 @@ import { fmt } from "./ui/format";
 import { paintSoundToggle } from "./ui/sound-settings";
 import { handlePushToggle } from "./push-alerts";
 import { syncPhoneMore } from "./ui/patch-chrome";
+import { closeExactAmounts, repositionOpenExact, toggleExactResource } from "./ui/exact-resources";
+import { closePlanetRename, normalizedPlanetName, togglePlanetRename } from "./ui/planet-rename";
 import {
   applyCombatSimField,
   applyCombatSimPaste,
@@ -197,9 +199,28 @@ import {
   salvageFleetForm,
 } from "./ui/render-fleets-draft";
 import { resolveNavPage } from "./ui/nav";
-import { closeAccountMenu, navigateShopTab, navigateTo, openCredits, openSecurity } from "./ui/router";
+import { closeAccountMenu, navigateShopTab, navigateTo, openCredits, openSecurity, setBeforeNavigate } from "./ui/router";
 import { battleShareClipboard } from "./ui/shared-report";
 import { onResearchPayFromChange } from "./ui/research-pay";
+import {
+  applyGalaxySpotlight,
+  clearGalaxySpotlight,
+  closeQuickJump,
+  openQuickJumpPhone,
+  quickJumpActive,
+  quickJumpHitAt,
+  quickJumpListOpen,
+  quickJumpPhoneOpen,
+  quickJumpQuery,
+  quickJumpResults,
+  reduceQuickJumpKey,
+  setGalaxySpotlight,
+  setQuickJumpKeyState,
+  setQuickJumpQuery,
+  sourcesFromView,
+  syncQuickJump,
+  type QuickJumpHit,
+} from "./ui/quick-jump";
 
 function parseGalaxyFleetCoords(raw: string | null): Coordinates | null {
   const parts = raw?.split(":").map(Number);
@@ -258,6 +279,14 @@ export function onShellKeydown(ev: { key: string; preventDefault(): void }): voi
     schedulePaint();
     return;
   }
+  if (closePlanetRename(root, true)) {
+    ev.preventDefault();
+    return;
+  }
+  if (closeExactAmounts(root)) {
+    ev.preventDefault();
+    return;
+  }
   if (!session.phoneMoreOpen) return;
   ev.preventDefault();
   session.phoneMoreOpen = false;
@@ -297,10 +326,78 @@ export function pressAllianceDonateMax(resource: AllianceDonateResource): void {
   input.value = String(Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0);
 }
 
+async function runQuickJump(hit: QuickJumpHit): Promise<void> {
+  closeQuickJump();
+  syncQuickJump(root, session.view);
+  if (hit.kind === "page") {
+    clearGalaxySpotlight();
+    navigateTo(hit.page);
+    return;
+  }
+  if (hit.kind === "commander" && hit.playerId) {
+    clearGalaxySpotlight();
+    openCommanderDossier(hit.playerId);
+    schedulePaint();
+    return;
+  }
+  session.galaxyGalaxy = hit.galaxy;
+  session.galaxySystem = hit.system;
+  if (hit.slot) setGalaxySpotlight({ galaxy: hit.galaxy, system: hit.system, slot: hit.slot });
+  else clearGalaxySpotlight();
+  navigateTo("galaxy");
+  await doGalaxyJump(hit.galaxy, hit.system);
+  applyGalaxySpotlight(root, session.view, session.activePage);
+}
+
+function handleQuickJumpKey(ev: KeyboardEvent): boolean {
+  const target = ev.target;
+  if (!(target instanceof Element) || !target.closest("[data-quick-jump-root]")) return false;
+  const inInput = target instanceof HTMLInputElement && target.dataset.testid === "quick-jump";
+  const model = quickJumpResults(quickJumpQuery(), sourcesFromView(session.view));
+  const next = reduceQuickJumpKey(ev.key, {
+    listOpen: quickJumpListOpen(),
+    phoneOpen: quickJumpPhoneOpen(),
+    active: quickJumpActive(),
+    count: model.ranked.length,
+    inInput,
+  });
+  if (!next.handled) return false;
+  ev.preventDefault();
+  setQuickJumpKeyState({
+    listOpen: next.listOpen,
+    phoneOpen: next.phoneOpen,
+    active: next.active,
+  });
+  const hit = next.activateIndex >= 0 ? model.ranked[next.activateIndex] ?? null : null;
+  syncQuickJump(root, session.view);
+  if (hit) void runQuickJump(hit);
+  return true;
+}
+
 export function bindClickHandlers(): void {
+  setBeforeNavigate(() => {
+    closeQuickJump();
+    syncQuickJump(root, session.view);
+  });
+
   document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" || ev.key === " ") {
+      const res = closestActionEl(ev.target, "[data-res-exact]");
+      if (res && ev.target === res) {
+        ev.preventDefault();
+        toggleExactResource(root, res);
+        return;
+      }
+    }
+    if (handleQuickJumpKey(ev)) return;
     onShellKeydown(ev);
   });
+
+  if (typeof window.addEventListener === "function") {
+    const followExact = () => repositionOpenExact(root);
+    window.addEventListener("scroll", followExact, true);
+    window.addEventListener("resize", followExact);
+  }
 
   const onMarketField = (ev: Event) => {
     const target = ev.target;
@@ -338,6 +435,12 @@ export function bindClickHandlers(): void {
   };
   root.addEventListener("input", onMarketField);
   root.addEventListener("change", onMarketField);
+  root.addEventListener("input", (ev) => {
+    const target = ev.target;
+    if (!(target instanceof HTMLInputElement) || target.id !== "quick-jump") return;
+    setQuickJumpQuery(target.value);
+    syncQuickJump(root, session.view);
+  });
   root.addEventListener(
     "click",
     (ev) => {
@@ -349,6 +452,53 @@ export function bindClickHandlers(): void {
 
       const target = ev.target;
       if (!(target instanceof Element)) return;
+
+      const onTip = Boolean(closestActionEl(target, "[data-tip]"));
+      const exactHost = closestActionEl(target, "[data-res-exact]");
+      if (exactHost && !onTip) {
+        ev.preventDefault();
+        toggleExactResource(root, exactHost);
+        return;
+      }
+      closeExactAmounts(root);
+
+      const pencil = closestActionEl(target, '[data-testid="planet-rename-pencil"]');
+      if (pencil instanceof HTMLButtonElement && !pencil.disabled) {
+        ev.preventDefault();
+        togglePlanetRename(root);
+        return;
+      }
+
+      const jumpToggle = closestActionEl(target, "[data-quick-jump-toggle]");
+      if (jumpToggle) {
+        ev.preventDefault();
+        if (quickJumpPhoneOpen()) closeQuickJump();
+        else openQuickJumpPhone();
+        if (session.phoneMoreOpen) {
+          session.phoneMoreOpen = false;
+          syncPhoneMore(root);
+        }
+        syncQuickJump(root, session.view, { focus: quickJumpPhoneOpen() });
+        return;
+      }
+
+      const jumpOption = closestActionEl(target, "[data-quick-jump-index]");
+      if (jumpOption) {
+        ev.preventDefault();
+        const raw = jumpOption.getAttribute("data-quick-jump-index");
+        const index = raw == null ? Number.NaN : Number(raw);
+        const hit = Number.isInteger(index) ? quickJumpHitAt(index) : null;
+        if (hit) void runQuickJump(hit);
+        return;
+      }
+
+      if (
+        (quickJumpListOpen() || quickJumpPhoneOpen()) &&
+        !closestActionEl(target, "[data-quick-jump-root]")
+      ) {
+        closeQuickJump();
+        syncQuickJump(root, session.view);
+      }
 
       const donateMax = closestActionEl(
         target,
@@ -855,6 +1005,33 @@ export function bindClickHandlers(): void {
         );
         const baseId = alienAttack.getAttribute("data-galaxy-alien-base");
         if (coords && baseId) doGalaxyFleetAction(coords, "alienRaid", baseId);
+        return;
+      }
+
+      const galaxyMessage = closestActionEl(target, "[data-galaxy-message]");
+      if (galaxyMessage) {
+        ev.preventDefault();
+        const slot = Number(galaxyMessage.getAttribute("data-galaxy-message"));
+        const galaxy = session.view?.galaxy;
+        const slotData = galaxy?.slots?.find((s) => s.coords.slot === slot);
+        const name = slotData?.playerName;
+        if (name) {
+          setMailReplyTo(name);
+          navigateTo("messages");
+        }
+        return;
+      }
+
+      const spyMessage = closestActionEl(target, "[data-spy-message]");
+      if (spyMessage) {
+        ev.preventDefault();
+        const id = spyMessage.getAttribute("data-spy-message") ?? "";
+        const report = session.view?.spyReports?.find((r) => r.id === id);
+        const name = report?.targetName;
+        if (name) {
+          setMailReplyTo(name);
+          navigateTo("messages");
+        }
         return;
       }
 
@@ -2093,7 +2270,19 @@ export function bindClickHandlers(): void {
       const input = form.querySelector<HTMLInputElement>(
         "#planet-rename-input",
       );
-      void doRenamePlanet(input?.value ?? "");
+      const submitted = input?.value ?? "";
+      void doRenamePlanet(submitted).then(() => {
+        const applied = session.view?.planet.name;
+        if (!applied || normalizedPlanetName(submitted) !== applied) return;
+        if (input && normalizedPlanetName(input.value) !== normalizedPlanetName(submitted)) {
+          return;
+        }
+        if (input) {
+          input.value = applied;
+          delete input.dataset.userEdited;
+        }
+        closePlanetRename(root, false);
+      });
       return;
     }
 

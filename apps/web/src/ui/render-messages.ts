@@ -119,6 +119,41 @@ export function setMailReplyTo(name: string): void {
   mailReplyTo = name;
   messagesTab = "mail";
 }
+/** Collect unique commander names already known to the client (no new requests). */
+export function collectCommanderNames(view: PlayerView, ownName: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const add = (name: string | null | undefined) => {
+    const n = (name ?? "").trim();
+    if (!n || n.toLowerCase() === ownName.toLowerCase()) return;
+    const key = n.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(n);
+  };
+  for (const p of view.roster ?? []) add(p.name);
+  for (const h of view.highscores ?? []) add(h.name);
+  for (const slot of view.galaxy?.slots ?? []) add(slot.playerName);
+  for (const row of commanderMailRows) add(row.fromName);
+  for (const report of view.spyReports ?? []) add(report.targetName);
+  return out.slice(0, 64);
+}
+
+/** Match suggestions: prefix first, then substring, case-insensitive, max 8. */
+export function matchCommanderSuggestions(query: string, names: string[]): string[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  const prefix: string[] = [];
+  const substr: string[] = [];
+  for (const name of names) {
+    const lower = name.toLowerCase();
+    if (lower.startsWith(q)) prefix.push(name);
+    else if (lower.includes(q)) substr.push(name);
+    if (prefix.length + substr.length >= 8) break;
+  }
+  return [...prefix, ...substr].slice(0, 8);
+}
+
 
 export function setCommanderMail(rows: CommanderMailView[]): void {
   commanderMailRows = rows;
@@ -395,7 +430,8 @@ export function spyReportActionsHtml(
   const attack = own
     ? ""
     : `<button type="button" data-spy-attack="${escapeAttr(report.id)}" data-testid="spy-attack-${escapeAttr(report.id)}" ${busy ? "disabled" : ""}>Attack</button>`;
-  return `<div class="spy-actions" data-testid="spy-actions-${escapeAttr(report.id)}">${attack}<button type="button" data-spy-again="${escapeAttr(report.id)}" data-testid="spy-again-${escapeAttr(report.id)}" ${busy ? "disabled" : ""}>Spy again</button><span class="spy-galaxy">View in Galaxy ${fmtCoordsLink(report.targetCoords)}</span></div>`;
+  const message = `<button type="button" data-spy-message="${escapeAttr(report.id)}" data-testid="spy-message-${escapeAttr(report.id)}" ${busy ? "disabled" : ""}>Message</button>`;
+  return `<div class="spy-actions" data-testid="spy-actions-${escapeAttr(report.id)}">${attack}<button type="button" data-spy-again="${escapeAttr(report.id)}" data-testid="spy-again-${escapeAttr(report.id)}" ${busy ? "disabled" : ""}>Spy again</button>${message}<span class="spy-galaxy">View in Galaxy ${fmtCoordsLink(report.targetCoords)}</span></div>`;
 }
 
 function renderReportSubwindow(view: PlayerView, busy = false): string {
@@ -957,7 +993,7 @@ function deleteControl(
   return `<button type="button" class="ghost" data-delete-messages="${id}" data-testid="delete-all-${id}" ${disabled ? "disabled" : ""}>Delete all</button>`;
 }
 
-function commanderMailPanel(busy: boolean): string {
+function commanderMailPanel(view: PlayerView, busy: boolean): string {
   const rows = [...commanderMailRows].sort((a, b) => a.createdAt - b.createdAt);
   const list = rows.length
     ? `<ul class="reports commander-mail-list" data-testid="commander-mail-list">${rows
@@ -971,8 +1007,13 @@ function commanderMailPanel(busy: boolean): string {
         )
         .join("")}</ul>`
     : `<p class="hint" data-testid="commander-mail-empty">No commander mail yet.</p>`;
+  const names = collectCommanderNames(view, view.player.name ?? "");
+  const options = names
+    .map((n) => `<option value="${escapeAttr(n)}"></option>`)
+    .join("");
   return `<form class="commander-mail-compose" data-testid="commander-mail-compose">
-      <label>To <input type="text" maxlength="24" data-mail-to data-testid="commander-mail-to" value="${escapeAttr(mailReplyTo)}" ${busy ? "disabled" : ""} /></label>
+      <label>To <input type="text" maxlength="24" list="commander-mail-suggestions" data-mail-to data-testid="commander-mail-to" value="${escapeAttr(mailReplyTo)}" ${busy ? "disabled" : ""} autocomplete="off" /></label>
+      <datalist id="commander-mail-suggestions" data-testid="commander-mail-suggestions">${options}</datalist>
       <label>Message <textarea maxlength="500" data-mail-body data-testid="commander-mail-body" ${busy ? "disabled" : ""}></textarea></label>
       <button type="button" data-mail-send data-testid="commander-mail-send" ${busy ? "disabled" : ""}>Send</button>
     </form>${list}`;
@@ -1091,7 +1132,7 @@ export function messagesPageHtml(
         <button type="button" class="ghost inbox-filter${messagesTab === "mail" ? " active" : ""}" data-messages-tab="mail" data-testid="messages-tab-mail" aria-pressed="${messagesTab === "mail" ? "true" : "false"}">Mail</button>
       </div>
       ${messagesTab === "mail"
-        ? commanderMailPanel(busy)
+        ? commanderMailPanel(view, busy)
         : `<p class="hint" data-testid="messages-summary">All · Combat · Spy · Alerts — ${fmt(items.length)} item${items.length === 1 ? "" : "s"} (${fmt(combatCount)} combat · ${fmt(spyCount)} spy · ${fmt(alertCount)} alerts${unread > 0 ? ` · ${fmt(unread)} unread` : ""}).</p>
       <div class="inbox-filters" role="tablist" aria-label="Message filters">
         ${filterButton("all", "All", filter)}
