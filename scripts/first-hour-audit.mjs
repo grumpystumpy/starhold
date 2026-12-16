@@ -476,6 +476,10 @@ async function main() {
   if (maxExpedition) {
     throw new Error(`Send max expeditions visible before a resolved expedition: ${maxExpedition}`);
   }
+  const galaxyText = await page.getByTestId("galaxy-panel").innerText();
+  if (/Send max uses the Expedition preset/.test(galaxyText)) {
+    throw new Error("Send max help text visible before a resolved expedition");
+  }
   notes.push({
     kind: "observe",
     where: "galaxy",

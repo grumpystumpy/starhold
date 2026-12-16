@@ -95,7 +95,7 @@ Follow-up: separate starter copy, or an auto-claim, only if old level-0 saves ke
 
 ### B7-70-P7 — Galaxy offers Send max expeditions on the first visit
 
-Status: done. Send max expeditions stays hidden until an expedition has resolved (lifetime counter, a stored report, this period's expedition goal, or a fleet that already has a report). Older views that omit the flag still show the button.
+Status: done. Send max expeditions and its help sentence stay hidden until an expedition has resolved (lifetime counter, a stored report, this period's expedition goal, or a fleet that already has a report). Older views that omit the flag still show both. The scan sentence stays.
 
 Symptom: Look outward opens Galaxy, and that page includes Send max expeditions next to Scan system (probes).
 

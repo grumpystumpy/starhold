@@ -551,11 +551,15 @@ describe("galaxy jump controls", () => {
     } as unknown as PlayerView;
     const hidden = galaxyPanel({ ...base, hasResolvedExpedition: false }, false);
     assert.doesNotMatch(hidden, /data-testid="galaxy-max-expeditions"/);
+    assert.doesNotMatch(hidden, /Send max uses the Expedition preset/);
     assert.match(hidden, /data-testid="galaxy-scan-system"/);
+    assert.match(hidden, /Scan probes every foreign-owned planet/);
     const shown = galaxyPanel({ ...base, hasResolvedExpedition: true }, false);
     assert.match(shown, /data-testid="galaxy-max-expeditions"/);
     assert.match(shown, /Send max expeditions/);
+    assert.match(shown, /Send max uses the Expedition preset and fills free expedition slots/);
     const legacy = galaxyPanel(base, false);
     assert.match(legacy, /data-testid="galaxy-max-expeditions"/);
+    assert.match(legacy, /Send max uses the Expedition preset/);
   });
 });

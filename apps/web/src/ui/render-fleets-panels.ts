@@ -772,7 +772,11 @@ export function galaxyPanel(
           </span>
         </div>
       </div>
-      <p class="hint">Send max uses the Expedition preset and fills free expedition slots from ships in orbit on the selected colony. Scan probes every foreign-owned planet and mini planet in this system.</p>
+      <p class="hint">${
+        view.hasResolvedExpedition === false
+          ? ""
+          : "Send max uses the Expedition preset and fills free expedition slots from ships in orbit on the selected colony. "
+      }Scan probes every foreign-owned planet and mini planet in this system.</p>
       ${markerTools}
       ${galaxyFavoritesListHtml(favorites, busy)}
       <p class="hint galaxy-inactive-legend" data-testid="galaxy-inactive-legend">${galaxyInactivityBadge("i", "galaxy-inactive-legend-i")} inactive 7+ days · ${galaxyInactivityBadge("I", "galaxy-inactive-legend-I")} inactive 28+ days</p>
