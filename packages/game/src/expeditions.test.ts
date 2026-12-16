@@ -40,6 +40,43 @@ function fleetIdThatReturns(arrivesAt: number): string {
   throw new Error("expected a non-black-hole expedition id");
 }
 
+describe("resolved expedition signal", () => {
+  it("stays false on a new colony and turns true from the counter or a stored report", () => {
+    const now = 100_000;
+    const universe = createUniverse("Expedition signal", 1);
+    const { player } = joinUniverse(universe, "Scout", now);
+    const fresh = playerView(universe, player.id, now);
+    assert.equal(fresh.hasResolvedExpedition, false);
+
+    universe.players[player.id]!.achievements = {
+      ...(universe.players[player.id]!.achievements ?? { unlocked: [] }),
+      expeditions: 1,
+    };
+    assert.equal(playerView(universe, player.id, now).hasResolvedExpedition, true);
+
+    universe.players[player.id]!.achievements = {
+      ...(universe.players[player.id]!.achievements ?? { unlocked: [] }),
+      expeditions: 0,
+    };
+    universe.expeditionReports = {
+      old: {
+        id: "old",
+        at: now,
+        missionId: "flt_old",
+        playerId: player.id,
+        targetCoords: { galaxy: 1, system: 1, slot: 16 },
+        kind: "nothing",
+        cargoGained: { metal: 0, crystal: 0, deuterium: 0 },
+        shipsDelta: {},
+        summary: "Empty find.",
+      },
+    };
+    const fromReport = playerView(universe, player.id, now);
+    assert.equal(fromReport.hasResolvedExpedition, true);
+    assert.equal(fromReport.player.id, player.id);
+  });
+});
+
 describe("P2 expeditions", () => {
   it("uses the approved outcome odds and boundaries", () => {
     assert.equal(EXPEDITION_BLACK_HOLE_CHANCE, 0.002);

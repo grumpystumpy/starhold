@@ -1495,6 +1495,11 @@ export interface PlayerView {
   /** Commander tutorial. Always filled by playerView; older clients may omit it. */
   onboarding?: OnboardingView;
   /**
+   * True after one expedition has resolved. Omitted by older responses,
+   * which keep Send max expeditions visible.
+   */
+  hasResolvedExpedition?: boolean;
+  /**
    * What's-new popup for a release this commander has not dismissed.
    * Null when the latest release key is already dismissed. Older responses omit it.
    */

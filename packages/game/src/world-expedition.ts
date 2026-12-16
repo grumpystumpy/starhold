@@ -23,6 +23,7 @@ import {
 } from "./formulas.js";
 import { resolveCombat } from "./formulas-combat.js";
 import { hashSeed } from "./formulas-position.js";
+import { GOALS } from "./data/tuning.js";
 import type {
   CombatReport,
   Coordinates,
@@ -30,6 +31,7 @@ import type {
   ExpeditionReport,
   FleetMission,
   FleetShips,
+  PlayerState,
   Resources,
   ShipId,
   UniverseState,
@@ -708,4 +710,44 @@ export function resolveExpeditionArrival(
   };
   universe.expeditionReports[reportId] = report;
   fleet.reportId = reportId;
+}
+
+/**
+ * True once an expedition has resolved for this commander.
+ * Uses the lifetime counter, a stored report, this period's goal
+ * progress, or a fleet that already has a report. No new save field.
+ */
+export function playerHasResolvedExpedition(
+  player: PlayerState,
+  universe: Pick<UniverseState, "expeditionReports" | "fleets">,
+): boolean {
+  if (Math.floor(player.achievements?.expeditions ?? 0) >= 1) return true;
+  const reports = universe.expeditionReports;
+  if (reports) {
+    for (const report of Object.values(reports)) {
+      if (report?.playerId === player.id) return true;
+    }
+  }
+  const progress = player.goals?.progress;
+  if (progress) {
+    for (const goal of GOALS) {
+      if (goal.metric === "expedition" && Math.floor(progress[goal.id] ?? 0) >= 1) {
+        return true;
+      }
+    }
+  }
+  const fleets = universe.fleets;
+  if (fleets) {
+    for (const fleet of Object.values(fleets)) {
+      if (
+        fleet.ownerPlayerId === player.id &&
+        fleet.mission === "expedition" &&
+        typeof fleet.reportId === "string" &&
+        fleet.reportId.length > 0
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
 }

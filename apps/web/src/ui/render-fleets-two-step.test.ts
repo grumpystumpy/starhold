@@ -204,9 +204,15 @@ describe("fleet send two-step", () => {
     assert.doesNotMatch(empty, /data-testid="fleet-coords"/);
     assert.doesNotMatch(empty, /data-testid="fleet-speed"/);
     assert.doesNotMatch(empty, /data-fleet-count="helioBuoy"/);
-    assert.match(buttonTag(empty, "fleet-next"), /disabled/);
+    assert.match(empty, /data-testid="fleet-count-scout"[^>]*value="1"|value="1"[^>]*data-testid="fleet-count-scout"/);
+    assert.doesNotMatch(buttonTag(empty, "fleet-next"), /disabled/);
     assert.match(buttonTag(empty, "fleet-next"), /type="submit"/);
     assert.match(buttonTag(empty, "fleet-next"), /data-fleet-action="next"/);
+    const cleared = fleetComposer(view(), false, draft({ step: 1, counts: { scout: 0 } }));
+    assert.match(cleared, /data-testid="fleet-count-scout"[^>]*value="0"|value="0"[^>]*data-testid="fleet-count-scout"/);
+    assert.match(buttonTag(cleared, "fleet-next"), /disabled/);
+    const over = fleetComposer(view(), false, draft({ step: 1, counts: { scout: 99 } }));
+    assert.match(over, /data-testid="fleet-count-scout"[^>]*value="5"|value="5"[^>]*data-testid="fleet-count-scout"/);
 
     const armed = fleetComposer(
       view(),
@@ -606,8 +612,11 @@ describe("fleet send two-step", () => {
 
   it("puts the block reason beside Next and Send and clears it when the constraint lifts", () => {
     const empty = fleetComposer(view(), false, draft({ step: 1 }));
-    assert.match(empty, /data-testid="fleet-next-blocked"/);
-    assert.match(empty, /Select at least one ship\./);
+    assert.doesNotMatch(empty, /data-testid="fleet-next-blocked"/);
+    assert.doesNotMatch(buttonTag(empty, "fleet-next"), /disabled/);
+    const zero = fleetComposer(view(), false, draft({ step: 1, counts: { scout: 0 } }));
+    assert.match(zero, /data-testid="fleet-next-blocked"/);
+    assert.match(zero, /Select at least one ship\./);
     const none = fleetComposer(
       { ...view(), planet: { ...view().planet, ships: {} } },
       false,

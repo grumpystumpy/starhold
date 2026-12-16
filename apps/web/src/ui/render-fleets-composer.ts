@@ -12,9 +12,11 @@ import {
   normalizeFleetShips,
   validateSwarmCarry,
   type Coordinates,
+  type FleetShips,
   type MissionType,
   type PlayerView,
   type PresetComposerUnlockContext,
+  type ShipId,
 } from "@starhold/game";
 import { SHIP_ART } from "./assets";
 import { fmt, fmtCoords, fmtCoordsLink, fmtEta } from "./format";
@@ -100,6 +102,31 @@ export function applyManualFleetCoords(
         }
       : null,
   };
+}
+
+function shownFleetCounts(
+  draft: FleetDraft | null,
+  orbitShipIds: ShipId[],
+  haveFor: (id: ShipId) => number,
+  step: FleetStep,
+): Partial<FleetShips> {
+  const counts: Partial<FleetShips> = {};
+  const unset = orbitShipIds.every((id) => {
+    const raw = draft?.counts[id];
+    return raw == null || !Number.isFinite(raw);
+  });
+  const prefillId = step === 1 && unset ? orbitShipIds[0] : undefined;
+  for (const id of orbitShipIds) {
+    const have = haveFor(id);
+    if (id === prefillId) {
+      counts[id] = Math.min(1, Math.max(0, have));
+      continue;
+    }
+    const raw = draft?.counts[id];
+    const n = raw == null || !Number.isFinite(raw) ? 0 : Math.floor(raw);
+    counts[id] = Math.min(have, Math.max(0, n));
+  }
+  return counts;
 }
 
 export function fleetComposer(
@@ -342,12 +369,18 @@ export function fleetComposer(
   const orbitShipIds = WEAKEST_FIRST_SHIPS.filter(
     (id) => (view.planet.ships[id] ?? 0) > 0 && !SHIPS[id].stationary,
   );
+  const composerStep: FleetStep = draft?.step === 2 ? 2 : 1;
+  const shownCounts = shownFleetCounts(
+    draft,
+    orbitShipIds,
+    (id) => view.planet.ships[id] ?? 0,
+    composerStep,
+  );
   const shipInputs = orbitShipIds.length
     ? orbitShipIds
         .map((id) => {
           const have = view.planet.ships[id] ?? 0;
-          const raw = draft?.counts[id] ?? 0;
-          const value = Math.min(have, Math.max(0, raw));
+          const value = shownCounts[id] ?? 0;
           const def = SHIPS[id];
           const tip = infoTooltip({
             title: def.name,
@@ -373,11 +406,7 @@ export function fleetComposer(
   const cargoBlock =
     mission === "transport"
       ? (() => {
-          const counts: FleetDraft["counts"] = {};
-          for (const id of orbitShipIds) {
-            const have = view.planet.ships[id] ?? 0;
-            counts[id] = Math.min(have, Math.max(0, Math.floor(draft?.counts[id] ?? 0)));
-          }
+          const counts: FleetDraft["counts"] = { ...shownCounts };
           const cruiseCargo = flightPreview(view, counts, coordsFromTarget(view, selected), 100, mission);
           const stock = view.planet.resources;
           const stockMetal = Math.floor(stock?.metal ?? 0);
@@ -401,7 +430,7 @@ export function fleetComposer(
         })()
       : "";
 
-  const draftShips = normalizeFleetShips(draft?.counts ?? {});
+  const draftShips = normalizeFleetShips(shownCounts);
   const swarmCheck = validateSwarmCarry(
     draftShips,
     view.player.research.swarmHold ?? 0,
@@ -473,13 +502,12 @@ export function fleetComposer(
   const sampleFuel = sample.fuel ?? 0;
   const vacationOn = isVacationMode(view.player);
   const vacationReason = "Vacation mode is on. New fleets cannot launch.";
-  const step: FleetStep = draft?.step === 2 ? 2 : 1;
+  const step: FleetStep = composerStep;
   const speedPercent = clampFleetSpeed(draft?.speedPercent ?? 100);
-  const selectedShips = orbitShipIds.reduce((sum, id) => {
-    const have = view.planet.ships[id] ?? 0;
-    const raw = draft?.counts[id] ?? 0;
-    return sum + Math.min(have, Math.max(0, Math.floor(raw)));
-  }, 0);
+  const selectedShips = orbitShipIds.reduce(
+    (sum, id) => sum + (shownCounts[id] ?? 0),
+    0,
+  );
   const nextDisabled =
     busy ||
     vacationOn ||
@@ -618,7 +646,7 @@ export function fleetComposer(
     pirateBaseId: draft?.pirateBaseId ?? null,
     alienBaseId: draft?.alienBaseId ?? null,
     mission,
-    counts: { ...(draft?.counts ?? {}) },
+    counts: { ...(draft?.counts ?? {}), ...shownCounts },
     cargo: { ...(draft?.cargo ?? {}) },
     openAcs: draft?.openAcs ?? false,
     acsGroupId: draft?.acsGroupId ?? "",
