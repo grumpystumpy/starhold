@@ -198,7 +198,19 @@ async function main() {
   await page.getByTestId("onboarding-panel").waitFor({ timeout: 15_000 });
 
   const daily = await visibleText(page, "claim-daily");
-  notes.push({ kind: "observe", where: "resource-bar", detail: `daily control: ${daily || "(missing)"}` });
+  const dailyBox = await page.getByTestId("claim-daily").boundingBox();
+  const panelBox = await page.getByTestId("onboarding-panel").boundingBox();
+  const claimBelow = Boolean(
+    dailyBox && panelBox && dailyBox.y >= panelBox.y + panelBox.height - 1,
+  );
+  notes.push({
+    kind: "observe",
+    where: "daily-claim",
+    detail: `label=${daily || "(missing)"} claimTop=${Math.round(dailyBox?.y ?? -1)} panelBottom=${Math.round(panelBox ? panelBox.y + panelBox.height : -1)} belowBriefing=${claimBelow}`,
+  });
+  if (!daily || !claimBelow) {
+    throw new Error(`daily claim is not under the briefing: ${daily || "(missing)"}`);
+  }
 
   const energyClass = await page.getByTestId("res-energy").getAttribute("class");
   const energyText = await page.getByTestId("res-energy").innerText();
@@ -254,21 +266,30 @@ async function main() {
   }
   assertStarterClaimsInView(narrowSteps, "360x740");
   shots.push(await shot(page, "b7-152-phone-360-fold", false));
+  shots.push(await shot(page, "b7-152-phone-360-overview"));
   await page.setViewportSize({ width: 390, height: 844 });
   await resetScroll(page);
 
   const nextGoalCount = await page.getByTestId("next-goal").count();
   const recommendedCount = await page.getByTestId("recommended-next").count();
+  const highlightedAttr = await page.locator(".onboarding-step.is-next").getAttribute("data-testid");
+  const highlighted = (highlightedAttr ?? "").replace("onboarding-step-", "");
   const nextIncomplete = steps.find((step) => step.completed !== "true");
   notes.push({
     kind: "observe",
     where: "competing-next",
-    detail: `one next step: briefing ${nextIncomplete?.id ?? "(none)"} (${nextIncomplete?.title ?? ""}); next-goal=${nextGoalCount}; recommended-next=${recommendedCount}`,
+    detail: `one next step: briefing ${highlighted || "(none)"}; next-goal=${nextGoalCount}; recommended-next=${recommendedCount}`,
   });
   if (nextGoalCount !== 0 || recommendedCount !== 0) {
     throw new Error(
       `competing next hints while the briefing is open (next-goal=${nextGoalCount}, recommended-next=${recommendedCount})`,
     );
+  }
+  if (energyWarning && highlighted !== "solarPlant1") {
+    throw new Error(`energy warning should highlight Solar Array, saw ${highlighted}`);
+  }
+  if (!energyWarning && highlighted !== (nextIncomplete?.id ?? "")) {
+    throw new Error(`highlighted ${highlighted} is not the next step ${nextIncomplete?.id ?? ""}`);
   }
   shots.push(await shot(page, "b7-152-phone-overview-fold", false));
   shots.push(await shot(page, "b7-70-phone-overview-join"));
@@ -451,10 +472,14 @@ async function main() {
   const scanLabel = await visibleText(page, "galaxy-scan-system");
   const maxExpedition = await visibleText(page, "galaxy-max-expeditions");
   const deepSpace = await visibleText(page, "galaxy-deep-space");
+  if (!scanLabel) throw new Error("scan button missing on the first Galaxy visit");
+  if (maxExpedition) {
+    throw new Error(`Send max expeditions visible before a resolved expedition: ${maxExpedition}`);
+  }
   notes.push({
     kind: "observe",
     where: "galaxy",
-    detail: `scan="${scanLabel}" maxExpeditions="${maxExpedition}" deepSpace="${deepSpace.replace(/\s+/g, " ")}"`,
+    detail: `scan="${scanLabel}" maxExpeditions="(hidden)" deepSpace="${deepSpace.replace(/\s+/g, " ")}"`,
   });
   shots.push(await shot(page, "b7-70-phone-galaxy"));
 
@@ -505,6 +530,8 @@ async function main() {
   await page.getByTestId("fleet-back").click();
   await assertNoHorizontalScroll(page, "phone fleet", notes);
   shots.push(await shot(page, "b7-70-phone-fleet"));
+  await page.setViewportSize({ width: 360, height: 740 });
+  shots.push(await shot(page, "b7-152-phone-360-fleet", false));
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await openNav(page, "overview");
@@ -547,11 +574,12 @@ async function main() {
     const sampleCoords = (await samplePage.getByTestId("planet-coords").innerText()).replace(/\s+/g, " ");
     const sampleSteps = await readSteps(samplePage);
     const sampleWarning = sampleSteps.find((step) => step.id === "deutSynth1")?.hints.find((line) => line.includes("Solar Array")) ?? "";
+    const sampleHighlight = await samplePage.locator(".onboarding-step.is-next").getAttribute("data-testid");
     assertStarterClaimsInView(sampleSteps, `sample ${sample} 390x844`);
     notes.push({
       kind: "observe",
       where: `energy-sample-${sample}-before`,
-      detail: `${sampleCoords} | ${sampleEnergy} | warning=${sampleWarning || "(none)"}`,
+      detail: `${sampleCoords} | ${sampleEnergy} | warning=${sampleWarning || "(none)"} | highlight=${sampleHighlight ?? "(none)"}`,
     });
     await samplePage.getByTestId("onboarding-jump-deutSynth1").click();
     await samplePage.getByTestId("upgrade-deutSynth").waitFor({ timeout: 15_000 });

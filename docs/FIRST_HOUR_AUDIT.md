@@ -19,15 +19,15 @@ Join showed `3 / 8 complete` with claim buttons on the three starter steps. Goal
 
 ## Proposals
 
-P1, P2, P3, P6, and P8 are done in the first-hour follow-up. P4, P5, and P7 stay open for Micah. Production, energy, and cost numbers were not changed.
+P1 through P8 are done. Production, energy, and cost numbers were not changed.
 
 ### Done
 
 | Id | What changed |
 | --- | --- |
 | P1 | Phone shell spacing is tighter, and the manual install note hides once the game shell is showing, so the three starter Claim reward buttons fit at 390×844 and 360×740. `claimInView=false` fails the audit. |
-| P2 | While the briefing is open, Overview shows only the highlighted step. `next-goal` stays on Goals. `recommended-next` returns when the briefing is dismissed or finished. |
-| P3 | The Deuterium Extractor step shows "Energy will run short. Raise the Solar Array first." when that build would use more energy than the colony produces. The extractor stays highlighted. |
+| P2 | While the briefing is open, Overview shows only the highlighted step. After dismiss or finish, `next-goal` leads and `recommended-next` appears only when it names a different step. |
+| P3 | The extractor step keeps "Energy will run short. Raise the Solar Array first." When that build would run short, the Solar Array step is the highlighted one. |
 | P6 | A completed Ore Mine, Solar Array, or Crystalizer row omits "Raise … to level 1". A level-0 step still shows that sentence. |
 | P8 | The buildings footer says one construction runs at a time and another can wait in the queue. |
 
@@ -65,7 +65,7 @@ Follow-up: say, on the extractor row or the briefing step, that it draws energy,
 
 ### B7-70-P4 — Fleet Next stays off until a count is typed
 
-Status: open. No behavior change. Prefilling 1 is still an option.
+Status: done. The first hull in orbit is prefilled to 1, so Next is enabled. A count of 0 stays blocked, and a count above the ships in orbit is clamped.
 
 Symptom: hulls in orbit are not enough. Next is disabled until the player types a count.
 
@@ -75,7 +75,7 @@ Follow-up: consider starting the count at 1 for the first hull in orbit. Leave s
 
 ### B7-70-P5 — Daily claim sits above the briefing
 
-Status: open. The button stays. Phone spacing keeps it from pushing the starter claims below the fold.
+Status: done. While the briefing is open the daily claim sits under that panel, not in the resource bar. The claim route is unchanged.
 
 Symptom: the first reward button on the screen is the daily login claim, not the briefing.
 
@@ -95,7 +95,7 @@ Follow-up: separate starter copy, or an auto-claim, only if old level-0 saves ke
 
 ### B7-70-P7 — Galaxy offers Send max expeditions on the first visit
 
-Status: open. No behavior change.
+Status: done. Send max expeditions stays hidden until an expedition has resolved (lifetime counter, a stored report, this period's expedition goal, or a fleet that already has a report). Older views that omit the flag still show the button.
 
 Symptom: Look outward opens Galaxy, and that page includes Send max expeditions next to Scan system (probes).
 

@@ -54,11 +54,12 @@ import {
   type FleetDraft,
 } from "./render-fleets";
 import { alliancesPageHtml, type AlliancePageExtras } from "./render-alliances";
-import { recommendedNext } from "./render-helpers";
+import { recommendedNext, recommendedNextRepeats } from "./render-helpers";
 import { goalsPageHtml } from "./render-goals";
 import { midgameBriefingHtml } from "./render-midgame";
 import { awayRecapHtml } from "./render-away-recap";
-import { onboardingPanelHtml, overviewBriefingOpen } from "./render-onboarding";
+import { onboardingPanelHtml, overviewBriefingOpen, overviewNextGoalHtml } from "./render-onboarding";
+import { dailyClaimButtonHtml } from "./render-shell";
 import { messagesPageHtml } from "./render-messages";
 import { shopPageHtml } from "./render-shop";
 import {
@@ -108,6 +109,16 @@ const MINI_FACILITY_BUILDINGS: BuildingId[] = MINI_BUILDING_ORDER.filter(
   (id) => !MINI_RESOURCE_BUILDINGS.includes(id),
 );
 
+function overviewFollowupHints(view: PlayerView): string {
+  if (overviewBriefingOpen(view)) return "";
+  const suggestion = view.onboarding?.suggestion ?? null;
+  const text = recommendedNext(view);
+  const recommended = suggestion && recommendedNextRepeats(suggestion, text)
+    ? ""
+    : `<p class="hint" data-testid="recommended-next">${escapeHtml(text)}</p>`;
+  return `${overviewNextGoalHtml(view)}${recommended}`;
+}
+
 function overviewPage(view: PlayerView, busy: boolean): string {
   const { planet, economy } = view;
   const pm = economy.positionMult;
@@ -132,6 +143,7 @@ function overviewPage(view: PlayerView, busy: boolean): string {
       <h2>Overview</h2>
       ${awayRecapHtml(view)}
       ${onboardingPanelHtml(view, busy)}
+      ${overviewBriefingOpen(view) ? dailyClaimButtonHtml(view, busy) : ""}
       ${midgameBriefingHtml(view, busy)}
       <div class="overview-missions">
       <p class="hint" data-testid="overview-daily-missions-ready">
@@ -191,7 +203,7 @@ function overviewPage(view: PlayerView, busy: boolean): string {
       </p>
       <h3 class="subhead">Build queues</h3>
       ${overviewQueuesHtml(view)}
-      ${overviewBriefingOpen(view) ? "" : `<p class="hint" data-testid="recommended-next">${escapeHtml(recommendedNext(view))}</p>`}
+      ${overviewFollowupHints(view)}
     </section>
     ${classPanelHtml(view, busy)}`;
 }

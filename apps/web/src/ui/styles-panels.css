@@ -1914,6 +1914,11 @@ code {
   overflow-wrap: anywhere;
 }
 
+.onboarding-panel + .claim-daily {
+  margin: 0.45rem 0 0.15rem;
+  min-height: 2.25rem;
+}
+
 @media (max-width: 640px) {
   .onboarding-panel {
     padding: 0.35rem 0.45rem;

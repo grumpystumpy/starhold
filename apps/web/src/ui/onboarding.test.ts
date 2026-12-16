@@ -215,8 +215,18 @@ describe("onboarding ui", () => {
       false,
       null,
     );
-    assert.doesNotMatch(overviewHidden, /data-testid="next-goal"/);
-    assert.match(overviewHidden, /data-testid="recommended-next"/);
+    assert.match(overviewHidden, /data-testid="next-goal"/);
+    assert.match(overviewHidden, /data-next-goal-id="research:energyTech"/);
+    assert.doesNotMatch(overviewHidden, /data-testid="recommended-next"/);
+
+    const different = overviewView(briefing({ suggestion, dismissed: true }));
+    different.planet.buildings.researchLab = 1;
+    different.planet.buildings.shipyard = 1;
+    different.planet.ships.scout = 1;
+    const both = pageHtml("overview", different, false, null);
+    assert.match(both, /data-testid="next-goal"/);
+    assert.match(both, /data-testid="recommended-next"/);
+    assert.match(both, /browse Galaxy/);
 
     const finished = pageHtml(
       "goals",
@@ -236,8 +246,8 @@ describe("onboarding ui", () => {
       false,
       null,
     );
-    assert.doesNotMatch(finishedOverview, /data-testid="next-goal"/);
-    assert.match(finishedOverview, /data-testid="recommended-next"/);
+    assert.match(finishedOverview, /data-testid="next-goal"/);
+    assert.doesNotMatch(finishedOverview, /data-testid="recommended-next"/);
 
     const bringBack = pageHtml(
       "goals",
@@ -283,6 +293,36 @@ describe("onboarding ui", () => {
     assert.doesNotMatch(exact, /onboarding-energy-hint/);
     const done = pageHtml("overview", withEnergy(40, 40, true), false, null);
     assert.doesNotMatch(done, /onboarding-energy-hint/);
+
+    const startersDone = withEnergy(100, 70);
+    for (const step of startersDone.onboarding?.steps ?? []) {
+      if (step.id === "metalMine1" || step.id === "solarPlant1" || step.id === "crystalMine1") {
+        step.completed = true;
+      }
+    }
+    const leadSolar = pageHtml("overview", startersDone, false, null);
+    const stepTag = (html: string, id: string) => {
+      const at = html.indexOf(`data-testid="onboarding-step-${id}"`);
+      const start = html.lastIndexOf("<li", at);
+      return html.slice(start, html.indexOf(">", at) + 1);
+    };
+    assert.match(stepTag(leadSolar, "solarPlant1"), /is-next/);
+    assert.doesNotMatch(stepTag(leadSolar, "deutSynth1"), /is-next/);
+    assert.match(leadSolar, /data-testid="onboarding-energy-hint"/);
+    const balanced = withEnergy(100, 50);
+    for (const step of balanced.onboarding?.steps ?? []) {
+      if (step.id === "metalMine1" || step.id === "solarPlant1" || step.id === "crystalMine1") {
+        step.completed = true;
+      }
+    }
+    const leadExtractor = pageHtml("overview", balanced, false, null);
+    const extractorTag = (html: string, id: string) => {
+      const at = html.indexOf(`data-testid="onboarding-step-${id}"`);
+      const start = html.lastIndexOf("<li", at);
+      return html.slice(start, html.indexOf(">", at) + 1);
+    };
+    assert.match(extractorTag(leadExtractor, "deutSynth1"), /is-next/);
+    assert.doesNotMatch(extractorTag(leadExtractor, "solarPlant1"), /is-next/);
   });
 
   it("keeps the raise-to-level-1 sentence only while a starter building is still missing", () => {
@@ -341,6 +381,18 @@ describe("onboarding ui", () => {
     );
     assert.match(owned, /Moon Destruction/);
     assert.match(owned, /Mini Planet Destruction/);
+  });
+
+  it("puts the daily claim under the briefing and back in the bar after dismiss", () => {
+    const open = overviewView(briefing());
+    open.dailyLoginAvailable = true;
+    const html = pageHtml("overview", open, false, null);
+    const panelAt = html.indexOf('data-testid="onboarding-panel"');
+    const claimAt = html.indexOf('data-testid="claim-daily"');
+    assert.ok(panelAt >= 0 && claimAt > panelAt);
+    assert.match(html, /Claim daily \+/);
+    const dismissed = pageHtml("overview", overviewView(briefing({ dismissed: true })), false, null);
+    assert.doesNotMatch(dismissed, /data-testid="claim-daily"/);
   });
 
   it("names the hulls a new commander can build", () => {

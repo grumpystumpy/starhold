@@ -24,6 +24,7 @@ import { hrefForPage } from "./router";
 import { session } from "../session";
 import { infoTooltip, storageFillTitle } from "./render-tooltips";
 import { inboxUnreadCount } from "./render-messages";
+import { overviewBriefingOpen } from "./render-onboarding";
 
 export function levelBonusLines(level: number): string[] {
   const b = levelBonuses(level);
@@ -73,10 +74,19 @@ export function levelBonusHelpTooltip(level: number) {
   });
 }
 
+/** Daily login control. Same button in the resource bar or under an open briefing. */
+export function dailyClaimButtonHtml(view: PlayerView, busy: boolean): string {
+  const canClaim = Boolean(view.dailyLoginAvailable) && !busy;
+  const title = `Daily login reward: +${STARSHARDS_DAILY_LOGIN} Starshards, +${fmt(DAILY_LOGIN_METAL)} metal, +${fmt(DAILY_LOGIN_CRYSTAL)} crystal, +${fmt(DAILY_LOGIN_DEUTERIUM)} deut`;
+  const label = view.dailyLoginAvailable
+    ? `Claim daily +${STARSHARDS_DAILY_LOGIN} +res`
+    : "Daily claimed";
+  return `<button type="button" class="ghost claim-daily" data-claim-daily data-testid="claim-daily" title="${escapeAttr(title)}" ${canClaim ? "" : "disabled"}>${label}</button>`;
+}
+
 function resourceBar(view: PlayerView, busy: boolean): string {
   const { planet, economy } = view;
   const shards = view.starshards ?? 0;
-  const canClaim = Boolean(view.dailyLoginAvailable) && !busy;
   const metalTip = infoTooltip({
     title: "Metal",
     lines: [
@@ -132,7 +142,7 @@ function resourceBar(view: PlayerView, busy: boolean): string {
         <span class="res-head"><span class="label">Starshards ${shardsTip.html}</span></span>
         <span class="value" data-testid="starshards-balance">${fmt(shards)}</span>
         <span class="sub">earned in-game</span>
-        <button type="button" class="ghost claim-daily" data-claim-daily data-testid="claim-daily" title="${escapeAttr(`Daily login reward: +${STARSHARDS_DAILY_LOGIN} Starshards, +${fmt(DAILY_LOGIN_METAL)} metal, +${fmt(DAILY_LOGIN_CRYSTAL)} crystal, +${fmt(DAILY_LOGIN_DEUTERIUM)} deut`)}" ${canClaim ? "" : "disabled"}>${view.dailyLoginAvailable ? `Claim daily +${STARSHARDS_DAILY_LOGIN} +res` : "Daily claimed"}</button>
+        ${overviewBriefingOpen(view) ? "" : dailyClaimButtonHtml(view, busy)}
       </div>
     </section>`;
 }

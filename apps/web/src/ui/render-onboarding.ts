@@ -57,13 +57,26 @@ function extractorWouldDeficit(view: PlayerView): boolean {
   return energy.used + use > energy.produced;
 }
 
+/** Highlighted briefing step. Solar Array leads when the extractor would run short. */
+function highlightedStepId(view: PlayerView, briefing: OnboardingView): string {
+  const next = briefing.steps.find((step) => !step.completed);
+  if (
+    next?.id === "deutSynth1" &&
+    extractorWouldDeficit(view) &&
+    briefing.steps.some((step) => step.id === "solarPlant1")
+  ) {
+    return "solarPlant1";
+  }
+  return next?.id ?? "";
+}
+
 function stepList(
   view: PlayerView,
   briefing: OnboardingView,
   busy: boolean,
   steps: OnboardingView["steps"],
 ): string {
-  const nextId = briefing.steps.find((step) => !step.completed)?.id ?? "";
+  const nextId = highlightedStepId(view, briefing);
   return steps.map((step) => {
     const href = hrefForPage(navPageFor(step.targetNavPage), {
       playerId: view.player.id,
@@ -121,6 +134,15 @@ function nextGoalHtml(
     <p class="hint" data-testid="next-goal-rationale">${escapeHtml(suggestion.rationale)}</p>
     <a href="${escapeAttr(href)}" data-nav="${escapeAttr(page)}" data-testid="next-goal-open">Open</a>
   </div>`;
+}
+
+/**
+ * Overview hint after the briefing is dismissed or finished.
+ * Empty while the briefing itself is the lead.
+ */
+export function overviewNextGoalHtml(view: PlayerView): string {
+  if (overviewBriefingOpen(view)) return "";
+  return nextGoalHtml(view, view.onboarding?.suggestion);
 }
 
 /** Full checklist for Overview. Hidden once dismissed or fully claimed. */

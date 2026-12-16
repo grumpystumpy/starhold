@@ -240,6 +240,7 @@ export { pruneSpyReports } from "./world-spy-prune.js";
 export {
   expeditionKindFromRoll,
   expeditionRoll,
+  playerHasResolvedExpedition,
   resolveExpeditionArrival,
 } from "./world-expedition.js";
 export {

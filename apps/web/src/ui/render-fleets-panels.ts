@@ -748,10 +748,14 @@ export function galaxyPanel(
         </div>
         ${scanner.hint}
         <div class="galaxy-actions" data-testid="galaxy-actions">
-          <span class="galaxy-action">
+          ${
+            view.hasResolvedExpedition === false
+              ? ""
+              : `<span class="galaxy-action">
             <button type="button" data-galaxy-max-expeditions data-testid="galaxy-max-expeditions" ${busy ? "disabled" : ""} title="${maxTip.title}">Send max expeditions</button>
             ${maxTip.html}
-          </span>
+          </span>`
+          }
           ${
             galaxy.pirateBase
               ? `<span class="galaxy-action"><button type="button" data-galaxy-attack-pirates="${galaxy.pirateBase.coords.galaxy}:${galaxy.pirateBase.coords.system}:${galaxy.pirateBase.coords.slot}" data-galaxy-pirate-base="${escapeAttr(galaxy.pirateBase.id)}" data-testid="galaxy-attack-pirates" ${busy ? "disabled" : ""}>Attack pirates</button></span>`
