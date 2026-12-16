@@ -101,6 +101,15 @@ const worker = {
     ctx?: { waitUntil(promise: Promise<unknown>): void },
   ): Promise<Response> {
     const url = new URL(request.url);
+    const host = request.headers.get("host") ?? url.hostname;
+    const hostname = host.split(":")[0].toLowerCase();
+    if (hostname === "www.thestarhold.com") {
+      const targetUrl = new URL(request.url);
+      targetUrl.hostname = "thestarhold.com";
+      targetUrl.protocol = "https:";
+      targetUrl.port = "";
+      return Response.redirect(targetUrl.toString(), 308);
+    }
     if (!url.pathname.startsWith("/api")) {
       const asset = await env.ASSETS.fetch(request);
       return withStaticCache(asset, url.pathname);
