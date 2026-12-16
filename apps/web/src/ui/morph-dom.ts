@@ -1,6 +1,7 @@
 /**
- * Update a live subtree from HTML without replacing focused controls
- * or resetting window scroll. Same-shaped trees are patched in place.
+ * Update a live subtree from HTML without dropping focus, typed values,
+ * or window scroll. Same-shaped trees are patched in place. A focused
+ * node is not left beside the copy that replaces it.
  */
 
 import { resyncBuildCounts } from "./render-chrome-rows";
@@ -15,7 +16,7 @@ export const QUANTITY_SELECTOR = [
 ].join(",");
 
 function isFormControl(
-  el: Element,
+  el: Node,
 ): el is HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement {
   return (
     el instanceof HTMLInputElement ||
@@ -29,11 +30,6 @@ function keepValue(el: Element): boolean {
   if (el instanceof HTMLElement && el.dataset.userEdited === "1") return true;
   if (el.matches(QUANTITY_SELECTOR)) return true;
   return false;
-}
-
-function containsFocus(el: Node): boolean {
-  const active = document.activeElement;
-  return active != null && el instanceof Element && el.contains(active);
 }
 
 function nodeKey(el: Element): string | null {
@@ -77,6 +73,9 @@ function syncAttributes(current: Element, next: Element): void {
   for (const name of current.getAttributeNames()) {
     if (nextSet.has(name)) continue;
     if (name === "open" && current.tagName === "DETAILS") continue;
+    // Client-only. The fresh HTML never includes it, and dropping it lets the
+    // next poll wipe a value the commander typed.
+    if (name === "data-user-edited") continue;
     if (
       skipAttr(current, name) &&
       !(inputTypeChanged && name === "value")
@@ -149,6 +148,70 @@ function patchInPlace(current: Node, next: Node): void {
   }
 }
 
+function classNameOf(el: Element): string {
+  return el.getAttribute("class") ?? "";
+}
+
+/** Keyless sibling at the cursor with the same tag and class. */
+function positionalKeyless(cursor: ChildNode | null, next: Element): Element | null {
+  let node: ChildNode | null = cursor;
+  while (node && node.nodeType === Node.TEXT_NODE) node = node.nextSibling;
+  if (!(node instanceof Element)) return null;
+  if (nodeKey(node)) return null;
+  if (node.tagName !== next.tagName) return null;
+  if (classNameOf(node) !== classNameOf(next)) return null;
+  return node;
+}
+
+function adoptMatched(
+  parent: Element,
+  match: Element,
+  next: Element,
+  cursor: ChildNode | null,
+): ChildNode | null {
+  if (sameShape(match, next)) patchInPlace(match, next);
+  else morphElement(match, next);
+  if (match !== cursor) parent.insertBefore(match, cursor);
+  return match.nextSibling;
+}
+
+function eachControl(
+  node: Node,
+  fn: (el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement) => void,
+): void {
+  if (isFormControl(node)) fn(node);
+  if (!(node instanceof Element)) return;
+  for (const el of node.querySelectorAll("input, textarea, select")) {
+    if (isFormControl(el)) fn(el);
+  }
+}
+
+/** Copy typed values onto the replacement before a stale focused subtree is removed. */
+function transplantKeptControls(from: Node, into: ParentNode): void {
+  if (!(from instanceof Element) || !(into instanceof Element)) return;
+  eachControl(from, (el) => {
+    if (!keepValue(el)) return;
+    const selector = focusSelector(el);
+    if (!selector) return;
+    for (const dest of into.querySelectorAll(selector)) {
+      if (dest === el || from.contains(dest) || !isFormControl(dest)) continue;
+      if (el instanceof HTMLElement && dest instanceof HTMLElement && el.dataset.userEdited === "1") {
+        dest.dataset.userEdited = "1";
+      }
+      if (
+        el instanceof HTMLInputElement &&
+        dest instanceof HTMLInputElement &&
+        (el.type === "checkbox" || el.type === "radio")
+      ) {
+        dest.checked = el.checked;
+      } else {
+        dest.value = el.value;
+      }
+      return;
+    }
+  });
+}
+
 function morphChildren(parent: Element, nextParent: Element): void {
   const nextChildren = [...nextParent.childNodes];
   const keyed = new Map<string, Element>();
@@ -161,17 +224,18 @@ function morphChildren(parent: Element, nextParent: Element): void {
   for (const next of nextChildren) {
     if (next instanceof Element) {
       const key = nodeKey(next);
-      const match = key ? keyed.get(key) : undefined;
-      if (match && match.tagName === next.tagName) {
-        if (key) keyed.delete(key);
-        if (sameShape(match, next)) patchInPlace(match, next);
-        else morphElement(match, next);
-        if (match !== cursor) parent.insertBefore(match, cursor);
-        cursor = match.nextSibling;
+      const keyedMatch = key ? keyed.get(key) : undefined;
+      if (key && keyedMatch && keyedMatch.tagName === next.tagName) {
+        keyed.delete(key);
+        cursor = adoptMatched(parent, keyedMatch, next, cursor);
         continue;
       }
-      const created = next.cloneNode(true);
-      parent.insertBefore(created, cursor);
+      const positional = key ? null : positionalKeyless(cursor, next);
+      if (positional) {
+        cursor = adoptMatched(parent, positional, next, cursor);
+        continue;
+      }
+      parent.insertBefore(next.cloneNode(true), cursor);
       continue;
     }
     if (
@@ -189,10 +253,7 @@ function morphChildren(parent: Element, nextParent: Element): void {
   }
   while (cursor) {
     const next = cursor.nextSibling;
-    if (containsFocus(cursor)) {
-      cursor = next;
-      continue;
-    }
+    transplantKeptControls(cursor, parent);
     cursor.remove();
     cursor = next;
   }
@@ -200,8 +261,9 @@ function morphChildren(parent: Element, nextParent: Element): void {
 
 function morphElement(current: Element, next: Element): void {
   if (current.tagName !== next.tagName) {
-    if (containsFocus(current)) return;
-    current.replaceWith(next.cloneNode(true));
+    const replacement = next.cloneNode(true);
+    if (replacement instanceof Element) transplantKeptControls(current, replacement);
+    current.replaceWith(replacement);
     return;
   }
   syncAttributes(current, next);
@@ -219,6 +281,9 @@ function focusSelector(el: Element): string | null {
 export function morphHtml(host: Element, html: string): void {
   const scrollX = window.scrollX;
   const scrollY = window.scrollY;
+  const app = document.querySelector("#app");
+  const appTop = app instanceof HTMLElement ? app.scrollTop : 0;
+  const hostTop = host instanceof HTMLElement ? host.scrollTop : 0;
   const active = document.activeElement;
   const selector =
     active instanceof Element && host.contains(active) ? focusSelector(active) : null;
@@ -278,5 +343,7 @@ export function morphHtml(host: Element, html: string): void {
   if (window.scrollX !== scrollX || window.scrollY !== scrollY) {
     window.scrollTo(scrollX, scrollY);
   }
+  if (app instanceof HTMLElement && app.scrollTop !== appTop) app.scrollTop = appTop;
+  if (host instanceof HTMLElement && host.scrollTop !== hostTop) host.scrollTop = hostTop;
   resyncBuildCounts(host);
 }
