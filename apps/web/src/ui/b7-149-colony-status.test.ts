@@ -169,7 +169,7 @@ describe("B7-149 colony list status", () => {
     assert.match(html, /Scan inbound/);
     assert.match(html, /Luna · Moon/);
     assert.match(html, /Drift · Mini/);
-    assert.match(html, / · building · ATTACK/);
+    assert.match(html, / · idle · ATTACK/);  // build queue empty → idle even with defense queue
     assert.match(html, / · ATTACK/);
     const dropdown = html.slice(html.indexOf('data-testid="planet-dropdown"'), html.indexOf("</select>"));
     assert.doesNotMatch(dropdown, /data-eta-until/);
@@ -199,7 +199,7 @@ describe("B7-149 colony list status", () => {
       [fleet({ targetPlanetId: moon.id })],
     );
     assert.match(option, / · Moon/);
-    assert.match(option, / · building · ATTACK/);
+    assert.match(option, / · idle · ATTACK/);  // build empty
     assert.doesNotMatch(option, /\d+m /);
   });
 
@@ -231,8 +231,8 @@ describe("B7-149 colony list status", () => {
       ),
       true,
     );
-    assert.equal(status.innerHTML, "");
-    assert.doesNotMatch(option.textContent, /ATTACK/);
+    assert.match(status.innerHTML, /idle-marker/);  // empty build queue shows Idle
+    assert.match(option.textContent, / · idle/);  // idle marker in dropdown
 
     home.buildQueueHead = { buildingId: "metalMine", targetLevel: 5, completesAt: view.now + 90_000 };
     view.hostileInbound = [fleet({ targetPlanetId: home.id, arrivesAt: view.now + 120_000 })];
