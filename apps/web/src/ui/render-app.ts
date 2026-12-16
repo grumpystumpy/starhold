@@ -10,6 +10,7 @@ import {
   syncCommanderDossier,
 } from "./commander-dossier";
 import { syncVacationBanner, syncWhatsNewPopup } from "./render-shell";
+import { applyGalaxySpotlight, closeQuickJump, syncQuickJump } from "./quick-jump";
 import { renderJoin, reconnectScreenHtml } from "./render-chrome";
 import { creditsPageHtml } from "./render-credits";
 import {
@@ -74,6 +75,7 @@ export function renderApp(
   if (!state.view) {
     forgetSoundBaseline();
     closeCommanderDossier();
+    closeQuickJump();
     stopEventsCountdown();
     syncBackdrop(false, state.activePage);
     if (session.accountMenu === "credits") {
@@ -134,6 +136,8 @@ export function renderApp(
     }
     startCountdownTick();
     syncCommanderDossier(root, state.view);
+    syncQuickJump(root, state.view);
+    applyGalaxySpotlight(root, state.view, state.activePage);
     finishPwaChrome();
     return;
   }
@@ -151,6 +155,8 @@ export function renderApp(
   }
   startCountdownTick();
   syncCommanderDossier(root, state.view);
+  syncQuickJump(root, state.view);
+  applyGalaxySpotlight(root, state.view, state.activePage);
   finishPwaChrome();
 }
 

@@ -107,6 +107,7 @@ export function navigateTo(
   page: NavPage,
   opts: { replace?: boolean } = {},
 ): void {
+  beforeNavigate?.();
   let leftAccountMenu = false;
   if (session.accountMenu) {
     leftAccountMenu = true;
@@ -179,10 +180,16 @@ export function navigateShopTab(tab: ShopTab): void {
 }
 
 let onPageChange: ((page: NavPage) => void) | null = null;
+let beforeNavigate: (() => void) | null = null;
 
 /** Fired after a real page change so the poll can fetch that page's slice. */
 export function setOnPageChange(fn: ((page: NavPage) => void) | null): void {
   onPageChange = fn;
+}
+
+/** Close transient chrome (quick jump) before a navigation repaint. */
+export function setBeforeNavigate(fn: (() => void) | null): void {
+  beforeNavigate = fn;
 }
 
 let popBound = false;

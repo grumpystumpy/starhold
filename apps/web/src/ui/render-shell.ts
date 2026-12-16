@@ -25,6 +25,7 @@ import { session } from "../session";
 import { infoTooltip, storageFillTitle } from "./render-tooltips";
 import { inboxUnreadCount } from "./render-messages";
 import { overviewBriefingOpen } from "./render-onboarding";
+import { quickJumpChromeHtml } from "./quick-jump";
 
 export function levelBonusLines(level: number): string[] {
   const b = levelBonuses(level);
@@ -438,6 +439,7 @@ export function shellHtml(
             <span class="xp-text">${fmt(progress.xp)} / ${fmt(progress.xpToNext)}</span>
           </div>
         </div>
+        ${quickJumpChromeHtml(view)}
       </header>
       ${vacationBannerHtml(view)}
       <div data-flash-slot>${flashHtml(state.error, state.notice)}</div>
