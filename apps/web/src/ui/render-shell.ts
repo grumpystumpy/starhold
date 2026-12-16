@@ -91,7 +91,7 @@ function resourceBar(view: PlayerView, busy: boolean, activePage: NavPage): stri
     title: "Metal",
     lines: [
       "Primary build and hull material.",
-      "Hover/tap the bar for live storage fill (amount / cap / rate).",
+      "Tap the number for the exact stock, cap, and hourly income.",
     ],
     testId: "res-tip-metal",
   });
@@ -99,7 +99,7 @@ function resourceBar(view: PlayerView, busy: boolean, activePage: NavPage): stri
     title: "Crystal",
     lines: [
       "Used for research, electronics, and advanced hulls.",
-      "Hover/tap the bar for live storage fill (amount / cap / rate).",
+      "Tap the number for the exact stock, cap, and hourly income.",
     ],
     testId: "res-tip-crystal",
   });
@@ -107,7 +107,7 @@ function resourceBar(view: PlayerView, busy: boolean, activePage: NavPage): stri
     title: "Deuterium",
     lines: [
       "Fuel for fleets and some facilities.",
-      "Hover/tap the bar for live storage fill (amount / cap / rate).",
+      "Tap the number for the exact stock, cap, and hourly income.",
     ],
     testId: "res-tip-deuterium",
   });

@@ -63,6 +63,33 @@ export function syncChangedInputTypeValue(
   }
 }
 
+function rootNode(node: Node): ParentNode | null {
+  let current: Node | null = node;
+  while (current.parentNode) current = current.parentNode;
+  if ("querySelector" in current && typeof current.querySelector === "function") {
+    return current as ParentNode;
+  }
+  return null;
+}
+
+/** Fresh HTML renders the rename box closed. Keep the pencil expanded while that details stays open. */
+function keepControlledDetailsOpen(current: Element): boolean {
+  if (current.getAttribute("aria-expanded") !== "true") return false;
+  const id = current.getAttribute("aria-controls");
+  if (!id || !/^[A-Za-z][\w-]*$/.test(id)) return false;
+  const root = rootNode(current);
+  const controlled = root?.querySelector(`#${CSS.escape(id)}`);
+  if (!(controlled instanceof Element)) return false;
+  let node: Node | null = controlled;
+  while (node) {
+    if (node instanceof Element && node.tagName === "DETAILS" && node.hasAttribute("open")) {
+      return true;
+    }
+    node = node.parentNode;
+  }
+  return false;
+}
+
 function syncAttributes(current: Element, next: Element): void {
   const inputTypeChanged =
     current instanceof HTMLInputElement &&
@@ -76,6 +103,7 @@ function syncAttributes(current: Element, next: Element): void {
     // Client-only. The fresh HTML never includes it, and dropping it lets the
     // next poll wipe a value the commander typed.
     if (name === "data-user-edited") continue;
+    if (name === "aria-expanded" && keepControlledDetailsOpen(current)) continue;
     if (
       skipAttr(current, name) &&
       !(inputTypeChanged && name === "value")
@@ -87,6 +115,7 @@ function syncAttributes(current: Element, next: Element): void {
       skipAttr(current, name) &&
       !(inputTypeChanged && name === "value")
     ) continue;
+    if (name === "aria-expanded" && keepControlledDetailsOpen(current)) continue;
     const value = next.getAttribute(name);
     if (value != null && current.getAttribute(name) !== value) {
       current.setAttribute(name, value);

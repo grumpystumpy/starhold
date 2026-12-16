@@ -128,6 +128,11 @@ function overviewPage(view: PlayerView, busy: boolean): string {
   const solarTemp = economy.energy.solarTempFactor ?? 1;
   const title = view.player.cosmetics?.activeTitle?.trim() ?? "";
   const skin = view.player.cosmetics?.activePlanetSkinId ?? "";
+  const nameSuffix = planet.flags?.mini
+    ? " · Mini"
+    : planet.kind === "moon"
+      ? " · Moon"
+      : "";
   const readyDailyMissions = (view.goals ?? []).filter(
     (g) => g.cadence === "daily" && !g.claimed && g.progress >= g.target,
   ).length;
@@ -173,22 +178,18 @@ function overviewPage(view: PlayerView, busy: boolean): string {
         <div>
           <p class="overview-commander" data-testid="commander-name">${escapeHtml(view.player.name)}</p>
           <p class="active-title" data-testid="active-title"${title ? "" : " hidden"}>${escapeHtml(title)}</p>
-          <p class="overview-name" data-testid="overview-planet-name">${escapeHtml(planet.name)}${planet.flags?.mini ? " · Mini" : planet.kind === "moon" ? " · Moon" : ""}</p>
+          <div class="overview-name-row">
+            <p class="overview-name" data-testid="overview-planet-name">${escapeHtml(planet.name)}${nameSuffix}</p>
+            ${planetRenamePencilHtml()}
+          </div>
+          ${planetRenameHtml(planet.name, busy)}
+          ${abandonColonyHtml(view, busy)}
           <p class="coords">${fmtCoordsLink(planet.coords)}</p>
           <p class="hint" data-testid="planet-fields">Fields ${fmt(economy.fields.used)} / ${fmt(economy.fields.cap)} · ${fmt(economy.fields.remaining)} free${loomBonus > 0 ? ` · Land Reclamation +${fmt(loomBonus)}` : ""}</p>
           <p class="hint" data-testid="planet-temperature">Temp ${fmt(tempK)} K · solar ×${solarTemp.toFixed(2)}${helio > 0 ? ` · Solar Relay Satellite +${fmt(helio)}` : ""}</p>
         </div>
       </div>
       ${empireOverviewHtml(view, busy)}
-      <form class="planet-rename" id="planet-rename-form" data-testid="planet-rename-form">
-        <label for="planet-rename-input">Rename colony</label>
-        <div class="planet-rename-row">
-          <input id="planet-rename-input" name="planetName" type="text" maxlength="${PLANET_NAME_MAX_LEN}" minlength="2" value="${escapeAttr(planet.name)}" data-testid="planet-rename-input" ${busy ? "disabled" : ""} />
-          <button type="submit" data-testid="planet-rename-btn" ${busy ? "disabled" : ""}>Rename</button>
-        </div>
-        <p class="hint">${PLANET_NAME_MAX_LEN} chars max · letters, numbers, spaces</p>
-      </form>
-      ${abandonColonyHtml(view, busy)}
       <p class="hint" data-testid="position-mult" title="Position production multipliers for this slot">
         Position × metal ${pm.metal.toFixed(2)} · crystal ${pm.crystal.toFixed(2)} · deut ${pm.deuterium.toFixed(2)} · energy ${pm.energy.toFixed(2)}
         ${infoTooltip({
@@ -206,6 +207,25 @@ function overviewPage(view: PlayerView, busy: boolean): string {
       ${overviewFollowupHints(view)}
     </section>
     ${classPanelHtml(view, busy)}`;
+}
+
+function planetRenamePencilHtml(): string {
+  return `<button type="button" class="planet-rename-pencil" data-testid="planet-rename-pencil" aria-label="Rename colony" aria-expanded="false" aria-controls="planet-rename-form"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm2.92 2.83H5v-.92l9.06-9.06.92.92-9.06 9.06zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button>`;
+}
+
+function planetRenameHtml(name: string, busy: boolean): string {
+  const disabled = busy ? "disabled" : "";
+  return `<details class="planet-rename-details" data-testid="planet-rename-details">
+      <summary class="planet-rename-summary" tabindex="-1" aria-hidden="true">Rename colony</summary>
+      <form class="planet-rename" id="planet-rename-form" data-testid="planet-rename-form">
+        <label for="planet-rename-input">Rename colony</label>
+        <div class="planet-rename-row">
+          <input id="planet-rename-input" name="planetName" type="text" maxlength="${PLANET_NAME_MAX_LEN}" minlength="2" value="${escapeAttr(name)}" data-testid="planet-rename-input" ${disabled} />
+          <button type="submit" data-testid="planet-rename-btn" ${disabled}>Rename</button>
+        </div>
+        <p class="hint">${PLANET_NAME_MAX_LEN} chars max · letters, numbers, spaces</p>
+      </form>
+    </details>`;
 }
 
 function empireOverviewHtml(view: PlayerView, busy: boolean): string {
