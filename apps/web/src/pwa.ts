@@ -6,6 +6,7 @@ import {
   mayApplyAppUpdate,
   renderPwaChrome,
   serviceWorkerUpdateReady,
+  shouldParkInstallBelowJoinHero,
   shouldRegisterServiceWorker,
   type OfflinePhase,
   type PwaView,
@@ -45,7 +46,39 @@ function viewOf(doc: Document, win: Window): PwaView {
 function paint(doc: Document, win: Window): void {
   const host = doc.getElementById("pwa-chrome");
   if (!host) return;
+  const slot = doc.getElementById("join-install-slot");
+  // A note parked under the title is outside #pwa-chrome. Drop it before
+  // rewriting so dismiss cannot leave a second banner behind.
+  slot?.replaceChildren();
   host.innerHTML = renderPwaChrome(viewOf(doc, win));
+  const install = host.querySelector("[data-testid='pwa-install']");
+  if (!install || !slot) return;
+  if (!shouldParkInstallBelowJoinHero(win.matchMedia("(max-width: 640px)").matches, true)) return;
+  slot.appendChild(install);
+}
+
+/** Put the install note back in the right place after a join-screen re-render. */
+export function syncPwaChrome(doc: Document = document, win: Window = window): void {
+  const host = doc.getElementById("pwa-chrome");
+  if (!host) return;
+  const view = viewOf(doc, win);
+  const slot = doc.getElementById("join-install-slot");
+  const park = shouldParkInstallBelowJoinHero(
+    win.matchMedia("(max-width: 640px)").matches,
+    slot != null,
+  );
+  const nodes = doc.querySelectorAll("[data-testid='pwa-install']");
+  if (view.kind === "hidden") {
+    if (nodes.length === 0) return;
+    paint(doc, win);
+    return;
+  }
+  if (nodes.length === 1) {
+    const node = nodes[0];
+    if (park && slot?.contains(node)) return;
+    if (!park && host.contains(node)) return;
+  }
+  paint(doc, win);
 }
 
 function onClick(event: Event, doc: Document, win: Window): void {
@@ -136,6 +169,8 @@ export function startPwa(doc: Document = document, win: Window = window): void {
   });
   doc.addEventListener("click", (event) => onClick(event, doc, win));
   paint(doc, win);
+  const narrow = win.matchMedia("(max-width: 640px)");
+  narrow.addEventListener("change", () => paint(doc, win));
   if (!shouldRegisterServiceWorker(moduleSrc(doc))) return;
   if (!("serviceWorker" in win.navigator)) return;
   void win.navigator.serviceWorker

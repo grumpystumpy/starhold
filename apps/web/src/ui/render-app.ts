@@ -26,6 +26,12 @@ import {
   stopEventsCountdown,
   watchFleetLaunches,
 } from "./render-events";
+import { syncPwaChrome } from "../pwa";
+
+function finishPwaChrome(): void {
+  if (typeof document === "undefined") return;
+  syncPwaChrome(document, window);
+}
 
 /**
  * Render UI. Interactive actions are handled by event delegation in main.ts
@@ -72,13 +78,16 @@ export function renderApp(
     syncBackdrop(false, state.activePage);
     if (session.accountMenu === "credits") {
       root.innerHTML = `<main class="join-sky" data-testid="credits-standalone">${creditsPageHtml()}</main>`;
+      finishPwaChrome();
       return;
     }
     if (session.holdJoin) {
       root.innerHTML = reconnectScreenHtml(state);
+      finishPwaChrome();
       return;
     }
     renderJoin(root, state);
+    finishPwaChrome();
     return;
   }
 
@@ -127,6 +136,7 @@ export function renderApp(
     }
     startCountdownTick();
     syncCommanderDossier(root, state.view);
+    finishPwaChrome();
     return;
   }
 
@@ -143,6 +153,7 @@ export function renderApp(
   }
   startCountdownTick();
   syncCommanderDossier(root, state.view);
+  finishPwaChrome();
 }
 
 export function fleetDraftForPage(

@@ -312,9 +312,10 @@ export function joinScreenHtml(state: JoinScreenState): string {
       <img class="thumb thumb-hero" src="${PLANET_ART.rocky}" alt="Rocky world" width="72" height="72" />
       <div>
         <h1 class="brand">Starhold</h1>
-        <p class="tagline">Mine the crust, raise the yard, launch hulls — and raid rival colonies. One shared universe — open another tab for attacking another rival.</p>
+        <p class="tagline">Mine the crust, raise the yard, launch hulls — and raid rival colonies.</p>
       </div>
     </header>
+    <div id="join-install-slot" data-testid="join-install-slot"></div>
     <div data-flash-slot>${flashHtml(state.error, state.notice)}</div>
     <section class="join-panel">
       ${accountLine}
@@ -347,6 +348,7 @@ export function reconnectScreenHtml(state: {
         <p class="tagline">Reconnecting to the universe…</p>
       </div>
     </header>
+    <div id="join-install-slot" data-testid="join-install-slot"></div>
     <div data-flash-slot>${flashHtml(state.error, null)}</div>
     <section class="join-panel" data-testid="reconnect">
       <p>Couldn't sign in — try again</p>
