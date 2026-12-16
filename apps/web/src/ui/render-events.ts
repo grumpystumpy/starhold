@@ -103,7 +103,11 @@ function renderCoordLink(c: { galaxy: number; system: number; slot: number } | s
 }
 
 /** Compact boss status for the fleet-events strip. Empty when no boss is tracked. */
-export function pirateBossEventCard(view: PlayerView, now = view.now): string {
+export function pirateBossEventCard(
+  view: PlayerView,
+  now = view.now,
+  options?: { includeRaid?: boolean; busy?: boolean },
+): string {
   const boss = view.pirateBoss;
   if (!boss) return "";
   const active = boss.activeUntil != null;
@@ -120,11 +124,24 @@ export function pirateBossEventCard(view: PlayerView, now = view.now): string {
     active && boss.projectedSpawnAt != null
       ? `<p class="hint" data-testid="pirate-boss-event-next">Next spawn ${formatBossCountdown(boss.projectedSpawnAt, now)}</p>`
       : "";
-  return `<section class="pirate-boss-card" data-testid="pirate-boss-event-card" aria-label="Seasonal pirate boss"><p><strong>Pirate mothership</strong>${flavor} · ${active ? "Active" : "Cooldown"}${when} · ${fmtCoordsLink(boss.coords)} · ${fmt(boss.hpPct)}% hull</p><p class="hint" data-testid="pirate-boss-event-me">You ${fmtCompact(boss.myDamage)} · ${rank}</p>${next}${bossDamageCallout(view)}</section>`;
+  const coords = `${boss.coords.galaxy}:${boss.coords.system}:${boss.coords.slot}`;
+  const raid =
+    options?.includeRaid && active
+      ? `<button type="button" data-galaxy-attack-pirates="${coords}" data-galaxy-pirate-base="${escapeAttr(boss.id)}" data-testid="galaxy-raid-boss"${options.busy ? " disabled" : ""}>Raid boss</button>`
+      : "";
+  return `<section class="pirate-boss-card" data-testid="pirate-boss-event-card" aria-label="Seasonal pirate boss"><p><strong>Pirate mothership</strong>${flavor} · ${active ? "Active" : "Cooldown"}${when} · ${fmtCoordsLink(boss.coords)} · ${fmt(boss.hpPct)}% hull</p><p class="hint" data-testid="pirate-boss-event-me">You ${fmtCompact(boss.myDamage)} · ${rank}</p>${next}${bossDamageCallout(view)}${raid}</section>`;
 }
 
-export function eventsBannerHtml(view: PlayerView, now = Date.now()): string {
-  const card = pirateBossEventCard(view, now);
+export function eventsBannerHtml(
+  view: PlayerView,
+  now = Date.now(),
+  page?: string,
+  busy = false,
+): string {
+  // Galaxy keeps this card and puts Raid boss on it. The in-panel banner is
+  // not rendered, so an active mothership is one notice. Cooldown has no button.
+  const includeRaid = page === "galaxy" && view.pirateBoss?.activeUntil != null;
+  const card = pirateBossEventCard(view, now, { includeRaid, busy });
   const rows = eventRows(view);
   if (rows.length === 0) return card;
 

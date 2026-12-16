@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { PlayerView } from "@starhold/game";
 import { galaxyPanel } from "./render-fleets-panels";
+import { eventsBannerHtml } from "./render-events";
 import { session } from "../session";
 import { syncScannerOverlayFromPlanet } from "../main-actions-session";
 import { pageHtml } from "./render-pages";
@@ -134,6 +135,14 @@ describe("galaxy page rendering", () => {
     assert.match(html, /data-testid="galaxy-spy-2"/);
     assert.match(html, /data-testid="galaxy-attack-2"/);
     assert.match(html, /data-testid="galaxy-preset-raid-2"/);
+    assert.match(
+      html,
+      /data-galaxy-spy="2" data-testid="galaxy-spy-2"[^>]*aria-label="Spy"[^>]*>[\s\S]*?<span class="galaxy-action-label">Spy<\/span>/,
+    );
+    assert.match(
+      html,
+      /data-testid="galaxy-attack-2"[^>]*aria-label="Attack"[^>]*>[\s\S]*?data-testid="galaxy-preset-raid-2"[\s\S]*?<span class="galaxy-action-label">Attack<\/span>/,
+    );
     assert.match(html, /class="[^"]*galaxy-slot-empty[^"]*"[^>]*data-testid="galaxy-slot-3"/);
     assert.match(html, /data-testid="galaxy-colonize-3"/);
     assert.match(html, /3\.4K pts/);
@@ -389,6 +398,8 @@ describe("galaxy page rendering", () => {
     const view = {
       galaxy: { galaxy: 1, system: 1, slots: [], minis: [], asteroids: [] },
       player: { id: "p1" },
+      fleets: [],
+      hostileInbound: [],
       now: 1_700_000_000_000,
       pirateBoss: {
         id: "boss-9",
@@ -405,16 +416,25 @@ describe("galaxy page rendering", () => {
         top: [],
       },
     } as unknown as PlayerView;
-    const html = pageHtml("galaxy", view, false, null);
-    assert.match(html, /data-testid="galaxy-boss-banner"/);
-    assert.match(html, /data-testid="galaxy-raid-boss"/);
+    const html =
+      eventsBannerHtml(view, view.now, "galaxy") + pageHtml("galaxy", view, false, null);
+    assert.doesNotMatch(html, /data-testid="galaxy-boss-banner"/);
+    assert.equal((html.match(/data-testid="pirate-boss-event-card"/g) ?? []).length, 1);
+    assert.equal((html.match(/data-testid="galaxy-raid-boss"/g) ?? []).length, 1);
     assert.match(html, /data-galaxy-attack-pirates="4:12:6"/);
     assert.match(html, /data-galaxy-pirate-base="boss-9"/);
     assert.match(html, /64% hull/);
     assert.match(html, />Raid boss</);
     assert.match(html, /November Veil Hunt/);
-    assert.match(html, /window ends in 1d 0h/);
-    assert.match(html, /next spawn 8d 0h/);
+    assert.match(html, /ends in 1d 0h/);
+    assert.match(html, /Next spawn 8d 0h/);
+    const overviewCard = eventsBannerHtml(view, view.now, "overview");
+    assert.match(overviewCard, /data-testid="pirate-boss-event-card"/);
+    assert.doesNotMatch(overviewCard, /data-testid="galaxy-raid-boss"/);
+    assert.match(
+      eventsBannerHtml(view, view.now, "galaxy", true),
+      /data-testid="galaxy-raid-boss" disabled/,
+    );
 
     view.pirateBoss = {
       ...view.pirateBoss!,
@@ -422,8 +442,67 @@ describe("galaxy page rendering", () => {
       nextSpawnAt: 1_700_086_400_000,
       hpPct: 0,
     };
-    const cooling = pageHtml("galaxy", view, false, null);
+    const cooling =
+      eventsBannerHtml(view, view.now, "galaxy") + pageHtml("galaxy", view, false, null);
     assert.doesNotMatch(cooling, /galaxy-boss-banner/);
+    assert.doesNotMatch(cooling, /data-testid="galaxy-raid-boss"/);
+    assert.match(cooling, /data-testid="pirate-boss-event-card"/);
+    assert.match(cooling, /Cooldown/);
+  });
+
+  it("shows one mothership notice on Galaxy and keeps the top card on other pages", () => {
+    const view = {
+      galaxy: { galaxy: 1, system: 1, slots: [], minis: [], asteroids: [] },
+      player: { id: "p1" },
+      fleets: [],
+      hostileInbound: [],
+      now: 1_700_000_000_000,
+      pirateBoss: {
+        id: "boss-9",
+        coords: { galaxy: 4, system: 12, slot: 6 },
+        shipsLeft: 25,
+        hpPct: 64,
+        activeUntil: 1_700_086_400_000,
+        projectedSpawnAt: 1_700_000_000_000 + 8 * 86_400_000,
+        flavorTitle: "November Veil Hunt",
+        myDamage: 10,
+        myRank: 3,
+        totalDamage: 100,
+        myTier: "participant",
+        top: [],
+      },
+    } as unknown as PlayerView;
+
+    const galaxy =
+      eventsBannerHtml(view, view.now, "galaxy") + pageHtml("galaxy", view, false, null);
+    assert.equal((galaxy.match(/data-testid="galaxy-boss-banner"/g) ?? []).length, 0);
+    assert.equal((galaxy.match(/data-testid="pirate-boss-event-card"/g) ?? []).length, 1);
+    assert.equal((galaxy.match(/data-testid="galaxy-raid-boss"/g) ?? []).length, 1);
+    assert.match(galaxy, /data-galaxy-attack-pirates="4:12:6"/);
+    assert.match(galaxy, /data-galaxy-pirate-base="boss-9"/);
+    assert.match(galaxy, />Raid boss</);
+
+    const overview = eventsBannerHtml(view, view.now, "overview");
+    assert.match(overview, /data-testid="pirate-boss-event-card"/);
+    assert.match(overview, /Pirate mothership/);
+    assert.doesNotMatch(overview, /data-testid="galaxy-boss-banner"/);
+    assert.doesNotMatch(overview, /data-testid="galaxy-raid-boss"/);
+
+    const coolingView = {
+      ...view,
+      pirateBoss: {
+        ...view.pirateBoss!,
+        activeUntil: undefined,
+        nextSpawnAt: 1_700_086_400_000,
+      },
+    } as unknown as PlayerView;
+    const cooling =
+      eventsBannerHtml(coolingView, coolingView.now, "galaxy") +
+      pageHtml("galaxy", coolingView, false, null);
+    assert.doesNotMatch(cooling, /galaxy-boss-banner/);
+    assert.doesNotMatch(cooling, /data-testid="galaxy-raid-boss"/);
+    assert.match(cooling, /data-testid="pirate-boss-event-card"/);
+    assert.match(cooling, /Cooldown/);
   });
 
   it("shows i and I beside inactive names, with a legend and tooltip", () => {
@@ -771,7 +850,14 @@ describe("system scanner range overlay", () => {
       },
     } as unknown as PlayerView;
     const hereHtml = pageHtml("galaxy", here, false, null);
-    assert.match(hereHtml, /data-testid="galaxy-boss-banner"/);
+    const hereColumn = eventsBannerHtml(
+      { ...here, fleets: [], hostileInbound: [] },
+      now,
+      "galaxy",
+    ) + hereHtml;
+    assert.doesNotMatch(hereColumn, /data-testid="galaxy-boss-banner"/);
+    assert.match(hereColumn, /data-testid="pirate-boss-event-card"/);
+    assert.match(hereColumn, /data-testid="galaxy-raid-boss"/);
     assert.match(hereHtml, /data-testid="galaxy-event-banner"/);
     assert.doesNotMatch(hereHtml, /data-testid="galaxy-event-elsewhere"/);
     assert.match(hereHtml, /Meteor shower in galaxy 4/);
