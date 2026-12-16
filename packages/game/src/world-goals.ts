@@ -90,11 +90,13 @@ function rollCadence(board: PlayerGoalState, cadence: GoalCadence): void {
   const drop = new Set(goalsInCadence(cadence).map((goal) => goal.id));
   for (const id of drop) delete board.progress[id];
   board.claimed = board.claimed.filter((id) => !drop.has(id));
+  if (cadence === "daily") delete board.dailyChestClaimed;
 }
 
 /**
  * Align the player's board with the UTC day and week.
  * Stale cadence counters are cleared. Other cadence progress is kept.
+ * A new day also clears daily chest claims. A week roll does not.
  * A save with no weekly key starts the open week at zero and does not
  * clear the daily board.
  */

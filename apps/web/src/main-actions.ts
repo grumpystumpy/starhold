@@ -56,7 +56,9 @@ export {
   GALAXY_SPY_PROBES,
 } from "./main-actions-fleet.js";
 export {
+  doClaimAllRewards,
   doClaimDaily,
+  doClaimDailyChest,
   doClaimGoal,
   doClaimOnboarding,
   doDismissMidgameBriefing,
