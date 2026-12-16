@@ -291,6 +291,15 @@ button.ghost {
   display: none;
 }
 
+/* Phone join screen parks the install note in this slot, under the title. */
+#join-install-slot:empty {
+  display: none;
+}
+
+#join-install-slot:not(:empty) {
+  margin: 0 0 0.75rem;
+}
+
 .pwa-note {
   display: flex;
   flex-wrap: wrap;

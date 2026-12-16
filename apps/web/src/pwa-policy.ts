@@ -56,6 +56,11 @@ export function shouldRegisterServiceWorker(moduleSrc: string | null | undefined
   return /^\/assets\/[^/]+\.js$/.test(moduleSrc ?? "");
 }
 
+/** Phone join screen only. Desktop and the signed-in shell keep the note in `#pwa-chrome`. */
+export function shouldParkInstallBelowJoinHero(narrow: boolean, hasJoinSlot: boolean): boolean {
+  return narrow && hasJoinSlot;
+}
+
 export function renderPwaChrome(view: PwaView): string {
   const parts: string[] = [];
   if (view.offline === "offline") {

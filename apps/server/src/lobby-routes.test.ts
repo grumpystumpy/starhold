@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { createApp } from "./app.js";
 import type { D1Like, D1RunResult, D1Stmt } from "./d1-store.js";
 import { runWithScope } from "./request-context.js";
-import { ensureRowTables } from "./row-store.js";
+import { ensureRowTables, isHiddenFromPublicLobby } from "./row-store.js";
 
 function sqliteD1(): { db: D1Like; raw: DatabaseSync; queries: string[] } {
   const raw = new DatabaseSync(":memory:");
@@ -180,5 +180,122 @@ describe("GET /api/lobby", () => {
     );
     assert.equal(response.status, 500);
     assert.equal(response.headers.get("cache-control"), "private, no-store");
+  });
+
+  it("hides zz test names, fills five real commanders, and renumbers ranks", async () => {
+    const { db, raw, queries } = sqliteD1();
+    await ensureRowTables(db);
+    queries.length = 0;
+    const rows: Array<[string, number]> = [
+      ["Grumpy", 21_838_073],
+      ["zzDeploy1019", 8],
+      ["zz_deploycheck_1018", 0],
+      ["EnderTheXenocide", 0],
+      ["djos", 0],
+      ["Nova", 100],
+      ["ZZProbe", 4],
+      ["Piper", 90],
+      ["Quill", 1],
+    ];
+    const doc = JSON.stringify({
+      rows: rows.map(([name, points], index) => ({
+        rank: index + 1,
+        playerId: `p${index}`,
+        name,
+        points,
+        coords: { galaxy: 1, system: 1, slot: 1 },
+        planetCount: 1,
+        planetName: "Home",
+        homePlanetId: `h${index}`,
+        level: 1,
+        xpTotal: 0,
+      })),
+    });
+    raw
+      .prepare("INSERT INTO save_highscores (id, built_at, doc) VALUES ('board', ?, ?)")
+      .run(1, doc);
+    const before = queries.length;
+    const response = await runWithScope(
+      { kv: null, db, mode: "d1", method: "GET", cpuMs: 0 },
+      () => createApp().request("/api/lobby"),
+    );
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("cache-control"), "public, max-age=60");
+    const body = (await response.json()) as {
+      commanders: number;
+      top: Array<{ rank: number; name: string; points: number }>;
+    };
+    assert.equal(body.commanders, 6);
+    assert.deepEqual(
+      body.top.map((row) => row.name),
+      ["Grumpy", "EnderTheXenocide", "djos", "Nova", "Piper"],
+    );
+    assert.deepEqual(
+      body.top.map((row) => row.rank),
+      [1, 2, 3, 4, 5],
+    );
+    assert.equal(body.top[0]?.points, 21_838_073);
+    assert.equal(body.top[4]?.points, 90);
+    for (const row of body.top) assert.equal(/^zz/i.test(row.name), false);
+    const lobbySql = queries.slice(before);
+    assert.equal(lobbySql.length, 1);
+    assert.match(lobbySql[0] ?? "", /FROM save_highscores WHERE id = 'board'/);
+    assert.doesNotMatch(lobbySql.join("\n"), /INSERT|UPDATE|DELETE/i);
+    const stored = raw.prepare("SELECT doc FROM save_highscores WHERE id = 'board'").get() as {
+      doc: string;
+    };
+    assert.equal(stored.doc, doc);
+  });
+
+  it("keeps scanning a legacy array so later real names fill the teaser", async () => {
+    const { db, raw, queries } = sqliteD1();
+    await ensureRowTables(db);
+    queries.length = 0;
+    const doc = JSON.stringify([
+      { rank: 1, name: "zzDeploy1019", points: 8 },
+      { rank: 2, name: "zz_deploycheck_1018", points: 0 },
+      { rank: 3, name: "zzThree", points: 1 },
+      { rank: 4, name: "zzFour", points: 1 },
+      { rank: 5, name: "zzFive", points: 1 },
+      { rank: 9, name: "Legacy", points: 12 },
+      { rank: 10, name: "Two", points: 3 },
+    ]);
+    raw
+      .prepare("INSERT INTO save_highscores (id, built_at, doc) VALUES ('board', 0, ?)")
+      .run(doc);
+    const response = await runWithScope(
+      { kv: null, db, mode: "d1", method: "GET", cpuMs: 0 },
+      () => createApp().request("/api/lobby"),
+    );
+    assert.equal(response.status, 200);
+    const body = (await response.json()) as {
+      commanders: number;
+      top: Array<{ rank: number; name: string; points: number }>;
+    };
+    assert.equal(body.commanders, 2);
+    assert.deepEqual(body.top, [
+      { rank: 1, name: "Legacy", points: 12 },
+      { rank: 2, name: "Two", points: 3 },
+    ]);
+    assert.equal(queries.length, 1);
+    const stored = raw.prepare("SELECT doc FROM save_highscores WHERE id = 'board'").get() as {
+      doc: string;
+    };
+    assert.equal(stored.doc, doc);
+  });
+});
+
+describe("isHiddenFromPublicLobby", () => {
+  it("matches both live test names and ignores real commanders", () => {
+    assert.equal(isHiddenFromPublicLobby("zzDeploy1019"), true);
+    assert.equal(isHiddenFromPublicLobby("zz_deploycheck_1018"), true);
+    assert.equal(isHiddenFromPublicLobby("ZZProbe"), true);
+    assert.equal(isHiddenFromPublicLobby("Zz"), true);
+    assert.equal(isHiddenFromPublicLobby("Grumpy"), false);
+    assert.equal(isHiddenFromPublicLobby("EnderTheXenocide"), false);
+    assert.equal(isHiddenFromPublicLobby("djos"), false);
+    assert.equal(isHiddenFromPublicLobby("Buzz"), false);
+    assert.equal(isHiddenFromPublicLobby("Razz"), false);
+    assert.equal(isHiddenFromPublicLobby(""), false);
   });
 });

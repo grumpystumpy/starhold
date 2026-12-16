@@ -9,6 +9,7 @@ import {
   mayApplyAppUpdate,
   renderPwaChrome,
   serviceWorkerUpdateReady,
+  shouldParkInstallBelowJoinHero,
   shouldRegisterServiceWorker,
 } from "./pwa-policy.js";
 import {
@@ -111,6 +112,46 @@ describe("offline and updates", () => {
     assert.equal(shouldRegisterServiceWorker("/assets/index-abc.js"), true);
     assert.equal(shouldRegisterServiceWorker("/src/main.ts"), false);
     assert.equal(shouldRegisterServiceWorker("/assets/ships/scout.svg"), false);
+  });
+
+  it("parks the install note under the join title only on a narrow join screen", () => {
+    assert.equal(shouldParkInstallBelowJoinHero(true, true), true);
+    assert.equal(shouldParkInstallBelowJoinHero(false, true), false);
+    assert.equal(shouldParkInstallBelowJoinHero(true, false), false);
+    assert.equal(shouldParkInstallBelowJoinHero(false, false), false);
+    const note = renderPwaChrome({
+      kind: "manual",
+      offline: "online",
+      updateReady: false,
+      fleetFormOpen: false,
+    });
+    assert.match(note, /data-testid="pwa-install-dismiss"/);
+    const dismissed = renderPwaChrome({
+      kind: "hidden",
+      offline: "online",
+      updateReady: false,
+      fleetFormOpen: false,
+    });
+    assert.equal(dismissed.includes('data-testid="pwa-install"'), false);
+    const offline = renderPwaChrome({
+      kind: "manual",
+      offline: "offline",
+      updateReady: true,
+      fleetFormOpen: false,
+    });
+    assert.match(offline, /data-testid="pwa-offline"/);
+    assert.match(offline, /data-testid="pwa-update"/);
+    assert.ok(offline.indexOf('data-testid="pwa-offline"') < offline.indexOf('data-testid="pwa-install"'));
+    const pwaSource = readFileSync(fileURLToPath(new URL("./pwa.ts", import.meta.url)), "utf8");
+    assert.match(pwaSource, /shouldParkInstallBelowJoinHero/);
+    assert.match(pwaSource, /join-install-slot/);
+    assert.match(pwaSource, /data-testid='pwa-install'/);
+    assert.match(pwaSource, /INSTALL_DISMISS_KEY/);
+    const css = readFileSync(
+      fileURLToPath(new URL("./ui/styles-base.css", import.meta.url)),
+      "utf8",
+    );
+    assert.match(css, /#join-install-slot:empty/);
   });
 });
 
