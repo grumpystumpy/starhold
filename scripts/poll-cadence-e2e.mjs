@@ -18,6 +18,25 @@ const VIEWPORTS = [
   { name: "phone", width: 390, height: 844 },
 ];
 
+/** Parse a displayed resource amount, including "1,234" and abbreviated "1.5k"/"2M". */
+function parseAmount(text) {
+  const raw = String(text).replace(/,/g, "").trim();
+  const match = raw.match(/^(-?\d+(?:\.\d+)?)([kMBT])?$/i);
+  if (!match) throw new Error(`unparsed amount "${text}"`);
+  const suffix = (match[2] || "").toLowerCase();
+  const mult =
+    suffix === "k"
+      ? 1_000
+      : suffix === "m"
+        ? 1_000_000
+        : suffix === "b"
+          ? 1_000_000_000
+          : suffix === "t"
+            ? 1_000_000_000_000
+            : 1;
+  return Number(match[1]) * mult;
+}
+
 function stateGets(log) {
   return log.filter(
     (entry) => entry.method === "GET" && entry.url.includes("/api/state"),
@@ -332,13 +351,15 @@ async function runIdlePause(browser, viewport) {
   if (stateGets(await readLog(page)).length !== beforeGets) {
     throw new Error(`${viewport.name} resource tick called the network`);
   }
-  const rate = Number(
-    (metalBefore.sub.match(/\+([0-9,]+)\/h/)?.[1] ?? "0").replace(/,/g, ""),
-  );
+  // The rate is abbreviated too ("+1.5k/h"); the old digit-only match
+  // missed it, read 0, and skipped the metal check below.
+  const rate = parseAmount(metalBefore.sub.match(/\+([^/]+)\/h/)?.[1] ?? "0");
   const gain = rate * (10_000 / 3_600_000);
-  if (gain >= 1 && metalAfter === metalBefore.metal) {
+  const metalBeforeNum = parseAmount(metalBefore.metal);
+  const metalAfterNum = parseAmount(metalAfter);
+  if (gain >= 1 && !(metalAfterNum > metalBeforeNum)) {
     throw new Error(
-      `${viewport.name} metal stayed ${metalAfter} after a local 10s tick`,
+      `${viewport.name} metal did not rise after a local 10s tick (${metalBefore.metal} -> ${metalAfter})`,
     );
   }
 
