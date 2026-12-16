@@ -14,7 +14,7 @@ import {
   type PlayerView,
 } from "@starhold/game";
 import { BUILDING_ART, PLANET_ART } from "./assets";
-import { fmt, fmtCost, fmtEta } from "./format";
+import { exactResourceLine, fmt, fmtCost, fmtEta } from "./format";
 import { escapeAttr, escapeHtml } from "./render-escape";
 import { blockedActionNote, costTooltip } from "./render-tooltips";
 import { recoverFormHtml } from "./render-security";
@@ -471,6 +471,8 @@ export function flashHtml(error: string | null, notice: string | null): string {
   return "";
 }
 
+const EXACT_RESOURCES = new Set(["metal", "crystal", "deuterium"]);
+
 export function resBlock(
   cls: string,
   label: string,
@@ -479,11 +481,21 @@ export function resBlock(
   cap: number,
   icon: string,
 ): string {
+  const exact = EXACT_RESOURCES.has(cls);
+  const exactName =
+    cls === "metal" ? "Metal" : cls === "crystal" ? "Crystal" : "Deuterium";
+  const exactAttrs = exact
+    ? ` data-res-exact="${cls}" tabindex="0" aria-expanded="false" aria-controls="res-exact-${cls}"`
+    : "";
+  const exactHtml = exact
+    ? `<span class="res-exact" id="res-exact-${cls}" data-testid="res-exact-${cls}" role="note" hidden><span class="res-exact-name">${exactName}</span> <span class="res-exact-figures">${escapeHtml(exactResourceLine(amount, cap, perHour))}</span></span>`
+    : "";
   return `
-    <div class="res ${cls}" data-testid="res-${cls}">
+    <div class="res ${cls}" data-testid="res-${cls}"${exactAttrs}>
       <span class="res-head"><img class="icon" src="${icon}" alt="" width="28" height="28" /><span class="label">${label}</span></span>
       <span class="value">${fmt(amount)}</span>
       <span class="sub">+${fmt(perHour)}/h · cap ${fmt(cap)}</span>
+      ${exactHtml}
     </div>
   `;
 }

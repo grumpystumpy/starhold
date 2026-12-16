@@ -7,6 +7,7 @@ import {
   type PlayerView,
 } from "@starhold/game";
 import { fmt, fmtCompact, fmtCoords } from "./format";
+import { writeExactResource } from "./exact-resources";
 import { NAV_LABELS } from "./nav";
 import { session } from "../session";
 import { patchFlash } from "./render-chrome-join.js";
@@ -300,6 +301,7 @@ function patchRes(
   if (value) value.textContent = fmt(amount);
   const sub = el.querySelector(".sub");
   if (sub) sub.textContent = `+${fmt(perHour)}/h · cap ${fmt(cap)}`;
+  writeExactResource(root, cls, amount, cap, perHour);
 }
 
 /** Whether the live shell can be patched instead of fully remounted. */

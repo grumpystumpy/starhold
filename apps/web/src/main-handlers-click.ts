@@ -16,6 +16,8 @@ import { fmt } from "./ui/format";
 import { paintSoundToggle } from "./ui/sound-settings";
 import { handlePushToggle } from "./push-alerts";
 import { syncPhoneMore } from "./ui/patch-chrome";
+import { closeExactAmounts, repositionOpenExact, toggleExactResource } from "./ui/exact-resources";
+import { closePlanetRename, normalizedPlanetName, togglePlanetRename } from "./ui/planet-rename";
 import {
   applyCombatSimField,
   applyCombatSimPaste,
@@ -258,6 +260,14 @@ export function onShellKeydown(ev: { key: string; preventDefault(): void }): voi
     schedulePaint();
     return;
   }
+  if (closePlanetRename(root, true)) {
+    ev.preventDefault();
+    return;
+  }
+  if (closeExactAmounts(root)) {
+    ev.preventDefault();
+    return;
+  }
   if (!session.phoneMoreOpen) return;
   ev.preventDefault();
   session.phoneMoreOpen = false;
@@ -299,8 +309,22 @@ export function pressAllianceDonateMax(resource: AllianceDonateResource): void {
 
 export function bindClickHandlers(): void {
   document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" || ev.key === " ") {
+      const res = closestActionEl(ev.target, "[data-res-exact]");
+      if (res && ev.target === res) {
+        ev.preventDefault();
+        toggleExactResource(root, res);
+        return;
+      }
+    }
     onShellKeydown(ev);
   });
+
+  if (typeof window.addEventListener === "function") {
+    const followExact = () => repositionOpenExact(root);
+    window.addEventListener("scroll", followExact, true);
+    window.addEventListener("resize", followExact);
+  }
 
   const onMarketField = (ev: Event) => {
     const target = ev.target;
@@ -349,6 +373,22 @@ export function bindClickHandlers(): void {
 
       const target = ev.target;
       if (!(target instanceof Element)) return;
+
+      const onTip = Boolean(closestActionEl(target, "[data-tip]"));
+      const exactHost = closestActionEl(target, "[data-res-exact]");
+      if (exactHost && !onTip) {
+        ev.preventDefault();
+        toggleExactResource(root, exactHost);
+        return;
+      }
+      closeExactAmounts(root);
+
+      const pencil = closestActionEl(target, '[data-testid="planet-rename-pencil"]');
+      if (pencil instanceof HTMLButtonElement && !pencil.disabled) {
+        ev.preventDefault();
+        togglePlanetRename(root);
+        return;
+      }
 
       const donateMax = closestActionEl(
         target,
@@ -2093,7 +2133,19 @@ export function bindClickHandlers(): void {
       const input = form.querySelector<HTMLInputElement>(
         "#planet-rename-input",
       );
-      void doRenamePlanet(input?.value ?? "");
+      const submitted = input?.value ?? "";
+      void doRenamePlanet(submitted).then(() => {
+        const applied = session.view?.planet.name;
+        if (!applied || normalizedPlanetName(submitted) !== applied) return;
+        if (input && normalizedPlanetName(input.value) !== normalizedPlanetName(submitted)) {
+          return;
+        }
+        if (input) {
+          input.value = applied;
+          delete input.dataset.userEdited;
+        }
+        closePlanetRename(root, false);
+      });
       return;
     }
 

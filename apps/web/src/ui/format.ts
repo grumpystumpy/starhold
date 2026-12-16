@@ -1,5 +1,25 @@
 import type { Resources } from "@starhold/game";
 
+/** Full number with thousands separators. No compact k/M/B rounding. */
+export function fmtExact(n: number): string {
+  if (!Number.isFinite(n)) return "—";
+  const sign = n < 0 ? "-" : "";
+  const abs = Math.floor(Math.abs(n));
+  const grouped = String(abs).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return `${sign}${grouped}`;
+}
+
+/** Exact stock, cap, and hourly income for the resource-bar popover. */
+export function exactResourceLine(
+  amount: number,
+  cap: number,
+  perHour: number,
+): string {
+  const hourly =
+    perHour < 0 ? `${fmtExact(perHour)}/h` : `+${fmtExact(perHour)}/h`;
+  return `${fmtExact(amount)} stock · cap ${fmtExact(cap)} · ${hourly}`;
+}
+
 /** Shared display formatter — universal floored compact number formatting. */
 export function fmt(n: number): string {
   if (!Number.isFinite(n)) return "—";

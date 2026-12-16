@@ -127,3 +127,70 @@ describe("galaxy page morph", () => {
     host.remove();
   });
 });
+
+const RENAME_CLOSED = `
+<div>
+  <button type="button" data-testid="planet-rename-pencil" aria-expanded="false" aria-controls="planet-rename-form" aria-label="Rename colony"></button>
+  <details class="planet-rename-details" data-testid="planet-rename-details">
+    <summary class="planet-rename-summary"></summary>
+    <form id="planet-rename-form" data-testid="planet-rename-form">
+      <input id="planet-rename-input" data-testid="planet-rename-input" value="Home" />
+    </form>
+  </details>
+</div>`;
+
+describe("colony rename morph", () => {
+  it("keeps an open rename box and a typed unfocused name", async () => {
+    const { morphHtml } = await import("./morph-dom");
+    const host = document.createElement("main");
+    host.id = "page-main";
+    document.body.append(host);
+    host.innerHTML = RENAME_CLOSED;
+    const details = host.querySelector("details");
+    const input = host.querySelector<HTMLInputElement>("#planet-rename-input");
+    const pencil = host.querySelector<HTMLElement>('[data-testid="planet-rename-pencil"]');
+    assert.ok(details);
+    assert.ok(input);
+    assert.ok(pencil);
+    details.setAttribute("open", "");
+    input.value = "Typed Colony";
+    input.dataset.userEdited = "1";
+    pencil.setAttribute("aria-expanded", "true");
+    pencil.focus();
+
+    morphHtml(host, RENAME_CLOSED);
+
+    const again = host.querySelector<HTMLInputElement>("#planet-rename-input");
+    assert.equal(host.querySelector("details"), details);
+    assert.equal(details.hasAttribute("open"), true);
+    assert.equal(again, input);
+    assert.equal(again?.value, "Typed Colony");
+    assert.equal(again?.dataset.userEdited, "1");
+    assert.equal(pencil.getAttribute("aria-expanded"), "true");
+    assert.equal(document.activeElement, pencil);
+    host.remove();
+  });
+
+  it("drops a class open flag that the fresh html does not include", async () => {
+    const { morphHtml } = await import("./morph-dom");
+    const host = document.createElement("div");
+    document.body.append(host);
+    host.innerHTML = `<div class="rename-box is-open" data-testid="class-box"><input id="rename-class-input" data-testid="rename-class-input" value="Home" /></div>`;
+    const input = host.querySelector<HTMLInputElement>("#rename-class-input");
+    assert.ok(input);
+    input.value = "Typed Colony";
+    input.dataset.userEdited = "1";
+
+    morphHtml(
+      host,
+      `<div class="rename-box" data-testid="class-box"><input id="rename-class-input" data-testid="rename-class-input" value="Home" /></div>`,
+    );
+
+    assert.equal(
+      host.querySelector('[data-testid="class-box"]')?.getAttribute("class"),
+      "rename-box",
+    );
+    assert.equal(host.querySelector<HTMLInputElement>("#rename-class-input")?.value, "Typed Colony");
+    host.remove();
+  });
+});
