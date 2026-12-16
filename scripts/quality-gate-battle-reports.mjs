@@ -5,7 +5,7 @@ import { createActiveWaitClock } from "./active-wait-clock.mjs";
  * Quality gate for replayable battle reports — local production build only.
  * Covers: signup → login → cookie persist + raid with rounds → replay UI + share copy.
  *
- * Requires: build:vercel done, server on STARHOLD_WEB (default :3001) with
+ * Requires: npm run build, server on STARHOLD_WEB (default :3001) with
  * SESSION_SECRET + STARHOLD_E2E=1, playwright chromium installed.
  */
 import { createRequire } from "node:module";

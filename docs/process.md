@@ -21,8 +21,8 @@ Canonical working agreements for agents on Starhold. Prefer this over older play
 - One GitHub issue = one small fix = one branch = one PR into `main` (see [AGENTS.md](../AGENTS.md)). Branch names: `agent/<tool>/<issue#>-<short-slug>`. Fill in the PR template (`Closes #N`, `Linear: STA-n`, tool used, tests run).
 - Merge only when **CI is green** (unit + Playwright required) **and Micah approves**. No auto-merge.
 - Prefer real `git push`. Never leave `PLACEHOLDER` file contents.
-- Commit the small `api/index.js` **stub** (legacy Vercel bundle; CI runs the production build). Do not gitignore it and do not commit the generated bundle.
-- No PR preview deploys. GitHub Actions must not call Vercel or deploy from a PR.
+- Production build is `npm run build`.
+- No PR preview deploys. GitHub Actions must not deploy from a PR.
 - If CI on `main` is red after a merge: open a CI-fix PR from `main` before the next feature batch.
 
 ## Parallel workstreams (post-contract)
