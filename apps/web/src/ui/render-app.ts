@@ -119,7 +119,7 @@ export function renderApp(
   );
   const column = session.accountMenu
     ? pageColumn
-    : eventsBannerHtml(state.view) + pageColumn;
+    : eventsBannerHtml(state.view, Date.now(), state.activePage, state.busy) + pageColumn;
 
   if (menuMatches && canPatchShell(root, state.view, state.activePage)) {
     patchLiveChrome(root, state.view, state);
@@ -147,7 +147,10 @@ export function renderApp(
   if (!session.accountMenu) {
     root
       .querySelector<HTMLElement>("#page-main")
-      ?.insertAdjacentHTML("afterbegin", eventsBannerHtml(state.view));
+      ?.insertAdjacentHTML(
+        "afterbegin",
+        eventsBannerHtml(state.view, Date.now(), state.activePage, state.busy),
+      );
   }
   startCountdownTick();
   syncCommanderDossier(root, state.view);

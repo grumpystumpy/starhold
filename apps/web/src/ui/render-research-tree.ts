@@ -80,6 +80,9 @@ export function evaluateResearchNode(
   };
 }
 
+const LOCK_ICON =
+  '<span class="tree-node-lock" aria-hidden="true"><svg viewBox="0 0 16 16" width="12" height="12" focusable="false"><path fill="currentColor" d="M8 1.5a3 3 0 0 0-3 3V6H4.25A1.25 1.25 0 0 0 3 7.25v6.5A1.25 1.25 0 0 0 4.25 15h7.5A1.25 1.25 0 0 0 13 13.75v-6.5A1.25 1.25 0 0 0 11.75 6H11V4.5a3 3 0 0 0-3-3Zm-1.5 3a1.5 1.5 0 0 1 3 0V6h-3V4.5Z"/></svg></span>';
+
 export const RESEARCH_TIERS: { tier: number; label: string; ids: ResearchId[] }[] = [
   {
     tier: 0,
@@ -166,7 +169,7 @@ export function researchTreeMapHtml(view: PlayerView, busy: boolean): string {
             </div>
             <div class="tree-node-footer">
               <span class="tree-node-badge tree-node-badge-${state.status}">
-                ${isLocked ? "Locked" : isResearched ? "Researched" : "Available"}
+                ${isLocked ? `${LOCK_ICON}Locked` : isResearched ? "Researched" : "Available"}
               </span>
             </div>
           </button>

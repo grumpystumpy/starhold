@@ -1105,6 +1105,8 @@ a.message-title:hover {
   padding: 0.45rem 0.55rem;
   border-radius: 4px;
   border-top: 1px solid color-mix(in srgb, var(--line) 45%, transparent);
+  max-width: 100%;
+  min-width: 0;
 }
 
 .galaxy-slot-own {
@@ -1299,12 +1301,39 @@ button.galaxy-debris-badge:hover:not(:disabled) {
   flex-wrap: wrap;
   gap: 0.35rem;
   align-items: center;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .galaxy-slot-actions button,
 .alliance-section button {
   font-size: 0.82rem;
   padding: 0.25rem 0.5rem;
+}
+
+.galaxy-fleet-actions button,
+.galaxy-fleet-actions [data-testid^="galaxy-preset-raid-"] {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-height: 44px;
+  padding: 0.35rem 0.65rem;
+  line-height: 1.1;
+}
+
+.galaxy-fleet-actions [data-testid^="galaxy-preset-raid-"] {
+  min-height: 0;
+  padding: 0;
+}
+
+.galaxy-action-icon {
+  line-height: 1;
+}
+
+.galaxy-action-label {
+  font-size: 0.82rem;
 }
 
 @media (max-width: 560px) {
@@ -1342,6 +1371,16 @@ button.galaxy-debris-badge:hover:not(:disabled) {
   .thumb-hero {
     width: 56px;
     height: 56px;
+  }
+
+  .galaxy-slots > li > .galaxy-slot-side {
+    flex: 1 1 100%;
+    max-width: 100%;
+    min-width: 0;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
   }
 }
 
@@ -2381,6 +2420,7 @@ code {
   flex-direction: column;
   justify-content: space-between;
   text-align: left;
+  color: var(--text);
   background: var(--bg2);
   border: 1px solid var(--line);
   border-radius: 5px;
@@ -2393,7 +2433,9 @@ code {
 
 .tree-node:hover:not(:disabled) {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--bg2) 80%, white);
+  /* Keep the fill near --bg2 so light text stays above 4.5:1. */
+  background: color-mix(in srgb, var(--bg2) 96%, white);
+  filter: none;
 }
 
 .tree-node-researched {
@@ -2405,8 +2447,8 @@ code {
 }
 
 .tree-node-locked {
-  opacity: 0.65;
   border-style: dashed;
+  border-color: var(--muted);
   cursor: not-allowed;
 }
 
@@ -2430,6 +2472,7 @@ code {
 }
 
 .tree-node-name {
+  color: var(--text);
   font-size: 0.78rem;
   font-weight: 600;
   line-height: 1.2;
@@ -2459,12 +2502,12 @@ code {
 
 .tree-req-pill.met {
   background: color-mix(in srgb, var(--ok) 20%, transparent);
-  color: var(--ok);
+  color: #c8f5dc;
 }
 
 .tree-req-pill.unmet {
   background: color-mix(in srgb, var(--bad) 20%, transparent);
-  color: var(--bad);
+  color: #ffc9c9;
 }
 
 .tree-node-footer {
@@ -2473,10 +2516,26 @@ code {
 }
 
 .tree-node-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
   font-size: 0.68rem;
   font-weight: 600;
   letter-spacing: 0.03em;
   text-transform: uppercase;
+}
+
+.tree-node-lock {
+  display: inline-flex;
+  width: 0.85em;
+  height: 0.85em;
+  flex: none;
+}
+
+.tree-node-lock svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .tree-node-badge-researched {
