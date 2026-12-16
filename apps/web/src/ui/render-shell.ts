@@ -84,7 +84,7 @@ export function dailyClaimButtonHtml(view: PlayerView, busy: boolean): string {
   return `<button type="button" class="ghost claim-daily" data-claim-daily data-testid="claim-daily" title="${escapeAttr(title)}" ${canClaim ? "" : "disabled"}>${label}</button>`;
 }
 
-function resourceBar(view: PlayerView, busy: boolean): string {
+function resourceBar(view: PlayerView, busy: boolean, activePage: NavPage): string {
   const { planet, economy } = view;
   const shards = view.starshards ?? 0;
   const metalTip = infoTooltip({
@@ -142,7 +142,7 @@ function resourceBar(view: PlayerView, busy: boolean): string {
         <span class="res-head"><span class="label">Starshards ${shardsTip.html}</span></span>
         <span class="value" data-testid="starshards-balance">${fmt(shards)}</span>
         <span class="sub">earned in-game</span>
-        ${overviewBriefingOpen(view) ? "" : dailyClaimButtonHtml(view, busy)}
+        ${activePage === "overview" && overviewBriefingOpen(view) ? "" : dailyClaimButtonHtml(view, busy)}
       </div>
     </section>`;
 }
@@ -442,7 +442,7 @@ export function shellHtml(
       ${vacationBannerHtml(view)}
       <div data-flash-slot>${flashHtml(state.error, state.notice)}</div>
       <button type="button" class="idle-pause" data-testid="idle-pause"${session.idlePaused ? "" : " hidden"}>Paused, tap to resume</button>
-      ${resourceBar(view, state.busy)}
+      ${resourceBar(view, state.busy, activePage)}
       <div class="shell-body">
         ${leftNav(view, activePage, state.busy)}
         <main class="shell-main" data-testid="page-${activePage}" id="page-main">

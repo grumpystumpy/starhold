@@ -46,6 +46,12 @@ describe("daily claim while the briefing is open", () => {
     );
     assert.match(laterBar, /data-testid="claim-daily"/);
     assert.equal(later.dailyLoginAvailable, open.dailyLoginAvailable);
+    const skills = shellHtml(open, { error: null, notice: null, busy: false }, "skills", "");
+    const skillsBar = skills.slice(
+      skills.indexOf('data-testid="resources"'),
+      skills.indexOf('data-testid="page-skills"'),
+    );
+    assert.match(skillsBar, /data-testid="claim-daily"/);
   });
 });
 
