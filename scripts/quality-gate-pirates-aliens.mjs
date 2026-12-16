@@ -4,7 +4,7 @@ import { createActiveWaitClock } from "./active-wait-clock.mjs";
  * Local prod quality gate: signup → login → cookie persist + pirates/aliens smoke.
  *
  * Requires:
- *   npm run build:vercel
+ *   npm run build
  *   SESSION_SECRET=… PORT=3001 npm start
  *   npx playwright install chromium
  *
@@ -555,7 +555,7 @@ async function main() {
     overall: "QUALITY_GATE_PIRATES_ALIENS_OK",
     tip: process.env.GIT_TIP ?? null,
     method:
-      "local build:vercel + SESSION_SECRET npm start; Playwright signup→login→persist + galaxy pirates/aliens",
+      "local npm run build + SESSION_SECRET npm start; Playwright signup→login→persist + galaxy pirates/aliens",
     web: WEB,
     health,
     results,

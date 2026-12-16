@@ -5,7 +5,7 @@ import { createActiveWaitClock } from "./active-wait-clock.mjs";
  * Covers: signup → login → cookie persistence + Messages panel (no stub) + Fleet link.
  * Inbox merge / combat rows covered by unit tests + smoke-ui messages check.
  *
- * Requires: build:vercel done, server on STARHOLD_WEB (default :3001) with
+ * Requires: npm run build, server on STARHOLD_WEB (default :3001) with
  * SESSION_SECRET set (or local fallback), playwright chromium installed.
  */
 import { createRequire } from "node:module";

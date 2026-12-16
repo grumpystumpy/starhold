@@ -75,4 +75,4 @@ Starhold is an OGame-like browser space-strategy game for a small group of frien
   - `telemetry.ts`: Sentry and PostHog.
 - `worker/index.ts`: the Worker entry. `migrations/`: D1 SQL (additive only).
 - `docs/cloudflare.md`: hosting and deploys. `docs/design/`: per-system contracts. Open only the one you touch.
-- Hosting is Cloudflare Workers + D1 (`docs/hosting.md`, `docs/process.md`). `docs/vercel-deploy.md`, `vercel.json`, `api/` and the Upstash code paths are **legacy**: Vercel is no longer the live site. Don't extend them.
+- Hosting is Cloudflare Workers + D1 (`docs/hosting.md`, `docs/process.md`). The previous host's config and deploy doc are gone. Upstash password-hash compatibility stays so old accounts still sign in. Don't add another host.
