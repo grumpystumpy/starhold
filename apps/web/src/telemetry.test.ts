@@ -2,10 +2,16 @@ import assert from "node:assert/strict";
 import { describe, it, mock } from "node:test";
 import { fetchState, setApiFailureReporter, upgradeBuilding } from "./api";
 import {
+  initTelemetry,
+  MAX_EARLY_ERRORS,
   planFailureReport,
   reportFailure,
   resetFailureStateForTests,
+  resetTelemetryForTests,
   setTelemetrySinkForTests,
+  type SentryHint,
+  type SentryLike,
+  type TelemetryWindow,
 } from "./telemetry";
 
 describe("api failure telemetry", () => {
@@ -492,6 +498,359 @@ describe("api failure telemetry", () => {
       setApiFailureReporter(() => {});
       resetFailureStateForTests();
       mock.timers.reset();
+    }
+  });
+});
+
+function createMockTelemetryBrowser(opts?: { readyState?: string; withIdle?: boolean }) {
+  const listeners = new Map<
+    string,
+    Array<{ fn: (event: unknown) => void; once: boolean; capture: boolean }>
+  >();
+  const idleQueue = new Map<number, { cb: () => void; options?: { timeout?: number } }>();
+  const timeoutQueue = new Map<number, { cb: () => void; ms: number }>();
+  let nextId = 1;
+
+  const win: TelemetryWindow = {
+    addEventListener(type, fn, options) {
+      const list = listeners.get(type) ?? [];
+      const once = typeof options === "object" && options !== null ? Boolean(options.once) : false;
+      const capture =
+        typeof options === "boolean"
+          ? options
+          : typeof options === "object" && options !== null
+            ? Boolean(options.capture)
+            : false;
+      list.push({ fn, once, capture });
+      listeners.set(type, list);
+    },
+    removeEventListener(type, fn, options) {
+      const list = listeners.get(type);
+      if (!list) return;
+      const capture =
+        typeof options === "boolean"
+          ? options
+          : typeof options === "object" && options !== null
+            ? Boolean(options.capture)
+            : false;
+      listeners.set(
+        type,
+        list.filter((entry) => entry.fn !== fn || entry.capture !== capture),
+      );
+    },
+    setTimeout(cb, ms) {
+      const id = nextId++;
+      timeoutQueue.set(id, { cb, ms });
+      return id;
+    },
+    clearTimeout(id) {
+      timeoutQueue.delete(id);
+    },
+  };
+
+  if (opts?.withIdle !== false) {
+    win.requestIdleCallback = (cb, options) => {
+      const id = nextId++;
+      idleQueue.set(id, { cb, options });
+      return id;
+    };
+    win.cancelIdleCallback = (id) => {
+      idleQueue.delete(id);
+    };
+  }
+
+  return {
+    win,
+    doc: { readyState: opts?.readyState ?? "loading" },
+    listenerCount(type: string) {
+      return listeners.get(type)?.length ?? 0;
+    },
+    idleRequests() {
+      return [...idleQueue.values()];
+    },
+    timeoutRequests() {
+      return [...timeoutQueue.values()];
+    },
+    dispatch(type: string, event: unknown = {}) {
+      const list = [...(listeners.get(type) ?? [])];
+      for (const entry of list) {
+        if (entry.once) {
+          win.removeEventListener(type, entry.fn, entry.capture);
+        }
+        entry.fn(event);
+      }
+    },
+    runIdle() {
+      const entries = [...idleQueue.entries()];
+      idleQueue.clear();
+      for (const [, entry] of entries) entry.cb();
+    },
+    runTimeouts() {
+      const entries = [...timeoutQueue.entries()];
+      timeoutQueue.clear();
+      for (const [, entry] of entries) entry.cb();
+    },
+  };
+}
+
+describe("deferred Sentry loading and early error queue", () => {
+  it("does not import Sentry synchronously at boot and starts after load + idle", async () => {
+    resetTelemetryForTests();
+    const browser = createMockTelemetryBrowser({ readyState: "loading", withIdle: true });
+    let loadCalls = 0;
+    let initArgs: Parameters<SentryLike["init"]>[0] | null = null;
+    const sentryMock: SentryLike = {
+      init(options) {
+        initArgs = options;
+      },
+      captureException() {},
+    };
+
+    try {
+      await initTelemetry({
+        dsn: "https://test@sentry.invalid/1",
+        posthogKey: "",
+        win: browser.win,
+        doc: browser.doc,
+        loadSentry: async () => {
+          loadCalls += 1;
+          return sentryMock;
+        },
+      });
+
+      assert.equal(loadCalls, 0);
+      assert.equal(browser.listenerCount("load"), 1);
+      assert.equal(browser.listenerCount("error"), 1);
+      assert.equal(browser.listenerCount("unhandledrejection"), 1);
+      assert.equal(browser.idleRequests().length, 0);
+
+      browser.dispatch("load");
+      assert.equal(loadCalls, 0);
+      assert.equal(browser.idleRequests().length, 1);
+      assert.deepEqual(browser.idleRequests()[0]?.options, { timeout: 2000 });
+
+      browser.runIdle();
+      await new Promise((r) => setImmediate(r));
+
+      assert.equal(loadCalls, 1);
+      assert.ok(initArgs);
+      assert.equal(initArgs.dsn, "https://test@sentry.invalid/1");
+      assert.equal(initArgs.sampleRate, 1);
+      assert.equal(initArgs.tracesSampleRate, 0.05);
+      assert.equal(
+        initArgs.beforeSend({ exception: { values: [{ value: "pilot@example.com failed" }] } }),
+        null,
+      );
+      assert.ok(
+        initArgs.beforeSend({ exception: { values: [{ value: "safe failure" }] } }) !== null,
+      );
+      assert.equal(browser.listenerCount("error"), 0);
+      assert.equal(browser.listenerCount("unhandledrejection"), 0);
+    } finally {
+      setApiFailureReporter(() => {});
+      resetTelemetryForTests();
+    }
+  });
+
+  it("falls back to setTimeout after load when requestIdleCallback is unavailable", async () => {
+    resetTelemetryForTests();
+    const browser = createMockTelemetryBrowser({ readyState: "loading", withIdle: false });
+    let loadCalls = 0;
+
+    try {
+      await initTelemetry({
+        dsn: "https://test@sentry.invalid/1",
+        posthogKey: "",
+        win: browser.win,
+        doc: browser.doc,
+        loadSentry: async () => {
+          loadCalls += 1;
+          return { init() {}, captureException() {} };
+        },
+      });
+
+      browser.dispatch("load");
+      assert.equal(loadCalls, 0);
+      assert.equal(browser.timeoutRequests().length, 1);
+      assert.equal(browser.timeoutRequests()[0]?.ms, 1000);
+
+      browser.runTimeouts();
+      await new Promise((r) => setImmediate(r));
+      assert.equal(loadCalls, 1);
+    } finally {
+      setApiFailureReporter(() => {});
+      resetTelemetryForTests();
+    }
+  });
+
+  it("starts Sentry on first user interaction and loads at most once", async () => {
+    resetTelemetryForTests();
+    const browser = createMockTelemetryBrowser({ readyState: "loading", withIdle: true });
+    let loadCalls = 0;
+
+    try {
+      await initTelemetry({
+        dsn: "https://test@sentry.invalid/1",
+        posthogKey: "",
+        win: browser.win,
+        doc: browser.doc,
+        loadSentry: async () => {
+          loadCalls += 1;
+          return { init() {}, captureException() {} };
+        },
+      });
+
+      browser.dispatch("pointerdown");
+      assert.equal(loadCalls, 0);
+      assert.equal(browser.timeoutRequests().length, 1);
+
+      browser.runTimeouts();
+      await new Promise((r) => setImmediate(r));
+      assert.equal(loadCalls, 1);
+
+      browser.dispatch("load");
+      browser.runIdle();
+      await new Promise((r) => setImmediate(r));
+      assert.equal(loadCalls, 1);
+    } finally {
+      setApiFailureReporter(() => {});
+      resetTelemetryForTests();
+    }
+  });
+
+  it("buffers early reportFailure, error, and unhandledrejection events and flushes when ready", async () => {
+    resetTelemetryForTests();
+    const browser = createMockTelemetryBrowser({ readyState: "complete", withIdle: true });
+    const captured: Array<{ err: unknown; hint?: SentryHint }> = [];
+    let resolveSentry!: (mod: SentryLike) => void;
+    const sentryPromise = new Promise<SentryLike>((resolve) => {
+      resolveSentry = resolve;
+    });
+
+    try {
+      await initTelemetry({
+        dsn: "https://test@sentry.invalid/1",
+        posthogKey: "",
+        win: browser.win,
+        doc: browser.doc,
+        loadSentry: () => sentryPromise,
+      });
+
+      await reportFailure(500, "Boot API error", {
+        method: "GET",
+        path: "/api/auth/me",
+        kind: "server",
+      });
+      browser.dispatch("error", { error: new Error("Early window error") });
+      browser.dispatch("unhandledrejection", { reason: new Error("Early rejection") });
+      assert.equal(captured.length, 0);
+
+      // Trigger load start; errors occurring while chunk downloads are still buffered.
+      browser.runIdle();
+      await reportFailure(503, "While chunk downloading", {
+        method: "POST",
+        path: "/api/upgrade",
+        kind: "overload",
+      });
+      assert.equal(captured.length, 0);
+
+      resolveSentry({
+        init() {},
+        captureException(err, hint) {
+          captured.push({ err, hint });
+        },
+      });
+      await new Promise((r) => setImmediate(r));
+
+      assert.equal(captured.length, 4);
+      assert.equal((captured[0]?.err as Error).message, "Boot API error");
+      assert.equal(captured[0]?.hint?.tags.api_path, "/api/auth/me");
+      assert.equal((captured[1]?.err as Error).message, "Early window error");
+      assert.equal(captured[1]?.hint, undefined);
+      assert.equal((captured[2]?.err as Error).message, "Early rejection");
+      assert.equal(captured[2]?.hint, undefined);
+      assert.equal((captured[3]?.err as Error).message, "While chunk downloading");
+      assert.equal(captured[3]?.hint?.tags.api_status, "503");
+
+      // Post-ready errors send immediately without replaying the queue.
+      await reportFailure(502, "After ready", {
+        method: "POST",
+        path: "/api/fleet",
+        kind: "server",
+      });
+      assert.equal(captured.length, 5);
+      assert.equal((captured[4]?.err as Error).message, "After ready");
+    } finally {
+      setApiFailureReporter(() => {});
+      resetTelemetryForTests();
+    }
+  });
+
+  it("caps the early error queue at MAX_EARLY_ERRORS", async () => {
+    resetTelemetryForTests();
+    const browser = createMockTelemetryBrowser({ readyState: "complete", withIdle: true });
+    const captured: unknown[] = [];
+
+    try {
+      await initTelemetry({
+        dsn: "https://test@sentry.invalid/1",
+        posthogKey: "",
+        win: browser.win,
+        doc: browser.doc,
+        loadSentry: async () => ({
+          init() {},
+          captureException(err) {
+            captured.push(err);
+          },
+        }),
+      });
+
+      const total = MAX_EARLY_ERRORS + 5;
+      for (let i = 0; i < total; i += 1) {
+        await reportFailure(500, `Early error ${i}`, {
+          method: "POST",
+          path: "/api/upgrade",
+          kind: "server",
+        });
+      }
+      assert.equal(captured.length, 0);
+
+      browser.runIdle();
+      await new Promise((r) => setImmediate(r));
+
+      assert.equal(captured.length, MAX_EARLY_ERRORS);
+      assert.equal((captured[0] as Error).message, "Early error 0");
+      assert.equal((captured[MAX_EARLY_ERRORS - 1] as Error).message, `Early error ${MAX_EARLY_ERRORS - 1}`);
+    } finally {
+      setApiFailureReporter(() => {});
+      resetTelemetryForTests();
+    }
+  });
+
+  it("skips Sentry loading and early listeners when DSN is empty", async () => {
+    resetTelemetryForTests();
+    const browser = createMockTelemetryBrowser({ readyState: "complete", withIdle: true });
+    let loadCalls = 0;
+
+    try {
+      await initTelemetry({
+        dsn: "",
+        posthogKey: "",
+        win: browser.win,
+        doc: browser.doc,
+        loadSentry: async () => {
+          loadCalls += 1;
+          return { init() {}, captureException() {} };
+        },
+      });
+
+      assert.equal(browser.listenerCount("error"), 0);
+      assert.equal(browser.listenerCount("unhandledrejection"), 0);
+      assert.equal(browser.idleRequests().length, 0);
+      assert.equal(loadCalls, 0);
+    } finally {
+      setApiFailureReporter(() => {});
+      resetTelemetryForTests();
     }
   });
 });
