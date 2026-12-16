@@ -12,6 +12,7 @@ import { session } from "../session";
 import { patchFlash } from "./render-chrome-join.js";
 import { escapeHtml } from "./render-escape";
 import { infoTooltip, storageFillTitle } from "./render-tooltips";
+import { storageFillState, storageSubHtml } from "./storage-fill";
 import { levelBonusHelpTooltip } from "./render-shell";
 import { inboxUnreadCount } from "./render-messages";
 import { planetChipNameHtml, planetOptionText, planetStatusInnerHtml } from "./planet-status";
@@ -298,8 +299,11 @@ function patchRes(
   el.title = storageFillTitle(amount, cap, perHour);
   const value = el.querySelector(".value");
   if (value) value.textContent = fmt(amount);
+  const state = storageFillState(amount, cap, perHour);
+  el.classList.toggle("is-full", state.isFull);
+  el.classList.toggle("is-near-full", state.isNearFull && !state.isFull);
   const sub = el.querySelector(".sub");
-  if (sub) sub.textContent = `+${fmt(perHour)}/h · cap ${fmt(cap)}`;
+  if (sub) sub.innerHTML = storageSubHtml(cls, perHour, cap, state);
 }
 
 /** Whether the live shell can be patched instead of fully remounted. */

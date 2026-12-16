@@ -1,3 +1,4 @@
+import { storageFillState, storageSubHtml } from "./storage-fill";
 import { session } from "../session";
 import { fmtAffordableDuration } from "./affordable";
 import { fmt, fmtEta, remainingSeconds } from "./format";
@@ -20,10 +21,18 @@ function paintLocalResources(now: number): void {
     ),
   };
   for (const cls of ["metal", "crystal", "deuterium"] as const) {
-    const value = document.querySelector(
-      `[data-testid="res-${cls}"] .value`,
-    );
+    const tile = document.querySelector<HTMLElement>(`[data-testid="res-${cls}"]`);
+    if (!tile) continue;
+    const value = tile.querySelector(".value");
     if (value) value.textContent = fmt(shown[cls]);
+    const amount = shown[cls];
+    const cap = caps[cls];
+    const perHour = rates[cls];
+    const state = storageFillState(amount, cap, perHour);
+    tile.classList.toggle("is-full", state.isFull);
+    tile.classList.toggle("is-near-full", state.isNearFull && !state.isFull);
+    const sub = tile.querySelector(".sub");
+    if (sub) sub.innerHTML = storageSubHtml(cls, perHour, cap, state);
   }
 }
 
