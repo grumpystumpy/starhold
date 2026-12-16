@@ -127,12 +127,10 @@ export function renderApp(
     syncWhatsNewPopup(root, state.view, state.busy);
     const main = root.querySelector<HTMLElement>("#page-main");
     if (main) {
-      // Galaxy navigation is activated by a focused button. The generic DOM
-      // morpher preserves focused stale nodes when the subtree shape changes,
-      // which can leave an old galaxy nav beside its newly rendered copy.
-      if (state.activePage === "galaxy" || session.accountMenu) {
-        main.innerHTML = column;
-      } else morphHtml(main, column);
+      // Security and Credits stay a full replace. Galaxy uses the same
+      // in-place morph as the other pages.
+      if (session.accountMenu) main.innerHTML = column;
+      else morphHtml(main, column);
     }
     startCountdownTick();
     syncCommanderDossier(root, state.view);
