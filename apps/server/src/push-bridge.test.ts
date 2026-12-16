@@ -51,7 +51,7 @@ describe("B7-87 push commit", () => {
     });
     assert.deepEqual(calls, []);
     await savePushSubscription(undefined, {
-      endpoint: "https://push.example/defender",
+      endpoint: "https://fcm.googleapis.com/wp/defender",
       playerId: ready.defenderId,
       p256dh: "p256dhkey",
       auth: "authkey12",
@@ -71,7 +71,7 @@ describe("B7-87 push commit", () => {
       assert.equal(launched.ok, true, launched.ok ? "" : launched.error);
     });
     await flushPushForTests();
-    assert.deepEqual(calls, ["https://push.example/defender"]);
+    assert.deepEqual(calls, ["https://fcm.googleapis.com/wp/defender"]);
     calls.length = 0;
     await withUniverse((universe) => universe.players[ready.attackerId]?.name);
     await flushPushForTests();
@@ -112,7 +112,7 @@ describe("B7-87 push commit", () => {
         pairs.push({
           attackerId: attacker.player.id,
           planetId: defender.planet.id,
-          endpoint: `https://push.example/v${i}`,
+          endpoint: `https://fcm.googleapis.com/wp/v${i}`,
           defenderId: defender.player.id,
         });
       }
@@ -151,7 +151,7 @@ describe("B7-87 push commit", () => {
     const ready = await withUniverse((universe) => {
       const now = 90_000_000;
       const pairs = [];
-      for (const [i, endpoint] of ["https://push.example/gone", "https://push.example/expired", "https://push.example/down"].entries()) {
+      for (const [i, endpoint] of ["https://fcm.googleapis.com/wp/gone", "https://fcm.googleapis.com/wp/expired", "https://fcm.googleapis.com/wp/down"].entries()) {
         const attacker = joinUniverse(universe, `Hit ${i}`, now + i);
         const defender = joinUniverse(universe, `Home ${i}`, now + 50 + i);
         graduateNewbieProtection(universe, universe.players[attacker.player.id]!);
@@ -173,7 +173,7 @@ describe("B7-87 push commit", () => {
     });
     await flushPushForTests();
     const left = await listPushSubscriptions(undefined, ready.pairs[2]!.defenderId);
-    assert.deepEqual(left.map((row) => row.endpoint), ["https://push.example/down"]);
+    assert.deepEqual(left.map((row) => row.endpoint), ["https://fcm.googleapis.com/wp/down"]);
     assert.equal(left[0]?.failureCount, 1);
     assert.equal((await listPushSubscriptions(undefined, ready.pairs[0]!.defenderId)).length, 0);
     assert.equal((await listPushSubscriptions(undefined, ready.pairs[1]!.defenderId)).length, 0);
@@ -181,7 +181,7 @@ describe("B7-87 push commit", () => {
     mode = "ok";
     await withUniverse((universe) => universe.players[ready.pairs[0]!.attackerId]?.name);
     await flushPushForTests();
-    assert.deepEqual(calls, ["https://push.example/down"]);
+    assert.deepEqual(calls, ["https://fcm.googleapis.com/wp/down"]);
     calls.length = 0;
     await withUniverse((universe) => universe.players[ready.pairs[0]!.attackerId]?.name);
     await flushPushForTests();
