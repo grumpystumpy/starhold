@@ -205,10 +205,24 @@ async function runViewport(browser, viewport, ids) {
     await solar.click({ force: true });
     await page.waitForTimeout(300);
     assert(upgradePosts === 0, `${tag} disabled upgrade still posted`);
-    const buildingsText = await page.locator('[data-testid="building-mantleLoom"]').innerText();
+    const mantleRow = page.locator('[data-testid="building-mantleLoom"]');
+    const mantleDesc = mantleRow.locator("> div:not(.actions) > p");
+    const buildingsText = (await mantleDesc.textContent()) ?? "";
     assert(!buildingsText.includes("fieldsCap"), `${tag} fieldsCap in Land Reclamation`);
     assert(buildingsText.includes("5 fields per level"), `${tag} mantle copy`);
     assert(!buildingsText.includes("_"), `${tag} underscore in Land Reclamation`);
+    const mantleDisplay = await mantleDesc.evaluate((el) => getComputedStyle(el).display);
+    if (tag === "390x844") {
+      assert(mantleDisplay === "none", `${tag} mantle description display ${mantleDisplay}`);
+      const tipLines = await mantleRow.locator('[data-testid="cost-tip"] .tip-line').allTextContents();
+      assert(
+        tipLines.some((line) => line.includes("5 fields per level")),
+        `${tag} mantle tip copy`,
+      );
+    }
+    if (tag === "1280x800") {
+      assert(mantleDisplay !== "none", `${tag} mantle description hidden (${mantleDisplay})`);
+    }
     await noOverflow(page, `${tag} buildings`);
 
     const researchUrl = `${WEB}/research?playerId=${encodeURIComponent(ids.lab.player.id)}`;
