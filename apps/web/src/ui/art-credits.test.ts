@@ -19,6 +19,8 @@ import {
 } from "./assets";
 import { accountMenuFromPath } from "./nav";
 import { creditsPageHtml } from "./render-credits";
+import { helpPageHtml } from "./render-help";
+import { renderApp } from "./render-app";
 import { researchRow, shipRow } from "./render-chrome-rows";
 import { dashboardHtml } from "./render-dashboard";
 import { session } from "../session";
@@ -81,6 +83,7 @@ describe("art credits", () => {
   it("routes Credits beside Security and shows research and ship plates", () => {
     assert.equal(accountMenuFromPath("/credits"), "credits");
     assert.equal(accountMenuFromPath("/security"), "security");
+    assert.equal(accountMenuFromPath("/help"), "help");
     const universe = createUniverse("Art UI", 8);
     const joined = joinUniverse(universe, "Painter", 170_000_000);
     const view = playerView(universe, joined.player.id, 170_000_000);
@@ -105,6 +108,84 @@ describe("art credits", () => {
       assert.match(page, /class="nav-link active"/);
     } finally {
       session.accountMenu = previous;
+    }
+  });
+
+  it("shows the quick guide from the menu and for a signed-out /help visit", () => {
+    assert.equal(accountMenuFromPath("/help"), "help");
+    const guide = helpPageHtml();
+    assert.match(guide, /data-testid="help-panel"/);
+    assert.match(guide, /<h3>Resources &amp; Energy<\/h3>/);
+    assert.match(guide, /<h3>Buildings &amp; Research<\/h3>/);
+    assert.match(guide, /<h3>Ships &amp; Fleets<\/h3>/);
+    assert.match(guide, /<h3>Saving your progress<\/h3>/);
+    assert.match(guide, /this browser/);
+    assert.match(guide, /data-testid="help-back"/);
+    assert.match(guide, /data-help-back/);
+
+    const universe = createUniverse("Help UI", 8);
+    const joined = joinUniverse(universe, "Guide", 170_000_000);
+    const view = playerView(universe, joined.player.id, 170_000_000);
+    const previous = session.accountMenu;
+    session.accountMenu = "help";
+    session.account = null;
+    try {
+      const page = dashboardHtml(
+        view,
+        { error: null, notice: null, busy: false },
+        null,
+        "overview",
+      );
+      assert.match(page, /data-testid="help-panel"/);
+      assert.match(page, /data-testid="nav-help"/);
+      assert.match(page, /data-testid="phone-more-help"/);
+      const helpLink = page.slice(
+        page.indexOf('data-testid="nav-help"') - 120,
+        page.indexOf('data-testid="nav-help"'),
+      );
+      assert.match(helpLink, /nav-link active/);
+      assert.doesNotMatch(
+        page.slice(page.indexOf('data-testid="phone-bottom-nav"'), page.indexOf('data-testid="phone-more"')),
+        /data-account-nav="help"/,
+      );
+    } finally {
+      session.accountMenu = previous;
+    }
+
+    session.accountMenu = "help";
+    session.view = null;
+    session.account = null;
+    const doc = document as Document & {
+      body: { dataset: Record<string, string> };
+      getElementById: (id: string) => HTMLElement | null;
+    };
+    const previousBody = doc.body;
+    const previousGet = doc.getElementById;
+    doc.body = { dataset: {} };
+    doc.getElementById = () => null;
+    const host = { innerHTML: "" };
+    try {
+      renderApp(
+        host as unknown as HTMLElement,
+        {
+          view: null,
+          error: null,
+          notice: null,
+          busy: false,
+          joinDraft: "",
+          activePage: "overview",
+          onEventsRefresh() {},
+        },
+        {} as never,
+      );
+      assert.match(host.innerHTML, /data-testid="help-standalone"/);
+      assert.match(host.innerHTML, /data-testid="help-panel"/);
+      assert.match(host.innerHTML, /Saving your progress/);
+    } finally {
+      session.accountMenu = null;
+      session.view = null;
+      doc.body = previousBody;
+      doc.getElementById = previousGet;
     }
   });
 });
