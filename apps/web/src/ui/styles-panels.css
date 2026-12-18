@@ -2603,3 +2603,58 @@ code {
   overflow-x: auto;
   min-width: 0;
 }
+
+/* Keep one preset panel in the DOM while changing its position on phones. */
+.fleet-ship-preset-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.fleet-presets-disclosure {
+  order: 2;
+}
+
+.fleet-presets-disclosure > summary {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.25rem;
+  cursor: pointer;
+}
+
+.fleet-ships {
+  order: 1;
+}
+
+[data-testid="fleet-orbit-empty"] a[data-testid="fleet-empty-shipyard"] {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+@media (min-width: 640px) {
+  .fleet-presets-disclosure {
+    order: 1;
+  }
+
+  .fleet-ships {
+    order: 2;
+  }
+
+  .fleet-presets-disclosure > summary {
+    display: none;
+  }
+}
+
+@media (max-width: 639px) {
+  .fleet-presets-disclosure {
+    order: 2;
+  }
+
+  .fleet-ships {
+    order: 1;
+  }
+
+  details.fleet-presets-disclosure:not([open]) > .fleet-presets {
+    display: none;
+  }
+}
