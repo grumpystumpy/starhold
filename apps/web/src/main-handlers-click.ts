@@ -112,6 +112,9 @@ import {
   doRenamePlanet,
   doRelocateFortress,
   doLogin,
+  doLogout,
+  openSaveProgress,
+  backToGuestGame,
   doSignup,
   doResearch,
   doSaveFleetPreset,
@@ -860,6 +863,29 @@ export function bindClickHandlers(): void {
         ev.preventDefault();
         togglePhoneMore();
         schedulePaint();
+        return;
+      }
+
+      const saveProgress = closestActionEl(target, "[data-save-progress]");
+      if (saveProgress) {
+        ev.preventDefault();
+        dismissPhoneMore();
+        openSaveProgress();
+        return;
+      }
+
+      const backToGame = closestActionEl(target, "[data-back-to-game]");
+      if (backToGame) {
+        ev.preventDefault();
+        backToGuestGame();
+        return;
+      }
+
+      const logoutBtn = closestActionEl(target, "[data-logout]");
+      if (logoutBtn) {
+        ev.preventDefault();
+        dismissPhoneMore();
+        void doLogout();
         return;
       }
 

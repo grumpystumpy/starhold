@@ -23,6 +23,7 @@ import {
   unlockSkillNode,
 } from "./api";
 import { clearFlash, schedulePaint, session, setFlash } from "./session";
+import { rememberGuestWhatsNewDismiss } from "./guest-whats-new";
 import { settleMutation } from "./recover-action";
 
 function releaseActionFocus(): void {
@@ -160,6 +161,15 @@ export async function doSetVacationMode(enabled: boolean): Promise<void> {
 
 export async function doDismissWhatsNew(): Promise<void> {
   if (!session.view || session.busy) return;
+  // Guests have no session cookie. The dismiss route answers 401.
+  if (!session.account) {
+    const releaseId = session.view.whatsNew?.releaseId || CURRENT_RELEASE_ID;
+    rememberGuestWhatsNewDismiss(session.view.player.id, releaseId);
+    clearFlash();
+    releaseActionFocus();
+    schedulePaint();
+    return;
+  }
   session.busy = true;
   clearFlash();
   schedulePaint();
