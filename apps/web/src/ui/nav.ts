@@ -89,18 +89,20 @@ export const NAV_PATHS: Record<NavPage, string> = {
   messages: "/messages",
 };
 
-/** Account pages. Not part of the game nav union. Credits stays visible when signed out. */
-export const ACCOUNT_MENU = ["security", "credits"] as const;
+/** Account pages. Not part of the game nav union. Credits and Help stay visible when signed out. */
+export const ACCOUNT_MENU = ["security", "credits", "help"] as const;
 export type AccountMenuPage = (typeof ACCOUNT_MENU)[number];
 
 export const ACCOUNT_MENU_LABELS: Record<AccountMenuPage, string> = {
   security: "Security",
   credits: "Credits",
+  help: "Help",
 };
 
 export const ACCOUNT_MENU_PATHS: Record<AccountMenuPage, string> = {
   security: "/security",
   credits: "/credits",
+  help: "/help",
 };
 
 export function accountMenuFromPath(pathname: string): AccountMenuPage | null {

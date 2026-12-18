@@ -65,6 +65,76 @@
   margin-top: 0.45rem;
 }
 
+.welcome-steps {
+  margin: 0 0 1rem;
+  padding-left: 1.2rem;
+  line-height: 1.45;
+}
+
+.welcome-steps li + li {
+  margin-top: 0.55rem;
+}
+
+.welcome-card button[data-whats-new-dismiss] {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.55rem 1.1rem;
+  font: inherit;
+  font-weight: 600;
+}
+
+.res.energy {
+  position: relative;
+  min-width: 0;
+}
+
+.res.energy .energy-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.res.energy .value,
+.res.energy .sub {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.res.energy .value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.res.energy .sub {
+  white-space: normal;
+  line-height: 1.25;
+}
+
+.help-guide h3 {
+  margin: 1rem 0 0.35rem;
+  font-size: 1.05rem;
+}
+
+.help-guide p {
+  margin: 0 0 0.65rem;
+  line-height: 1.45;
+}
+
+.help-guide a[data-help-back] {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+}
+
 .shell-top {
   margin-bottom: 0;
   display: flex;
@@ -1008,6 +1078,11 @@ button.planet-rename-pencil:focus-visible {
     font-size: 0.65rem;
     min-height: 0;
     line-height: 1.15;
+  }
+
+  .resource-bar .res.energy .sub {
+    font-size: 0.58rem;
+    letter-spacing: -0.01em;
   }
 
   .resource-bar .res.starshards .claim-daily {

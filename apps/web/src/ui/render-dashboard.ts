@@ -4,6 +4,7 @@ import type { NavPage } from "./nav";
 import type { FleetDraft } from "./render-fleets";
 import { pageHtml } from "./render-pages";
 import { creditsPageHtml } from "./render-credits";
+import { helpPageHtml } from "./render-help";
 import { securityPageHtml } from "./render-security";
 import { enrichResourceTitles, shellHtml } from "./render-shell";
 
@@ -24,6 +25,8 @@ export function mainColumnHtml(
       );
     case "credits":
       return creditsPageHtml();
+    case "help":
+      return helpPageHtml();
     case null:
       return pageHtml(activePage, view, busy, fleetDraft, {
         directory: session.alliancePageDirectory,

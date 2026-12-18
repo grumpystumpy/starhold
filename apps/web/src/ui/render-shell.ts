@@ -13,6 +13,7 @@ import { fmt, fmtBonusPct, fmtCompact, fmtCoords } from "./format";
 import { planetDiscHtml } from "./planet-disc";
 import { NAV_LABELS, NAV_PAGES, PHONE_BAR_PAGES, PHONE_MORE_PAGES, type NavPage } from "./nav";
 import { creditsHref, creditsNavHtml } from "./render-credits";
+import { helpHref, helpNavHtml } from "./render-help";
 import { accountNavHtml, securityHref } from "./render-security";
 import { soundSettingsHtml } from "./sound-settings";
 import { phonePushSettingsHtml, pushSettingsHtml } from "../push-alerts";
@@ -76,6 +77,72 @@ export function levelBonusHelpTooltip(level: number) {
   });
 }
 
+const STARTER_BUILDING_IDS = new Set(["metalMine", "crystalMine", "solarPlant"]);
+
+/**
+ * Join gives Ore Mine, Crystalizer, and Solar Array at level 1.
+ * A commander is still brand-new until they build past that gift.
+ */
+export function isBrandNewCommander(view: PlayerView): boolean {
+  const onboarding = view.onboarding;
+  if (!onboarding || onboarding.completedCount > 3) return false;
+  for (const [id, level] of Object.entries(view.planet.buildings)) {
+    const n = level ?? 0;
+    if (STARTER_BUILDING_IDS.has(id)) {
+      if (n > 1) return false;
+    } else if (n > 0) return false;
+  }
+  for (const level of Object.values(view.player.research ?? {})) {
+    if ((level ?? 0) > 0) return false;
+  }
+  for (const count of Object.values(view.planet.ships ?? {})) {
+    if ((count ?? 0) > 0) return false;
+  }
+  for (const count of Object.values(view.planet.defenses ?? {})) {
+    if ((count ?? 0) > 0) return false;
+  }
+  if (view.planet.buildQueue.length > 0) return false;
+  if (view.planet.shipQueue.length > 0) return false;
+  if (view.planet.defenseQueue.length > 0) return false;
+  if (view.ownedPlanets.length > 1) return false;
+  for (const body of view.ownedPlanets) {
+    if ((body.researchLab ?? 0) > 0) return false;
+    if ((body.jumpGateLevel ?? 0) > 0) return false;
+    if ((body.sensorArrayLevel ?? 0) > 0) return false;
+    if (body.buildQueueHead || body.shipQueueHead || body.defenseQueueHead) return false;
+  }
+  return true;
+}
+
+/** Net energy plus the produced and used amounts, shared by first paint and live patch. */
+export function energyBarText(energy: {
+  produced: number;
+  used: number;
+  factor: number;
+}): {
+  net: string;
+  breakdown: string;
+  accessible: string;
+  title: string;
+  deficit: boolean;
+} {
+  const producedN = Number.isFinite(energy.produced) ? Math.floor(energy.produced) : 0;
+  const usedN = Number.isFinite(energy.used) ? Math.floor(energy.used) : 0;
+  const netN = producedN - usedN;
+  const net = netN > 0 ? `+${fmt(netN)}` : netN === 0 ? "+0" : fmt(netN);
+  const produced = fmt(producedN);
+  const used = fmt(usedN);
+  const factorPct = `${(Number.isFinite(energy.factor) ? energy.factor * 100 : 0).toFixed(0)}%`;
+  const accessible = `Energy, net ${net}, produced ${produced}, used ${used}`;
+  return {
+    net,
+    breakdown: `Produced ${produced} · Used ${used}`,
+    accessible,
+    title: `Energy factor ${factorPct} · net ${net} · produced ${produced} · used ${used}`,
+    deficit: energy.factor < 1,
+  };
+}
+
 /** Daily login control. Same button in the resource bar or under an open briefing. */
 export function dailyClaimButtonHtml(view: PlayerView, busy: boolean): string {
   const canClaim = Boolean(view.dailyLoginAvailable) && !busy;
@@ -116,11 +183,12 @@ function resourceBar(view: PlayerView, busy: boolean, activePage: NavPage): stri
   const energyTip = infoTooltip({
     title: "Energy",
     lines: [
-      "Powers mines; deficit slows production (factor < 100%).",
-      "Produced vs used shown on the bar; expand Solar Array if short.",
+      "Powers mines. A deficit under 100% slows production.",
+      "The bar shows net energy, then produced and used. Raise the Solar Array when energy runs short.",
     ],
     testId: "res-tip-energy",
   });
+  const energy = energyBarText(economy.energy);
   const shardsTip = infoTooltip({
     title: "Starshards",
     lines: [
@@ -135,10 +203,11 @@ function resourceBar(view: PlayerView, busy: boolean, activePage: NavPage): stri
       ${resBlock("metal", `Metal ${metalTip.html}`, planet.resources.metal, economy.productionPerHour.metal, economy.storage.metal, RESOURCE_ART.metal)}
       ${resBlock("crystal", `Crystal ${crystalTip.html}`, planet.resources.crystal, economy.productionPerHour.crystal, economy.storage.crystal, RESOURCE_ART.crystal)}
       ${resBlock("deuterium", `Deuterium ${deutTip.html}`, planet.resources.deuterium, economy.productionPerHour.deuterium, economy.storage.deuterium, RESOURCE_ART.deuterium)}
-      <div class="res energy${economy.energy.factor < 1 ? " deficit" : ""}" title="${escapeAttr(`Energy factor ${(economy.energy.factor * 100).toFixed(0)}% · produced ${fmt(economy.energy.produced)} · used ${fmt(economy.energy.used)}`)}" data-testid="res-energy">
+      <div class="res energy${energy.deficit ? " deficit" : ""}" data-testid="res-energy" aria-label="${escapeAttr(energy.accessible)}" title="${escapeAttr(energy.title)}">
+        <span class="energy-sr">${escapeHtml(energy.accessible)}</span>
         <span class="res-head"><img class="icon" src="${RESOURCE_ART.energy}" alt="" width="28" height="28" /><span class="label">Energy ${energyTip.html}</span></span>
-        <span class="value">${fmt(economy.energy.produced)} / ${fmt(economy.energy.used)}</span>
-        <span class="sub">Factor ${(economy.energy.factor * 100).toFixed(0)}%</span>
+        <span class="value">${escapeHtml(energy.net)}</span>
+        <span class="sub">${escapeHtml(energy.breakdown)}</span>
       </div>
       <div class="res starshards" title="Starshards (premium in-game currency)" data-testid="res-starshards">
         <span class="res-head"><span class="label">Starshards ${shardsTip.html}</span></span>
@@ -201,6 +270,7 @@ function leftNav(view: PlayerView, active: NavPage, busy: boolean): string {
         ${session.account
           ? `<li><button type="button" class="nav-link" data-logout data-testid="nav-logout" ${busy ? "disabled" : ""}>Log out</button></li>`
           : `<li><button type="button" class="nav-link" data-save-progress data-testid="nav-save-progress" ${busy ? "disabled" : ""}>Save your progress</button></li>`}
+        ${helpNavHtml(session.accountMenu === "help", helpHref(`?${params.toString()}`))}
         ${creditsNavHtml(session.accountMenu === "credits", creditsHref(`?${params.toString()}`))}
         ${soundSettingsHtml()}
         ${pushSettingsHtml()}
@@ -248,6 +318,7 @@ function phoneBottomNav(view: PlayerView, active: NavPage, busy: boolean): strin
   const invite = session.account
     ? `<li class="nav-invite"><button type="button" class="nav-link" data-copy-invite data-testid="phone-more-invite" ${busy ? "disabled" : ""}>Copy invite link</button>${session.inviteShareUrl ? `<input class="invite-link-fallback" type="text" readonly value="${escapeAttr(session.inviteShareUrl)}" data-testid="phone-more-invite-fallback" aria-label="Invite link" />` : ""}</li>`
     : "";
+  const help = helpNavHtml(session.accountMenu === "help", helpHref(query), "phone-more-help");
   const credits = `<li><a href="${escapeAttr(creditsHref(query))}" class="nav-link${session.accountMenu === "credits" ? " active" : ""}" data-account-nav="credits" data-testid="phone-more-credits">Credits</a></li>`;
   const accountGate = session.account
     ? `<li><button type="button" class="nav-link" data-logout data-testid="phone-more-logout" ${busy ? "disabled" : ""}>Log out</button></li>`
@@ -269,6 +340,7 @@ function phoneBottomNav(view: PlayerView, active: NavPage, busy: boolean): strin
           ${security}
           ${invite}
           ${accountGate}
+          ${help}
           ${credits}
           ${phoneSoundRow()}
           ${phonePushSettingsHtml()}
@@ -340,7 +412,11 @@ export function syncVacationBanner(root: ParentNode, view: PlayerView): void {
   if (existing.outerHTML !== next) existing.outerHTML = next;
 }
 
-/** One-time release notes. Empty once this commander dismissed the current key. */
+function whatsNewDismissButton(busy: boolean): string {
+  return `<button type="button" data-whats-new-dismiss data-testid="whats-new-dismiss" ${busy ? "disabled" : ""}>Got it</button>`;
+}
+
+/** One-time release notes, or a welcome card for a commander still on the starter gift. */
 export function whatsNewHtml(
   view: PlayerView,
   busy: boolean,
@@ -348,14 +424,27 @@ export function whatsNewHtml(
   const notes = view.whatsNew;
   if (!notes || notes.items.length === 0) return "";
   if (!session.account && guestWhatsNewHidden(view.player.id, notes.releaseId)) return "";
+  if (isBrandNewCommander(view)) {
+    return `<div class="whats-new-backdrop" data-testid="whats-new" data-card="welcome" data-release-id="${escapeAttr(notes.releaseId)}">
+    <section class="whats-new-dialog panel welcome-card" role="dialog" aria-modal="true" aria-labelledby="whats-new-title" data-testid="welcome-card">
+      <h2 id="whats-new-title">Welcome, commander</h2>
+      <ol class="welcome-steps">
+        <li>Raise the Ore Mine and the Solar Array so metal and energy keep up.</li>
+        <li>Build a Research Lab, then start a technology.</li>
+        <li>Raise the Shipyard, build a ship, and send a fleet.</li>
+      </ol>
+      ${whatsNewDismissButton(busy)}
+    </section>
+  </div>`;
+  }
   const items = notes.items
     .map((item) => `<li>${escapeHtml(item)}</li>`)
     .join("");
-  return `<div class="whats-new-backdrop" data-testid="whats-new" data-release-id="${escapeAttr(notes.releaseId)}">
+  return `<div class="whats-new-backdrop" data-testid="whats-new" data-card="notes" data-release-id="${escapeAttr(notes.releaseId)}">
     <section class="whats-new-dialog panel" role="dialog" aria-modal="true" aria-labelledby="whats-new-title">
       <h2 id="whats-new-title">${escapeHtml(notes.title)}</h2>
       <ul class="whats-new-list">${items}</ul>
-      <button type="button" data-whats-new-dismiss data-testid="whats-new-dismiss" ${busy ? "disabled" : ""}>Got it</button>
+      ${whatsNewDismissButton(busy)}
     </section>
   </div>`;
 }
@@ -381,8 +470,12 @@ export function syncWhatsNewPopup(
   const button = existing.querySelector<HTMLButtonElement>(
     '[data-testid="whats-new-dismiss"]',
   );
-  if (existing.getAttribute("data-release-id") !== view.whatsNew?.releaseId) {
-    existing.outerHTML = next;
+  const nextCard = next.includes('data-testid="welcome-card"') ? "welcome" : "notes";
+  const cardChanged =
+    existing.getAttribute("data-card") != null &&
+    existing.getAttribute("data-card") !== nextCard;
+  if (existing.getAttribute("data-release-id") !== view.whatsNew?.releaseId || cardChanged) {
+    if ("outerHTML" in existing) existing.outerHTML = next;
     return;
   }
   if (button) button.disabled = busy;
