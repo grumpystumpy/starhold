@@ -116,6 +116,9 @@ import {
   doLogout,
   openSaveProgress,
   backToGuestGame,
+  confirmAccountSwitch,
+  keepGuestCommander,
+  resumeParkedGuest,
   doSignup,
   doResearch,
   doSaveFleetPreset,
@@ -879,6 +882,27 @@ export function bindClickHandlers(): void {
       if (backToGame) {
         ev.preventDefault();
         backToGuestGame();
+        return;
+      }
+
+      const switchAccount = closestActionEl(target, "[data-switch-account]");
+      if (switchAccount) {
+        ev.preventDefault();
+        confirmAccountSwitch();
+        return;
+      }
+
+      const keepGuest = closestActionEl(target, "[data-keep-guest]");
+      if (keepGuest) {
+        ev.preventDefault();
+        void keepGuestCommander();
+        return;
+      }
+
+      const resumeParked = closestActionEl(target, "[data-resume-parked-guest]");
+      if (resumeParked) {
+        ev.preventDefault();
+        void resumeParkedGuest();
         return;
       }
 
