@@ -85,15 +85,15 @@ export function renderPwaChrome(view: PwaView): string {
   }
   if (view.kind === "ios") {
     parts.push(
-      `<section class="pwa-note" data-testid="pwa-install" aria-label="Install Starhold"><p>iPhone: open the Share menu, then tap Add to Home Screen.</p><button type="button" class="ghost" data-pwa="dismiss" data-testid="pwa-install-dismiss">Don't show again</button></section>`,
+      `<section class="pwa-note" data-testid="pwa-install" aria-label="Install Starhold"><p>iPhone: Share > Add to Home Screen.</p><button type="button" class="ghost" data-pwa="dismiss" data-testid="pwa-install-dismiss">Don't show again</button></section>`,
     );
   } else if (view.kind === "android") {
     parts.push(
-      `<section class="pwa-note" data-testid="pwa-install" aria-label="Install Starhold"><p>Install Starhold on this device. It still needs a connection to play.</p><button type="button" data-pwa="install" data-testid="pwa-install-action">Install app</button><button type="button" class="ghost" data-pwa="dismiss" data-testid="pwa-install-dismiss">Don't show again</button></section>`,
+      `<section class="pwa-note" data-testid="pwa-install" aria-label="Install Starhold"><p>Install Starhold. It needs a connection to play.</p><button type="button" data-pwa="install" data-testid="pwa-install-action">Install app</button><button type="button" class="ghost" data-pwa="dismiss" data-testid="pwa-install-dismiss">Don't show again</button></section>`,
     );
   } else if (view.kind === "manual") {
     parts.push(
-      `<section class="pwa-note" data-testid="pwa-install" aria-label="Install Starhold"><p>This browser did not offer an install prompt. Use its menu to add Starhold to your home screen if that choice is there. There is no Install button because it would not install anything.</p><button type="button" class="ghost" data-pwa="dismiss" data-testid="pwa-install-dismiss">Don't show again</button></section>`,
+      `<section class="pwa-note" data-testid="pwa-install" aria-label="Install Starhold"><p>Use your browser menu to add Starhold to your home screen.</p><button type="button" class="ghost" data-pwa="dismiss" data-testid="pwa-install-dismiss">Don't show again</button></section>`,
     );
   }
   return parts.join("");

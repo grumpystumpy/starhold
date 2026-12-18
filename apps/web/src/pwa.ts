@@ -11,6 +11,7 @@ import {
   type OfflinePhase,
   type PwaView,
 } from "./pwa-policy";
+import { startPasswordToggles } from "./password-toggle";
 
 interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -143,6 +144,7 @@ function watchUpdates(win: Window, doc: Document, reg: ServiceWorkerRegistration
 }
 
 export function startPwa(doc: Document = document, win: Window = window): void {
+  startPasswordToggles(doc);
   if (doc.getElementById("pwa-chrome")) return;
   const host = doc.createElement("div");
   host.id = "pwa-chrome";

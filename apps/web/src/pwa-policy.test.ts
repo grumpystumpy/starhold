@@ -48,7 +48,7 @@ describe("install help", () => {
       updateReady: false,
       fleetFormOpen: false,
     });
-    assert.match(manual, /did not offer an install prompt/);
+    assert.match(manual, /browser menu.*home screen/i);
     assert.equal(manual.includes('data-pwa="install"'), false);
     assert.match(manual, /data-testid="pwa-install-dismiss"/);
   });
@@ -65,7 +65,7 @@ describe("install help", () => {
       updateReady: false,
       fleetFormOpen: false,
     });
-    assert.match(ios, /Share menu, then tap Add to Home Screen/);
+    assert.match(ios, /Share > Add to Home Screen/);
     assert.equal(ios.includes('data-pwa="install"'), false);
     const android = renderPwaChrome({
       kind: "android",
