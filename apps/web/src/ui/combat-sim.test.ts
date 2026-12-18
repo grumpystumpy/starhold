@@ -11,10 +11,12 @@ import {
 } from "@starhold/game";
 import { pageHtml } from "./render-pages";
 import {
+  applyCombatSimField,
   applyCombatSimPaste,
   loadCombatSimSpy,
   resetCombatSimState,
   runCombatSim,
+  setCombatSimOwnedOnly,
 } from "./render-combat-sim";
 
 function viewWithCruisers(): PlayerView {
@@ -114,5 +116,54 @@ describe("combat simulator page", () => {
     assert.match(shown, /data-testid="combat-sim-outcome"/);
     assert.match(shown, /data-testid="combat-loot"/);
     assert.match(shown, /data-testid="combat-debris"/);
+  });
+
+  it("ownedOnly filter behavior: default off, filtering with orbit, typed-in hulls, zero ships note, and identical sim result", () => {
+    resetCombatSimState();
+    const view = viewWithCruisers();
+
+    // 1. Default off shows every attacker row and toggle is unchecked
+    let html = pageHtml("simulator", view, false, null);
+    assert.match(html, /data-testid="combat-sim-owned-only"/);
+    assert.doesNotMatch(html, /data-testid="combat-sim-owned-only"[^>]*checked/);
+    assert.match(html, /data-testid="combat-sim-attacker-row-cruiser"/);
+    assert.match(html, /data-testid="combat-sim-attacker-row-scout"/);
+
+    // 2. Filter on with ships in orbit hides hulls not in orbit
+    setCombatSimOwnedOnly(true);
+    html = pageHtml("simulator", view, false, null);
+    assert.match(html, /data-testid="combat-sim-owned-only"[^>]*checked/);
+    assert.match(html, /data-testid="combat-sim-attacker-row-cruiser"/);
+    assert.doesNotMatch(html, /data-testid="combat-sim-attacker-row-scout"/);
+
+    // 3. A typed-in hull with a count above 0 stays visible even if orbit is 0
+    applyCombatSimField({
+      value: "3",
+      getAttribute: (attr: string) => (attr === "data-sim-attacker" ? "scout" : null),
+      hasAttribute: () => false,
+    } as unknown as HTMLInputElement);
+    html = pageHtml("simulator", view, false, null);
+    assert.match(html, /data-testid="combat-sim-attacker-row-cruiser"/);
+    assert.match(html, /data-testid="combat-sim-attacker-row-scout"/);
+
+    // 4. Filter on with 0 ships in orbit and no typed counts shows all hulls and note
+    resetCombatSimState();
+    setCombatSimOwnedOnly(true);
+    const viewEmpty = viewWithCruisers();
+    viewEmpty.planet.ships = {};
+    html = pageHtml("simulator", viewEmpty, false, null);
+    assert.match(html, /data-testid="combat-sim-owned-only-note"/);
+    assert.match(html, /No ships in orbit here, so all ships are shown\./);
+    assert.match(html, /data-testid="combat-sim-attacker-row-scout"/);
+
+    // 5. Simulation result is identical with filter on and off
+    resetCombatSimState();
+    const viewForSim = viewWithCruisers();
+    loadCombatSimSpy(viewForSim.spyReports[0]!);
+    setCombatSimOwnedOnly(false);
+    const resOff = runCombatSim(viewForSim);
+    setCombatSimOwnedOnly(true);
+    const resOn = runCombatSim(viewForSim);
+    assert.deepEqual(resOn, resOff);
   });
 });
