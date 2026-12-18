@@ -13,6 +13,7 @@ import {
 import { noteSoundGesture, readSoundEnabled, writeSoundEnabled } from "./settings";
 import { browserVisitStorage, visitStamp, writeLastVisit } from "./away-recap";
 import { fmt } from "./ui/format";
+import { setOnboardingPendingTarget } from "./ui/onboarding-jump";
 import { paintSoundToggle } from "./ui/sound-settings";
 import { handlePushToggle } from "./push-alerts";
 import { syncPhoneMore } from "./ui/patch-chrome";
@@ -867,6 +868,8 @@ export function bindClickHandlers(): void {
       if (navBtn) {
         ev.preventDefault();
         const page = resolveNavPage(navBtn.getAttribute("data-nav"));
+        const targetId = navBtn.getAttribute("data-onboarding-target");
+        if (targetId) setOnboardingPendingTarget(targetId);
         const closed = dismissPhoneMore();
         const samePage = page != null && session.activePage === page;
         if (page) navigateTo(page);

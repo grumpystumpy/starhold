@@ -70,6 +70,26 @@ function highlightedStepId(view: PlayerView, briefing: OnboardingView): string {
   return next?.id ?? "";
 }
 
+function navForStep(step: { id: string; targetNavPage: OnboardingNavPage }): NavPage {
+  if (ONBOARDING_BUILDING_TARGET[step.id]) return "buildings";
+  return navPageFor(step.targetNavPage);
+}
+
+function onboardingTargetAttr(stepId: string): string {
+  const target = ONBOARDING_BUILDING_TARGET[stepId];
+  return target ? ` data-onboarding-target="${escapeAttr(target)}"` : "";
+}
+
+const ONBOARDING_BUILDING_TARGET: Record<string, string> = {
+  metalMine1: "metalMine",
+  solarPlant1: "solarPlant",
+  crystalMine1: "crystalMine",
+  deutSynth1: "deutSynth",
+  researchLab1: "researchLab",
+  shipyardScout1: "shipyard",
+  colonyFoundation: "metalMine",
+};
+
 function stepList(
   view: PlayerView,
   briefing: OnboardingView,
@@ -78,10 +98,6 @@ function stepList(
 ): string {
   const nextId = highlightedStepId(view, briefing);
   return steps.map((step) => {
-    const href = hrefForPage(navPageFor(step.targetNavPage), {
-      playerId: view.player.id,
-      planetId: view.planet.id,
-    });
     const claim = !step.claimed && step.completed
       ? `<button type="button" data-onboarding-claim="${escapeAttr(step.id)}" data-testid="onboarding-claim-${escapeAttr(step.id)}" ${busy ? "disabled" : ""}>Claim reward</button>`
       : "";
@@ -104,7 +120,7 @@ function stepList(
         <span class="hint">${escapeHtml(onboardingRewardText(step.reward))}</span>
       </div>
       <div class="onboarding-step-actions">
-        <a href="${escapeAttr(href)}" data-nav="${escapeAttr(navPageFor(step.targetNavPage))}" data-testid="onboarding-jump-${escapeAttr(step.id)}">Open</a>
+        <a href="${escapeAttr(hrefForPage(navForStep(step), { playerId: view.player.id, planetId: view.planet.id }))}" data-nav="${escapeAttr(navForStep(step))}" data-testid="onboarding-jump-${escapeAttr(step.id)}"${onboardingTargetAttr(step.id)}>Open</a>
         <span class="hint">${status}</span>
         ${claim}
       </div>
@@ -132,7 +148,7 @@ function nextGoalHtml(
     <p class="hint">Optional next step</p>
     <strong>${escapeHtml(suggestion.title)}</strong>
     <p class="hint" data-testid="next-goal-rationale">${escapeHtml(suggestion.rationale)}</p>
-    <a href="${escapeAttr(href)}" data-nav="${escapeAttr(page)}" data-testid="next-goal-open">Open</a>
+    <a href="${escapeAttr(href)}" data-nav="${escapeAttr(page)}" data-testid="next-goal-open"${onboardingTargetAttr(suggestion.id)}>Open</a>
   </div>`;
 }
 

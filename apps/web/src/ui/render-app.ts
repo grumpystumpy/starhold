@@ -11,6 +11,7 @@ import {
 } from "./commander-dossier";
 import { syncVacationBanner, syncWhatsNewPopup } from "./render-shell";
 import { applyGalaxySpotlight, closeQuickJump, syncQuickJump } from "./quick-jump";
+import { applyOnboardingHighlight, resetScrollOnPageChange } from "./onboarding-jump";
 import { renderJoin, reconnectScreenHtml } from "./render-chrome";
 import { creditsPageHtml } from "./render-credits";
 import {
@@ -51,6 +52,9 @@ function syncBackdrop(signedInView: boolean, page: NavPage): void {
   if (bg) document.body.dataset.starholdBg = bg;
   else delete document.body.dataset.starholdBg;
 }
+
+let previousPage: NavPage | null = null;
+let previousMenu: string | null = null;
 
 export function renderApp(
   root: HTMLElement,
@@ -138,6 +142,11 @@ export function renderApp(
     syncCommanderDossier(root, state.view);
     syncQuickJump(root, state.view);
     applyGalaxySpotlight(root, state.view, state.activePage);
+    applyOnboardingHighlight(root);
+    const pageChanged = previousPage !== state.activePage || previousMenu !== menu;
+    if (pageChanged) resetScrollOnPageChange();
+    previousPage = state.activePage;
+    previousMenu = menu;
     finishPwaChrome();
     return;
   }
@@ -160,6 +169,11 @@ export function renderApp(
   syncCommanderDossier(root, state.view);
   syncQuickJump(root, state.view);
   applyGalaxySpotlight(root, state.view, state.activePage);
+  applyOnboardingHighlight(root);
+  const pageChanged = previousPage !== state.activePage || previousMenu !== menu;
+  if (pageChanged) resetScrollOnPageChange();
+  previousPage = state.activePage;
+  previousMenu = menu;
   finishPwaChrome();
 }
 

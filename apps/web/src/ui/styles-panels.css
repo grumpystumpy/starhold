@@ -1972,6 +1972,78 @@ code {
   overflow-wrap: anywhere;
 }
 
+.onboarding-jump-highlight {
+  outline: 2px solid var(--accent, #c9a227);
+  outline-offset: 2px;
+  background: color-mix(in srgb, var(--accent, #c9a227) 16%, transparent);
+  animation: onboarding-pulse 1.2s ease-in-out 2;
+}
+
+@keyframes onboarding-pulse {
+  0%, 100% { outline-color: var(--accent, #c9a227); }
+  50% { outline-color: transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-jump-highlight {
+    animation: none;
+  }
+}
+
+@media (max-width: 639px) {
+  a[data-testid^="onboarding-jump-"],
+  a[data-testid="next-goal-open"],
+  a[data-testid="overview-goals-link"],
+  a[data-testid="overview-weekly-goals-link"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.4rem 0.65rem;
+    box-sizing: border-box;
+  }
+
+  button[data-testid^="galaxy-colonize-"],
+  button[data-testid^="galaxy-favorite-slot-"],
+  button.galaxy-favorite-star {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.35rem;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  button[data-testid^="messages-tab-"],
+  button[data-testid^="inbox-filter-"],
+  button[data-testid^="mark-read-"] {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0.45rem 0.7rem;
+    box-sizing: border-box;
+  }
+
+  button[data-testid="flash-dismiss"] {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.4rem;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  button[data-testid="quick-jump-toggle"] {
+    min-width: 44px;
+    min-height: 44px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+}
+
 .onboarding-panel + .claim-daily {
   margin: 0.45rem 0 0.15rem;
   min-height: 2.25rem;
