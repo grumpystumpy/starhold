@@ -44,6 +44,22 @@ function baseView(overrides: Partial<PlayerView> = {}): PlayerView {
   } as PlayerView;
 }
 
+function inboxRow(html: string, id: string): string {
+  const start = html.indexOf(`id="${id}"`);
+  assert.ok(start >= 0, id);
+  const open = html.lastIndexOf("<li", start);
+  const next = html.indexOf('<li class="message-row', start + 1);
+  const end = next === -1 ? html.indexOf("</ul>", start) : next;
+  assert.ok(open >= 0 && end > open, id);
+  return html.slice(open, end);
+}
+
+function badgeLabels(row: string): string[] {
+  return [...row.matchAll(/data-testid="message-(?:category|kind)">([^<]*)</g)].map(
+    (match) => match[1] ?? "",
+  );
+}
+
 describe("messages inbox", () => {
   it("merges reports and alerts newest-first", () => {
     const view = baseView({
@@ -356,7 +372,7 @@ describe("messages inbox", () => {
     assert.match(combat, /Raid at 2:3:4 — victory/);
     assert.match(combat, /message-combat-c9/);
     assert.match(combat, /<span class="message-category message-category-combat" data-testid="message-category">Combat<\/span>/);
-    assert.match(combat, /<span class="message-kind" data-testid="message-kind">Combat<\/span>/);
+    assert.deepEqual(badgeLabels(inboxRow(combat, "msg-combat-c9")), ["Combat"]);
   });
 
   it("renders visible category badges matching filter buckets for all message kinds", () => {
@@ -478,17 +494,25 @@ describe("messages inbox", () => {
       /id="msg-expedition-e1"[^>]*data-bucket="combat"[^>]*>[\s\S]*?<span class="message-category message-category-combat" data-testid="message-category">Combat<\/span>[\s\S]*?<span class="message-kind" data-testid="message-kind">Expedition<\/span>/,
     );
 
-    // Combat row (kind = combat, bucket = combat)
+    // Combat row (kind = combat, bucket = combat) — one badge when the labels match
+    const combatRow = inboxRow(htmlAll, "msg-combat-c1");
+    assert.match(combatRow, /data-bucket="combat"/);
+    assert.match(combatRow, /data-kind="combat"/);
     assert.match(
-      htmlAll,
-      /id="msg-combat-c1"[^>]*data-bucket="combat"[^>]*>[\s\S]*?<span class="message-category message-category-combat" data-testid="message-category">Combat<\/span>[\s\S]*?<span class="message-kind" data-testid="message-kind">Combat<\/span>/,
+      combatRow,
+      /<span class="message-badges">\s*<span class="message-category message-category-combat" data-testid="message-category">Combat<\/span>\s*<\/span>/,
     );
+    assert.deepEqual(badgeLabels(combatRow), ["Combat"]);
 
-    // Spy row (kind = spy, bucket = spy)
+    // Spy row (kind = spy, bucket = spy) — one badge when the labels match
+    const spyRow = inboxRow(htmlAll, "msg-spy-s1");
+    assert.match(spyRow, /data-bucket="spy"/);
+    assert.match(spyRow, /data-kind="spy"/);
     assert.match(
-      htmlAll,
-      /id="msg-spy-s1"[^>]*data-bucket="spy"[^>]*>[\s\S]*?<span class="message-category message-category-spy" data-testid="message-category">Spy<\/span>[\s\S]*?<span class="message-kind" data-testid="message-kind">Spy<\/span>/,
+      spyRow,
+      /<span class="message-badges">\s*<span class="message-category message-category-spy" data-testid="message-category">Spy<\/span>\s*<\/span>/,
     );
+    assert.deepEqual(badgeLabels(spyRow), ["Spy"]);
 
     // Build row (kind = buildComplete, bucket = alerts)
     assert.match(
@@ -534,6 +558,12 @@ describe("messages inbox", () => {
     assert.match(alertsFilterHtml, /id="msg-miniNearby-evt4"/);
     assert.doesNotMatch(alertsFilterHtml, /id="msg-combat-c1"/);
     assert.doesNotMatch(alertsFilterHtml, /id="msg-spy-s1"/);
+
+    assert.deepEqual(badgeLabels(inboxRow(htmlAll, "msg-expedition-e1")), ["Combat", "Expedition"]);
+    assert.deepEqual(badgeLabels(inboxRow(htmlAll, "msg-buildComplete-evt1")), ["Alerts", "Build"]);
+    assert.deepEqual(badgeLabels(inboxRow(htmlAll, "msg-fleetReturn-evt2")), ["Alerts", "Fleet"]);
+    assert.deepEqual(badgeLabels(inboxRow(htmlAll, "msg-raidAlert-evt3")), ["Alerts", "Raid"]);
+    assert.deepEqual(badgeLabels(inboxRow(htmlAll, "msg-miniNearby-evt4")), ["Alerts", "Mini"]);
   });
 
   it("renders debris and rebuilt defenses, and still renders legacy reports", () => {

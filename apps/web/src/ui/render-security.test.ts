@@ -136,4 +136,31 @@ describe("security page", () => {
     assert.match(landing, /value="tok_123"/);
     assert.match(landing, /data-testid="auth-form"/);
   });
+
+  it("shows created and last login in a pinned time zone with a zone label", () => {
+    const utc = securityPageHtml(status, null, false, false, "UTC");
+    assert.match(utc, /Created Jan 2, 2026, 3:04 AM UTC \(UTC\) · last login Jan 3, 2026, 5:06 AM UTC \(UTC\)/);
+    assert.match(utc, /UTC/);
+    assert.doesNotMatch(utc, /\d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
+
+    const chicago = securityPageHtml(status, null, false, false, "America/Chicago");
+    assert.match(
+      chicago,
+      /Created Jan 1, 2026, 9:04 PM CST \(America\/Chicago\) · last login Jan 2, 2026, 11:06 PM CST \(America\/Chicago\)/,
+    );
+    assert.doesNotMatch(chicago, /Jan 2, 2026, 3:04 AM UTC/);
+    assert.doesNotMatch(chicago, /\d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
+
+    const missing = securityPageHtml(
+      { ...status, createdAt: 0, lastLoginAt: 0 },
+      null,
+      false,
+      false,
+      "UTC",
+    );
+    assert.match(missing, /Created — · last login —/);
+
+    const fallback = securityPageHtml(status, null, false, false, "Not/AZone");
+    assert.match(fallback, /Created Jan 2, 2026, 3:04 AM UTC \(UTC\) · last login Jan 3, 2026, 5:06 AM UTC \(UTC\)/);
+  });
 });
