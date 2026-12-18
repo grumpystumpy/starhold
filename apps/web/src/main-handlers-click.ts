@@ -13,6 +13,7 @@ import {
 import { noteSoundGesture, readSoundEnabled, writeSoundEnabled } from "./settings";
 import { browserVisitStorage, visitStamp, writeLastVisit } from "./away-recap";
 import { fmt } from "./ui/format";
+import { setOnboardingPendingTarget } from "./ui/onboarding-jump";
 import { paintSoundToggle } from "./ui/sound-settings";
 import { handlePushToggle } from "./push-alerts";
 import { syncPhoneMore } from "./ui/patch-chrome";
@@ -112,6 +113,9 @@ import {
   doRenamePlanet,
   doRelocateFortress,
   doLogin,
+  doLogout,
+  openSaveProgress,
+  backToGuestGame,
   doSignup,
   doResearch,
   doSaveFleetPreset,
@@ -863,10 +867,35 @@ export function bindClickHandlers(): void {
         return;
       }
 
+      const saveProgress = closestActionEl(target, "[data-save-progress]");
+      if (saveProgress) {
+        ev.preventDefault();
+        dismissPhoneMore();
+        openSaveProgress();
+        return;
+      }
+
+      const backToGame = closestActionEl(target, "[data-back-to-game]");
+      if (backToGame) {
+        ev.preventDefault();
+        backToGuestGame();
+        return;
+      }
+
+      const logoutBtn = closestActionEl(target, "[data-logout]");
+      if (logoutBtn) {
+        ev.preventDefault();
+        dismissPhoneMore();
+        void doLogout();
+        return;
+      }
+
       const navBtn = closestActionEl(target, "[data-nav]");
       if (navBtn) {
         ev.preventDefault();
         const page = resolveNavPage(navBtn.getAttribute("data-nav"));
+        const targetId = navBtn.getAttribute("data-onboarding-target");
+        if (targetId) setOnboardingPendingTarget(targetId);
         const closed = dismissPhoneMore();
         const samePage = page != null && session.activePage === page;
         if (page) navigateTo(page);

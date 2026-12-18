@@ -9,9 +9,38 @@ export interface SecurityPanelStatus {
   lastLoginAt: number;
 }
 
-function fmtWhen(ts: number): string {
+function securityTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
+}
+
+function formatInZone(ts: number, timeZone: string): string | null {
+  try {
+    return new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZoneName: "short",
+    }).format(new Date(ts));
+  } catch {
+    return null;
+  }
+}
+
+export function formatSecurityWhen(ts: number, timeZone?: string): string {
   if (!ts) return "—";
-  return new Date(ts).toISOString().slice(0, 16).replace("T", " ");
+  const zone = timeZone || securityTimeZone();
+  const local = formatInZone(ts, zone);
+  if (local) return `${local} (${zone})`;
+  const utc = formatInZone(ts, "UTC");
+  if (utc) return `${utc} (UTC)`;
+  return `${new Date(ts).toISOString().slice(0, 16).replace("T", " ")} UTC`;
 }
 
 function vacationModeHtml(on: boolean, busy: boolean): string {
@@ -38,6 +67,7 @@ export function securityPageHtml(
   codes: readonly string[] | null,
   busy: boolean,
   vacationOn = false,
+  timeZone?: string,
 ): string {
   const vacation = vacationModeHtml(vacationOn, busy);
   if (!status) {
@@ -54,7 +84,7 @@ export function securityPageHtml(
     <section class="panel" data-testid="security-panel">
       <h2>Security</h2>
       <p data-testid="security-email">Signed in as <strong>${escapeHtml(status.email)}</strong></p>
-      <p class="hint">Created ${fmtWhen(status.createdAt)} · last login ${fmtWhen(status.lastLoginAt)}</p>
+      <p class="hint" data-testid="security-timestamps">Created ${formatSecurityWhen(status.createdAt, timeZone)} · last login ${formatSecurityWhen(status.lastLoginAt, timeZone)}</p>
       <p data-testid="security-recovery-remaining">Recovery codes left: ${status.recoveryCodesRemaining}</p>
       ${status.hasPassword ? "" : `<p class="hint">This account has no password yet. Use a recovery code on the sign-in screen.</p>`}
       <form id="security-password-form" data-testid="security-password-form">

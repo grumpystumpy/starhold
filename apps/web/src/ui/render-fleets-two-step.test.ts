@@ -623,6 +623,7 @@ describe("fleet send two-step", () => {
       draft({ step: 1 }),
     );
     assert.match(none, /No ships in orbit on this colony\./);
+    assert.match(none, /<a href="\/shipyard" data-nav="shipyard" data-testid="fleet-empty-shipyard">Go to Shipyard<\/a>/);
     const armed = fleetComposer(view(), false, draft({ step: 1, counts: { scout: 1 } }));
     assert.doesNotMatch(armed, /data-testid="fleet-next-blocked"/);
     assert.doesNotMatch(buttonTag(armed, "fleet-next"), /disabled/);
@@ -708,6 +709,29 @@ describe("fleet send two-step", () => {
       }),
       null,
     );
+  });
+
+  it("renders one preset panel after ships in the phone disclosure and marks speed as preview-only", () => {
+    const step1 = fleetComposer(view(), false, draft({ step: 1 }));
+    assert.equal((step1.match(/data-testid="fleet-presets"/g) ?? []).length, 1);
+    assert.ok(step1.indexOf('data-testid="fleet-orbit-ships"') < step1.indexOf('data-testid="fleet-presets"'));
+    assert.match(step1, /<summary>Fleet presets<\/summary>/);
+    for (const testId of [
+      "fleet-preset",
+      "fleet-preset-apply",
+      "fleet-preset-name",
+      "fleet-preset-save",
+      "fleet-preset-delete",
+    ]) {
+      assert.match(step1, new RegExp(`data-testid="${testId}"`));
+    }
+
+    const step2 = fleetComposer(
+      view(),
+      false,
+      draft({ step: 2, mission: "raid", targetPlanetId: "pl2" }),
+    );
+    assert.match(step2, /<label class="fleet-speed">\s*Speed \(preview only\)/);
   });
 });
 

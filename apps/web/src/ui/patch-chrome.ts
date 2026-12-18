@@ -204,7 +204,7 @@ export function patchLiveChrome(
   shell.dataset.page = shell.dataset.page ?? "";
   shell.dataset.busy = state.busy ? "1" : "0";
 
-  patchFlash(root, state.error, state.notice);
+  patchFlash(root, state.error, state.notice, !session.account);
   const idle = root.querySelector<HTMLButtonElement>(
     '[data-testid="idle-pause"]',
   );

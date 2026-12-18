@@ -594,6 +594,25 @@ describe("catalog row tooltips", () => {
   });
 });
 
+describe("shipyard class hint", () => {
+  it("links to Overview until a class is chosen", () => {
+    const none = catalogView();
+    delete (none.player as { playerClass?: unknown }).playerClass;
+    const html = pageHtml("shipyard", none, false, null);
+    assert.match(html, /Choose a class on Overview to unlock class-exclusive hulls\./);
+    assert.match(
+      html,
+      /<a\b[^>]*data-testid="shipyard-need-class"[^>]*data-nav="overview"[^>]*>Choose a class on Overview to unlock class-exclusive hulls\.<\/a>/,
+    );
+    assert.match(html, /href="\/overview\?playerId=p1&(?:amp;)?planet=pl1"/);
+    assert.match(html, /min-height:44px/);
+
+    const chosen = pageHtml("shipyard", catalogView(), false, null);
+    assert.doesNotMatch(chosen, /data-testid="shipyard-need-class"/);
+    assert.doesNotMatch(chosen, /Choose a class on Overview to unlock class-exclusive hulls/);
+  });
+});
+
 describe("affordable-in page wiring", () => {
   it("passes economy into building, ship, defense, and research rows", () => {
     const view = catalogView();

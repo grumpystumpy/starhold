@@ -37,6 +37,8 @@ export type JoinScreenState = {
   passwordResetToken?: string | null;
   /** `?invite=` code. Hint only — a bad code still joins as usual. */
   inviteCode?: string | null;
+  /** Guest opened Save your progress. Sign-up stays; a new commander name does not. */
+  returnToGame?: boolean;
 };
 
 /** Join / sign-in markup. Auth fields stay off once an account exists. */
@@ -286,6 +288,10 @@ export function joinScreenHtml(state: JoinScreenState): string {
   const inviteHint = state.inviteCode
     ? `<p class="hint" data-testid="invite-join-hint">A friend invited you. If that code is still good, your new home starts near theirs. Otherwise you join as usual.</p>`
     : "";
+  const backBlock = state.returnToGame
+    ? `<p class="hint" data-testid="save-progress-note">Guest play stays on this browser only.</p>
+      <p class="join-row"><button type="button" data-back-to-game data-testid="back-to-game" ${state.busy ? "disabled" : ""}>Back to game</button></p>`
+    : "";
   const authBlock = signedIn
     ? ""
     : `<hr style="margin:1.25rem 0;border:none;border-top:1px solid rgba(255,255,255,0.12)" />
@@ -316,18 +322,19 @@ export function joinScreenHtml(state: JoinScreenState): string {
       </div>
     </header>
     <div id="join-install-slot" data-testid="join-install-slot"></div>
-    <div data-flash-slot>${flashHtml(state.error, state.notice)}</div>
+    <div data-flash-slot>${flashHtml(state.error, state.notice, !signedIn)}</div>
     <section class="join-panel">
       ${accountLine}
+      ${backBlock}
       ${inviteHint}
       ${resetBlock}
-      <form id="join-form" data-testid="join-form">
+      ${state.returnToGame ? "" : `<form id="join-form" data-testid="join-form">
         <label for="commander">${joinLabel}</label>
         <div class="join-row" style="margin-top:0.5rem">
           <input id="commander" name="commander" type="text" maxlength="24" placeholder="e.g. Mira Vale" autocomplete="nickname" data-testid="commander-input" value="${escapeAttr(state.joinDraft)}" />
           <button type="submit" id="join-btn" data-testid="join-btn" ${state.busy ? "disabled" : ""}>${joinBtn}</button>
         </div>
-      </form>
+      </form>`}
       ${claimBlock}
       ${authBlock}
       <p class="hint"><a href="/credits" data-account-nav="credits" data-testid="join-credits">Art credits</a></p>
@@ -375,17 +382,19 @@ export function renderJoin(root: HTMLElement, state: JoinScreenState): void {
     root.querySelector("[data-testid='invite-join-hint']"),
   );
   const wantInviteHint = Boolean(state.inviteCode);
+  const hasBack = Boolean(root.querySelector("[data-testid='back-to-game']"));
+  const wantBack = Boolean(state.returnToGame);
   const structureOk =
-    existingForm &&
-    existingInput &&
+    Boolean(existingForm && existingInput) === !wantBack &&
     hasAuthForm === wantAuth &&
     Boolean(state.accountEmail) === hasAccountLine &&
     wantClaim === hasClaimBtn &&
     hasReset === wantReset &&
-    hasInviteHint === wantInviteHint;
+    hasInviteHint === wantInviteHint &&
+    hasBack === wantBack;
 
   if (structureOk) {
-    patchFlash(root, state.error, state.notice);
+    patchFlash(root, state.error, state.notice, !state.accountEmail);
     const btn = root.querySelector<HTMLButtonElement>("#join-btn");
     if (btn) btn.disabled = state.busy;
     for (const id of [
@@ -397,7 +406,10 @@ export function renderJoin(root: HTMLElement, state: JoinScreenState): void {
     }
     const claimBtn = root.querySelector<HTMLButtonElement>("#claim-btn");
     if (claimBtn) claimBtn.disabled = state.busy;
+    const backBtn = root.querySelector<HTMLButtonElement>("[data-testid='back-to-game']");
+    if (backBtn) backBtn.disabled = state.busy;
     if (
+      existingInput &&
       document.activeElement !== existingInput &&
       state.joinDraft !== existingInput.value
     ) {
@@ -429,6 +441,10 @@ export function renderJoin(root: HTMLElement, state: JoinScreenState): void {
   queueOAuthButtons(root, state);
   queueLobbyTeaser(root);
 
+  if (state.returnToGame) {
+    root.querySelector<HTMLInputElement>("#auth-email")?.focus();
+    return;
+  }
   const input = root.querySelector<HTMLInputElement>("#commander");
   input?.focus();
   if (input && state.joinDraft) {
@@ -446,6 +462,7 @@ export function patchFlash(
   root: HTMLElement,
   error: string | null,
   notice: string | null,
+  signInLink = false,
 ): void {
   let slot = root.querySelector<HTMLElement>("[data-flash-slot]");
   if (!slot) {
@@ -458,12 +475,20 @@ export function patchFlash(
       root.prepend(slot);
     }
   }
-  slot.innerHTML = flashHtml(error, notice);
+  slot.innerHTML = flashHtml(error, notice, signInLink);
 }
 
-export function flashHtml(error: string | null, notice: string | null): string {
+export function flashHtml(
+  error: string | null,
+  notice: string | null,
+  signInLink = false,
+): string {
   if (error) {
-    return `<p class="flash flash-error" role="alert" aria-live="assertive" data-testid="flash-error">${escapeHtml(error)} <button type="button" class="flash-dismiss" data-dismiss-flash aria-label="Dismiss">×</button></p>`;
+    const signIn =
+      signInLink && error === "Sign in required."
+        ? ` <button type="button" class="flash-action" data-save-progress data-testid="flash-sign-in">Sign up or log in</button>`
+        : "";
+    return `<p class="flash flash-error" role="alert" aria-live="assertive" data-testid="flash-error">${escapeHtml(error)}${signIn} <button type="button" class="flash-dismiss" data-dismiss-flash aria-label="Dismiss">×</button></p>`;
   }
   if (notice) {
     return `<p class="flash flash-ok" role="status" aria-live="polite" data-testid="flash-ok">${escapeHtml(notice)} <button type="button" class="flash-dismiss" data-dismiss-flash aria-label="Dismiss">×</button></p>`;

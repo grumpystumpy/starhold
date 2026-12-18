@@ -11,6 +11,7 @@ import {
 } from "./commander-dossier";
 import { syncVacationBanner, syncWhatsNewPopup } from "./render-shell";
 import { applyGalaxySpotlight, closeQuickJump, syncQuickJump } from "./quick-jump";
+import { applyOnboardingHighlight, resetScrollOnPageChange } from "./onboarding-jump";
 import { renderJoin, reconnectScreenHtml } from "./render-chrome";
 import { creditsPageHtml } from "./render-credits";
 import {
@@ -52,6 +53,9 @@ function syncBackdrop(signedInView: boolean, page: NavPage): void {
   else delete document.body.dataset.starholdBg;
 }
 
+let previousPage: NavPage | null = null;
+let previousMenu: string | null = null;
+
 export function renderApp(
   root: HTMLElement,
   state: {
@@ -72,6 +76,20 @@ export function renderApp(
   },
   _handlers: UiHandlers,
 ): void {
+  if (session.saveProgressOpen && state.view && !session.account) {
+    closeCommanderDossier();
+    closeQuickJump();
+    stopEventsCountdown();
+    syncBackdrop(false, state.activePage);
+    renderJoin(root, {
+      ...state,
+      returnToGame: true,
+      claimablePlayerId: state.claimablePlayerId ?? state.view.player.id,
+    });
+    finishPwaChrome();
+    return;
+  }
+
   if (!state.view) {
     forgetSoundBaseline();
     closeCommanderDossier();
@@ -138,6 +156,11 @@ export function renderApp(
     syncCommanderDossier(root, state.view);
     syncQuickJump(root, state.view);
     applyGalaxySpotlight(root, state.view, state.activePage);
+    applyOnboardingHighlight(root);
+    const pageChanged = previousPage !== state.activePage || previousMenu !== menu;
+    if (pageChanged) resetScrollOnPageChange();
+    previousPage = state.activePage;
+    previousMenu = menu;
     finishPwaChrome();
     return;
   }
@@ -160,6 +183,11 @@ export function renderApp(
   syncCommanderDossier(root, state.view);
   syncQuickJump(root, state.view);
   applyGalaxySpotlight(root, state.view, state.activePage);
+  applyOnboardingHighlight(root);
+  const pageChanged = previousPage !== state.activePage || previousMenu !== menu;
+  if (pageChanged) resetScrollOnPageChange();
+  previousPage = state.activePage;
+  previousMenu = menu;
   finishPwaChrome();
 }
 

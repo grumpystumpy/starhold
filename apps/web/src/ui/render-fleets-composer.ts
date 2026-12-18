@@ -401,7 +401,7 @@ export function fleetComposer(
       </label>`;
         })
         .join("")
-    : `<p class="hint" data-testid="fleet-orbit-empty">No ships in orbit on this colony. Build at the shipyard or park a fleet here.</p>`;
+    : `<p class="hint" data-testid="fleet-orbit-empty">No ships in orbit on this colony. Build at the shipyard or park a fleet here. <a href="/shipyard" data-nav="shipyard" data-testid="fleet-empty-shipyard">Go to Shipyard</a></p>`;
 
   const cargoBlock =
     mission === "transport"
@@ -621,6 +621,10 @@ export function fleetComposer(
       return `<option value="${escapeAttr(p.id)}">${escapeHtml(p.name)}${ships ? ` — ${escapeHtml(ships)}` : ""}</option>`;
     })
     .join("");
+  const presetOpen =
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(min-width: 640px)").matches;
   const presetPanel = `
       <div class="fleet-presets" data-testid="fleet-presets">
         <label>
@@ -661,8 +665,13 @@ export function fleetComposer(
     <form id="fleet-form" data-testid="fleet-form" class="fleet-form" data-fleet-step="1">
       <p class="fleet-step-label" data-testid="fleet-step">Step 1 of 2 · Ships</p>
       <p class="hint" data-testid="fleet-slot-counters">Fleets ${fmt(fleetActive)}/${fmt(fleetCap)} · Expeditions ${fmt(expeditionActive)}/${fmt(expeditionCap)}</p>
-      ${presetPanel}
-      <div class="fleet-ships" data-testid="fleet-orbit-ships">${shipInputs}</div>
+      <div class="fleet-ship-preset-layout">
+        <div class="fleet-ships" data-testid="fleet-orbit-ships">${shipInputs}</div>
+        <details class="fleet-presets-disclosure"${presetOpen ? " open" : ""}>
+          <summary>Fleet presets</summary>
+          ${presetPanel}
+        </details>
+      </div>
       <p class="hint" data-testid="fleet-orbit-hint">Ships shown are in orbit on the selected colony. Example one-way ETA ~${fmtEta(sampleEta)} · fuel ~${fmt(sampleFuel)} deut (1 Recon Drone).</p>
       ${swarmHint}
       <div class="fleet-actions">
@@ -794,7 +803,7 @@ export function fleetComposer(
       </div>
       <p class="hint" data-testid="fleet-target-coords-error">${escapeHtml(coordsError)}</p>
       <label class="fleet-speed">
-        Speed
+        Speed (preview only)
         <select data-fleet-speed data-testid="fleet-speed" ${busy ? "disabled" : ""}>
           ${speedOptions}
         </select>

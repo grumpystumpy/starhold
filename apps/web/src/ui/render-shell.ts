@@ -22,6 +22,7 @@ import { escapeAttr, escapeHtml } from "./render-escape";
 import { planetChipNameHtml, planetOptionText, planetStatusInnerHtml } from "./planet-status";
 import { hrefForPage } from "./router";
 import { session } from "../session";
+import { guestWhatsNewHidden } from "../guest-whats-new";
 import { infoTooltip, storageFillTitle } from "./render-tooltips";
 import { inboxUnreadCount } from "./render-messages";
 import { overviewBriefingOpen } from "./render-onboarding";
@@ -197,6 +198,9 @@ function leftNav(view: PlayerView, active: NavPage, busy: boolean): string {
         }).join("")}
         ${accountNavHtml(Boolean(session.account), session.accountMenu === "security", securityHref(`?${params.toString()}`))}
         ${session.account ? `<li class="nav-invite"><button type="button" class="nav-link" data-copy-invite data-testid="copy-invite" ${busy ? "disabled" : ""}>Copy invite link</button>${session.inviteShareUrl ? `<input class="invite-link-fallback" type="text" readonly value="${escapeAttr(session.inviteShareUrl)}" data-testid="invite-link-fallback" aria-label="Invite link" />` : ""}</li>` : ""}
+        ${session.account
+          ? `<li><button type="button" class="nav-link" data-logout data-testid="nav-logout" ${busy ? "disabled" : ""}>Log out</button></li>`
+          : `<li><button type="button" class="nav-link" data-save-progress data-testid="nav-save-progress" ${busy ? "disabled" : ""}>Save your progress</button></li>`}
         ${creditsNavHtml(session.accountMenu === "credits", creditsHref(`?${params.toString()}`))}
         ${soundSettingsHtml()}
         ${pushSettingsHtml()}
@@ -245,6 +249,9 @@ function phoneBottomNav(view: PlayerView, active: NavPage, busy: boolean): strin
     ? `<li class="nav-invite"><button type="button" class="nav-link" data-copy-invite data-testid="phone-more-invite" ${busy ? "disabled" : ""}>Copy invite link</button>${session.inviteShareUrl ? `<input class="invite-link-fallback" type="text" readonly value="${escapeAttr(session.inviteShareUrl)}" data-testid="phone-more-invite-fallback" aria-label="Invite link" />` : ""}</li>`
     : "";
   const credits = `<li><a href="${escapeAttr(creditsHref(query))}" class="nav-link${session.accountMenu === "credits" ? " active" : ""}" data-account-nav="credits" data-testid="phone-more-credits">Credits</a></li>`;
+  const accountGate = session.account
+    ? `<li><button type="button" class="nav-link" data-logout data-testid="phone-more-logout" ${busy ? "disabled" : ""}>Log out</button></li>`
+    : `<li><button type="button" class="nav-link" data-save-progress data-testid="phone-more-save-progress" ${busy ? "disabled" : ""}>Save your progress</button></li>`;
   return `
     <nav class="phone-bottom-nav" aria-label="Phone menu" data-testid="phone-bottom-nav">
       ${PHONE_BAR_PAGES.map((id) => phoneBarLink(id, active, q, unread)).join("")}
@@ -261,6 +268,7 @@ function phoneBottomNav(view: PlayerView, active: NavPage, busy: boolean): strin
           }).join("")}
           ${security}
           ${invite}
+          ${accountGate}
           ${credits}
           ${phoneSoundRow()}
           ${phonePushSettingsHtml()}
@@ -339,6 +347,7 @@ export function whatsNewHtml(
 ): string {
   const notes = view.whatsNew;
   if (!notes || notes.items.length === 0) return "";
+  if (!session.account && guestWhatsNewHidden(view.player.id, notes.releaseId)) return "";
   const items = notes.items
     .map((item) => `<li>${escapeHtml(item)}</li>`)
     .join("");
@@ -442,7 +451,7 @@ export function shellHtml(
         ${quickJumpChromeHtml(view)}
       </header>
       ${vacationBannerHtml(view)}
-      <div data-flash-slot>${flashHtml(state.error, state.notice)}</div>
+      <div data-flash-slot>${flashHtml(state.error, state.notice, !session.account)}</div>
       <button type="button" class="idle-pause" data-testid="idle-pause"${session.idlePaused ? "" : " hidden"}>Paused, tap to resume</button>
       ${resourceBar(view, state.busy, activePage)}
       <div class="shell-body">
