@@ -142,6 +142,8 @@ export function openAccountMenu(page: AccountMenuPage): void {
       break;
     case "credits":
       break;
+    case "help":
+      break;
     default: {
       const exhaustive: never = page;
       return exhaustive;

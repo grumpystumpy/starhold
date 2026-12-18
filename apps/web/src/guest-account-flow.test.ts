@@ -213,6 +213,44 @@ describe("guest what's new", () => {
     assert.match(calls[0]!, /\/api\/whats-new\/dismiss$/);
     assert.equal(session.error, null);
   });
+
+  it("a brand-new guest sees the welcome card and Got it sends no request", async () => {
+    installStorage();
+    resetSession();
+    const { view } = guestView();
+    session.view = view;
+    session.account = null;
+    const before = whatsNewHtml(view, false);
+    assert.match(before, /data-testid="welcome-card"/);
+    assert.match(before, /data-testid="whats-new-dismiss"/);
+    assert.match(before, /data-whats-new-dismiss/);
+    const calls: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      calls.push(String(input));
+      return new Response(JSON.stringify({ error: "Sign in required." }), { status: 401 });
+    }) as typeof fetch;
+    await doDismissWhatsNew();
+    assert.deepEqual(calls, []);
+    assert.equal(session.error, null);
+    assert.doesNotMatch(whatsNewHtml(view, false), /data-testid="whats-new"/);
+    assert.doesNotMatch(whatsNewHtml(view, false), /data-testid="welcome-card"/);
+  });
+
+  it("a signed-in new account sees the welcome card and a builder sees release notes", () => {
+    installStorage();
+    resetSession();
+    const { universe, player, view } = guestView();
+    session.account = { id: "acct", email: "ada@example.com", playerId: view.player.id };
+    const welcome = whatsNewHtml(view, false);
+    assert.match(welcome, /data-testid="welcome-card"/);
+    assert.match(welcome, /data-whats-new-dismiss/);
+    universe.planets[player.homePlanetId]!.buildings.researchLab = 1;
+    const built = playerView(universe, player.id, view.now);
+    const notes = whatsNewHtml(built, false);
+    assert.doesNotMatch(notes, /data-testid="welcome-card"/);
+    assert.match(notes, /data-testid="whats-new"/);
+    assert.match(notes, /home screen/);
+  });
 });
 
 describe("save your progress and log out", () => {

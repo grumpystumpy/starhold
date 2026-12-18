@@ -4,6 +4,8 @@ import { describe, it } from "node:test";
 import { createUniverse, joinUniverse, playerView, type PlayerView } from "@starhold/game";
 
 const { root, session } = await import("../session.js");
+const { shellHtml } = await import("./render-shell.js");
+const { handleHelpClick } = await import("./render-help.js");
 const { patchMessagesBadge, syncPhoneMore } = await import("./patch-chrome.js");
 const { dismissPhoneMore, onShellKeydown, togglePhoneMore } = await import(
   "../main-handlers-click.js"
@@ -66,6 +68,112 @@ function badgeHost(testid: string) {
     },
   };
 }
+
+describe("phone Help link", () => {
+  it("puts Help in the More sheet and leaves the bottom bar at four pages plus More", () => {
+    session.account = null;
+    session.accountMenu = null;
+    session.phoneMoreOpen = true;
+    const now = 100_000_000;
+    const universe = createUniverse("PhoneHelp", 1, 1, { lazySeed: true });
+    const { player } = joinUniverse(universe, "Guide", now);
+    const view = playerView(universe, player.id, now);
+    const html = shellHtml(view, { error: null, notice: null, busy: false }, "overview", "<div>Main</div>");
+    const bar = html.slice(
+      html.indexOf('data-testid="phone-bottom-nav"'),
+      html.indexOf('data-testid="phone-more"'),
+    );
+    assert.equal((bar.match(/class="phone-nav-link/g) ?? []).length, 5);
+    assert.match(bar, /data-testid="phone-nav-overview"/);
+    assert.match(bar, /data-testid="phone-nav-fleet"/);
+    assert.match(bar, /data-testid="phone-nav-galaxy"/);
+    assert.match(bar, /data-testid="phone-nav-messages"/);
+    assert.match(bar, /data-testid="phone-bottom-more"/);
+    assert.doesNotMatch(bar, /data-account-nav="help"/);
+    assert.doesNotMatch(bar, /Help/);
+    assert.match(html, /data-testid="phone-more-help"/);
+    assert.match(html, /data-account-nav="help"/);
+    assert.match(html, />Help</);
+  });
+
+  it("a Help click closes the More sheet and opens the guide without adding a bar item", () => {
+    session.accountMenu = null;
+    session.phoneMoreOpen = true;
+    session.activePage = "overview";
+    Object.assign(window, {
+      location: {
+        href: "http://starhold.local/overview",
+        pathname: "/overview",
+        search: "",
+        hash: "",
+      },
+      history: { pushState() {}, replaceState() {} },
+    });
+    const sheetAttrs = new Map<string, string>();
+    const buttonAttrs = new Map<string, string>([["aria-expanded", "true"]]);
+    const previous = document.querySelector;
+    document.querySelector = ((sel: string) => {
+      if (sel === '[data-testid="phone-more"]') {
+        return {
+          toggleAttribute(name: string, force?: boolean) {
+            const on = force ?? !sheetAttrs.has(name);
+            if (on) sheetAttrs.set(name, "");
+            else sheetAttrs.delete(name);
+            return on;
+          },
+        };
+      }
+      if (sel === '[data-testid="phone-bottom-more"]') {
+        return {
+          setAttribute(name: string, value: string) {
+            buttonAttrs.set(name, value);
+          },
+        };
+      }
+      return previous.call(document, sel);
+    }) as typeof document.querySelector;
+    const link = {
+      closest(sel: string) {
+        return sel === '[data-account-nav="help"]' ? link : null;
+      },
+    };
+    let prevented = false;
+    try {
+      assert.equal(
+        handleHelpClick({
+          target: link as unknown as EventTarget,
+          preventDefault() {
+            prevented = true;
+          },
+        }),
+        true,
+      );
+      assert.equal(prevented, true);
+      assert.equal(session.phoneMoreOpen, false);
+      assert.equal(session.accountMenu, "help");
+      assert.equal(sheetAttrs.has("hidden"), true);
+      assert.equal(buttonAttrs.get("aria-expanded"), "false");
+
+      const back = {
+        closest(sel: string) {
+          return sel === "[data-help-back]" ? back : null;
+        },
+      };
+      assert.equal(
+        handleHelpClick({
+          target: back as unknown as EventTarget,
+          preventDefault() {},
+        }),
+        true,
+      );
+      assert.equal(session.accountMenu, null);
+    } finally {
+      document.querySelector = previous;
+      session.accountMenu = null;
+      session.phoneMoreOpen = false;
+    }
+  });
+});
 
 describe("phone More sheet state", () => {
   it("closes on navigate, backdrop, and Escape, and toggles open", () => {

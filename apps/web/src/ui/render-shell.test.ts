@@ -6,6 +6,7 @@ import type { CombatReport } from "@starhold/game";
 import { exactResourceLine, fmt, fmtExact } from "./format";
 
 const { shellHtml, levelBonusLines, syncWhatsNewPopup, vacationBannerHtml, enrichResourceTitles } = await import("./render-shell.js");
+const { patchLiveChrome } = await import("./patch-chrome.js");
 const { pageHtml } = await import("./render-pages.js");
 const { session } = await import("../session.js");
 const { hrefForPage } = await import("./router.js");
@@ -256,6 +257,12 @@ describe("phone bottom nav", () => {
     }
     assert.match(html, /data-testid="phone-more-credits"/);
     assert.match(html, /data-account-nav="credits"/);
+    assert.match(html, /data-testid="nav-help"/);
+    assert.match(html, /data-testid="phone-more-help"/);
+    assert.match(html, /data-account-nav="help"/);
+    assert.doesNotMatch(bar, /data-testid="nav-help"/);
+    assert.doesNotMatch(bar, /data-testid="phone-more-help"/);
+    assert.doesNotMatch(bar, /data-account-nav="help"/);
     assert.match(html, /data-testid="phone-more-sound-toggle"/);
     assert.match(html, /data-sound-toggle/);
     assert.match(html, /data-testid="phone-push-settings"/);
@@ -321,17 +328,42 @@ describe("what's new popup", () => {
     assert.match(shown.html, /data-testid="whats-new"/);
     assert.match(shown.html, /data-release-id="271"/);
     assert.match(shown.html, /data-testid="whats-new-dismiss"/);
-    assert.match(shown.html, /home screen/);
-    assert.match(shown.html, /review of the mission/);
-    assert.match(shown.html, /loot and debris/);
-    assert.match(shown.html, /still locked/);
-    assert.match(shown.html, /shows the reason/);
+    assert.match(shown.html, /data-testid="welcome-card"/);
+    assert.match(shown.html, /Welcome, commander/);
+    assert.doesNotMatch(shown.html, /home screen/);
     assert.match(shown.html, /role="dialog"/);
 
     const hidden = shellFor(true);
     assert.equal(hidden.view.whatsNew, null);
     assert.doesNotMatch(hidden.html, /data-testid="whats-new"/);
+    assert.doesNotMatch(hidden.html, /data-testid="welcome-card"/);
     assert.match(hidden.html, /data-testid="game-shell"/);
+  });
+
+  it("shows a welcome card for a brand-new commander and release notes after they build past the start", () => {
+    const fresh = shellFor(false);
+    assert.match(fresh.html, /data-testid="welcome-card"/);
+    assert.match(fresh.html, /data-testid="whats-new"/);
+    assert.match(fresh.html, /data-testid="whats-new-dismiss"/);
+    assert.match(fresh.html, /data-whats-new-dismiss/);
+    assert.match(fresh.html, /Ore Mine/);
+    assert.match(fresh.html, /Research Lab/);
+    assert.match(fresh.html, /Shipyard/);
+    assert.doesNotMatch(fresh.html, /home screen/);
+
+    const now = 100_000_000;
+    const universe = createUniverse("NotesBuilt", 1, 1, { lazySeed: true });
+    const { player, planet } = joinUniverse(universe, "Builder", now);
+    planet.buildings.metalMine = 4;
+    const view = playerView(universe, player.id, now);
+    const html = shellHtml(view, { error: null, notice: null, busy: false }, "overview", "<div>Main</div>");
+    assert.doesNotMatch(html, /data-testid="welcome-card"/);
+    assert.match(html, /data-testid="whats-new"/);
+    assert.match(html, /home screen/);
+    assert.match(html, /review of the mission/);
+    assert.match(html, /loot and debris/);
+    assert.match(html, /still locked/);
+    assert.match(html, /shows the reason/);
   });
 
   it("removes the popup from a patched shell and inserts it when notes are still unseen", () => {
@@ -441,6 +473,131 @@ function fakeEl(testid: string | null) {
   };
   return node;
 }
+
+function energyPatchRoot(parts: {
+  value: { textContent: string };
+  sub: { textContent: string };
+  sr: { textContent: string };
+  title: string;
+  attrs: Record<string, string>;
+  querySelector: (sel: string) => { textContent: string } | null;
+  setAttribute: (name: string, value: string) => void;
+  classList: { toggle: (name: string, on?: boolean) => void };
+}) {
+  const shell = { dataset: { page: "overview", planetId: "", busy: "0" } };
+  const flash = { innerHTML: "" };
+  const root = {
+    prepend() {},
+    querySelector(sel: string) {
+      if (sel === '[data-testid="game-shell"]') return shell;
+      if (sel === '[data-testid="res-energy"]') return parts;
+      if (sel === "[data-flash-slot]") return flash;
+      return null;
+    },
+    querySelectorAll() {
+      return [];
+    },
+  };
+  return root;
+}
+
+describe("energy produced and used", () => {
+  function energyBlock(html: string): string {
+    const marker = html.indexOf('data-testid="res-energy"');
+    const start = html.lastIndexOf("<div", marker);
+    const end = html.indexOf('data-testid="res-starshards"');
+    return html.slice(start, end);
+  }
+
+  function netText(produced: number, used: number): string {
+    const net = Math.floor(produced) - Math.floor(used);
+    if (net > 0) return `+${fmt(net)}`;
+    if (net === 0) return "+0";
+    return fmt(net);
+  }
+
+  it("shows the same net, produced, and used text on first render and on a live patch", () => {
+    const now = 100_000_000;
+    const universe = createUniverse("Energy", 1, 1, { lazySeed: true });
+    const { player, planet } = joinUniverse(universe, "Watt", now);
+    planet.buildings.solarPlant = 8;
+    planet.buildings.metalMine = 1;
+    planet.buildings.crystalMine = 0;
+    planet.buildings.deutSynth = 0;
+    const surplus = playerView(universe, player.id, now);
+    assert.ok(surplus.economy.energy.factor >= 1);
+    const html = shellHtml(surplus, { error: null, notice: null, busy: false }, "overview", "<div>Main</div>");
+    const block = energyBlock(html);
+    const produced = fmt(surplus.economy.energy.produced);
+    const used = fmt(surplus.economy.energy.used);
+    const net = netText(surplus.economy.energy.produced, surplus.economy.energy.used);
+    assert.match(block, new RegExp(`class="value">${net.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}<`));
+    assert.match(block, new RegExp(`Produced ${produced.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} · Used ${used.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
+    assert.match(block, new RegExp(`aria-label="Energy, net ${net.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}, produced ${produced.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}, used ${used.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`));
+    assert.doesNotMatch(block, /res energy deficit/);
+    assert.doesNotMatch(block, /data-testid="res-exact-energy"/);
+
+    planet.buildings.solarPlant = 0;
+    planet.buildings.metalMine = 12;
+    const deficit = playerView(universe, player.id, now);
+    assert.ok(deficit.economy.energy.factor < 1);
+    const deficitHtml = shellHtml(deficit, { error: null, notice: null, busy: false }, "overview", "<div>Main</div>");
+    const deficitBlock = energyBlock(deficitHtml);
+    const deficitNet = netText(deficit.economy.energy.produced, deficit.economy.energy.used);
+    assert.match(deficitBlock, /class="res energy deficit"/);
+    assert.match(deficitBlock, new RegExp(`class="value">${deficitNet.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}<`));
+    assert.match(deficitBlock, /Energy, net /);
+
+    const value = { textContent: "stale" };
+    const sub = { textContent: "stale" };
+    const sr = { textContent: "stale" };
+    const attrs: Record<string, string> = {};
+    let deficitOn = true;
+    const energy = {
+      title: "stale",
+      attrs,
+      value,
+      sub,
+      sr,
+      classList: {
+        toggle(name: string, on?: boolean) {
+          if (name === "deficit") deficitOn = Boolean(on);
+        },
+      },
+      setAttribute(name: string, next: string) {
+        attrs[name] = next;
+      },
+      getAttribute(name: string) {
+        return attrs[name] ?? null;
+      },
+      querySelector(sel: string) {
+        if (sel === ".value") return value;
+        if (sel === ".sub") return sub;
+        if (sel === ".energy-sr") return sr;
+        return null;
+      },
+    };
+    const root = energyPatchRoot(energy);
+    deficit.economy.energy = {
+      ...deficit.economy.energy,
+      produced: 12_345,
+      used: 10_000,
+      factor: 1,
+    };
+    assert.equal(
+      patchLiveChrome(root as unknown as HTMLElement, deficit, { error: null, notice: null, busy: false }),
+      true,
+    );
+    assert.equal(deficitOn, false);
+    assert.equal(value.textContent, netText(12_345, 10_000));
+    assert.equal(sub.textContent, `Produced ${fmt(12_345)} · Used ${fmt(10_000)}`);
+    assert.equal(sr.textContent, `Energy, net ${netText(12_345, 10_000)}, produced ${fmt(12_345)}, used ${fmt(10_000)}`);
+    assert.equal(energy.getAttribute("aria-label"), sr.textContent);
+    assert.match(energy.title, /net \+/);
+    assert.match(energy.title, /produced /);
+    assert.match(energy.title, /used /);
+  });
+});
 
 describe("exact resource amounts", () => {
   it("renders full stock, cap, and hourly figures for metal, crystal, and deuterium", () => {

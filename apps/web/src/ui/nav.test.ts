@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  ACCOUNT_MENU,
   NAV_PAGES,
   PHONE_BAR_PAGES,
   PHONE_MORE_PAGES,
   SHOP_TABS,
+  accountMenuFromPath,
   pageFromPath,
   pathForPage,
   resolveNavPage,
@@ -84,6 +86,12 @@ describe("nav routes", () => {
       assert.equal(combined.includes(page), true);
     }
     assert.deepEqual([...PHONE_BAR_PAGES], ["overview", "fleet", "galaxy", "messages"]);
+    assert.equal(accountMenuFromPath("/help"), "help");
+    assert.equal(accountMenuFromPath("/help/"), "help");
+    assert.equal(accountMenuFromPath("/credits"), "credits");
+    assert.equal(accountMenuFromPath("/overview"), null);
+    assert.equal(ACCOUNT_MENU.includes("help"), true);
+    assert.equal((PHONE_BAR_PAGES as readonly string[]).includes("help"), false);
     assert.deepEqual(PHONE_MORE_PAGES, [
       "goals",
       "buildings",

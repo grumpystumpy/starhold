@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { NAV_PAGES } from "./nav";
 import { joinScreenHtml } from "./render-chrome-join";
 import {
@@ -18,6 +20,26 @@ const status: SecurityPanelStatus = {
 };
 
 describe("security page", () => {
+  it("enhances every password target without changing the rendered markup", () => {
+    const source = readFileSync(
+      fileURLToPath(new URL("../password-toggle.ts", import.meta.url)),
+      "utf8",
+    );
+    assert.match(source, /#auth-password/);
+    assert.match(source, /#password-reset-password/);
+    assert.match(source, /#recover-password/);
+    assert.match(source, /security-current-password/);
+    assert.match(source, /security-next-password/);
+    assert.match(source, /security-recovery-current/);
+    assert.match(source, /aria-label/);
+    assert.match(source, /aria-pressed/);
+    assert.match(source, /MutationObserver/);
+
+    const html = securityPageHtml(status, null, false);
+    assert.match(html, /data-testid="security-current-password"/);
+    assert.match(html, /data-testid="security-next-password"/);
+    assert.match(html, /data-testid="security-recovery-current"/);
+  });
   it("keeps security out of the game nav and shows it only when signed in", () => {
     assert.equal((NAV_PAGES as readonly string[]).includes("security"), false);
     assert.equal(accountNavHtml(false, false, "/security"), "");

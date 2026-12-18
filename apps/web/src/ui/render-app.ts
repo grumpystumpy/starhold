@@ -14,6 +14,7 @@ import { applyGalaxySpotlight, closeQuickJump, syncQuickJump } from "./quick-jum
 import { applyOnboardingHighlight, resetScrollOnPageChange } from "./onboarding-jump";
 import { renderJoin, reconnectScreenHtml } from "./render-chrome";
 import { creditsPageHtml } from "./render-credits";
+import { helpPageHtml } from "./render-help";
 import {
   fleetDraftWithAcsPrefill,
   salvageFleetForm,
@@ -98,6 +99,11 @@ export function renderApp(
     syncBackdrop(false, state.activePage);
     if (session.accountMenu === "credits") {
       root.innerHTML = `<main class="join-sky" data-testid="credits-standalone">${creditsPageHtml()}</main>`;
+      finishPwaChrome();
+      return;
+    }
+    if (session.accountMenu === "help") {
+      root.innerHTML = `<main class="join-sky" data-testid="help-standalone">${helpPageHtml()}</main>`;
       finishPwaChrome();
       return;
     }

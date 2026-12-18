@@ -69,6 +69,7 @@ function goalSection(
   testId: string,
   rows: GoalView[],
   busy: boolean,
+  hintTestId: string,
 ): string {
   const body =
     rows.length > 0
@@ -76,7 +77,7 @@ function goalSection(
       : `<li class="hint">No goals in this period.</li>`;
   return `<section class="panel" data-testid="${testId}">
     <h2>${escapeHtml(title)}</h2>
-    <p class="hint">${escapeHtml(hint)}</p>
+    <p class="hint" data-testid="${hintTestId}">${escapeHtml(hint)}</p>
     <ul class="goal-list">${body}</ul>
   </section>`;
 }
@@ -123,24 +124,158 @@ function achievementsBoard(rows: AchievementView[] | undefined): string {
   </section>`;
 }
 
-export function goalsPageHtml(view: PlayerView, busy: boolean): string {
+const GOAL_WEEKDAYS = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+] as const;
+
+type GoalClock = { clock: string; weekday: string; dateKey: string };
+
+function playerTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
+}
+
+/** Next 00:00 UTC strictly after `now`, or the next Monday 00:00 UTC. */
+export function nextGoalResetAt(cadence: GoalCadence, now: number): number {
+  const date = new Date(now);
+  switch (cadence) {
+    case "daily":
+      return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + 1);
+    case "weekly": {
+      const day = date.getUTCDay();
+      let days = (8 - day) % 7;
+      if (days === 0) days = 7;
+      return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + days);
+    }
+    default: {
+      const _exhaustive: never = cadence;
+      return _exhaustive;
+    }
+  }
+}
+
+function clockInZone(ts: number, timeZone: string): GoalClock | null {
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      weekday: "long",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "numeric",
+      minute: "2-digit",
+      hourCycle: "h12",
+      timeZoneName: "short",
+    }).formatToParts(new Date(ts));
+    const value = (type: Intl.DateTimeFormatPartTypes) =>
+      parts.find((part) => part.type === type)?.value ?? "";
+    const hour = value("hour");
+    const minute = value("minute");
+    const dayPeriod = value("dayPeriod");
+    const zoneName = value("timeZoneName");
+    const weekday = value("weekday");
+    const year = value("year");
+    const month = value("month");
+    const day = value("day");
+    if (!hour || !minute || !zoneName || !weekday || !year || !month || !day) return null;
+    const clock = dayPeriod
+      ? `${hour}:${minute} ${dayPeriod} ${zoneName}`
+      : `${hour}:${minute} ${zoneName}`;
+    return { clock, weekday, dateKey: `${year}-${month}-${day}` };
+  } catch {
+    return null;
+  }
+}
+
+function manualUtcClock(ts: number): GoalClock {
+  const date = new Date(ts);
+  let hour = date.getUTCHours();
+  const period = hour >= 12 ? "PM" : "AM";
+  hour %= 12;
+  if (hour === 0) hour = 12;
+  const minute = String(date.getUTCMinutes()).padStart(2, "0");
+  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(date.getUTCDate()).padStart(2, "0");
+  return {
+    clock: `${hour}:${minute} ${period} UTC`,
+    weekday: GOAL_WEEKDAYS[date.getUTCDay()] ?? "Sunday",
+    dateKey: `${date.getUTCFullYear()}-${month}-${day}`,
+  };
+}
+
+function formatResetLead(ms: number): string {
+  const secs = Math.max(0, Math.ceil(ms / 1000));
+  const days = Math.floor(secs / 86400);
+  const hours = Math.floor((secs % 86400) / 3600);
+  const minutes = Math.floor((secs % 3600) / 60);
+  if (days > 0) return `${days}d ${hours}h`;
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  if (minutes > 0) return `${minutes}m`;
+  return `${secs}s`;
+}
+
+/** Next UTC reset as a local clock. Pass `timeZone` and `now` to pin a test. */
+export function formatGoalResetHint(
+  cadence: GoalCadence,
+  now: number,
+  timeZone?: string,
+  options?: { countdown?: boolean },
+): string {
+  const instant = nextGoalResetAt(cadence, now);
+  const zone = timeZone || playerTimeZone();
+  const local = clockInZone(instant, zone);
+  const utc = clockInZone(instant, "UTC") ?? manualUtcClock(instant);
+  const shown = local ?? utc;
+  const differentDay = shown.dateKey !== utc.dateKey;
+  const withWeekday = cadence === "weekly" || differentDay;
+  const when = withWeekday
+    ? `Resets at ${shown.clock} on ${shown.weekday}`
+    : `Resets at ${shown.clock}`;
+  const whose = local ? "(your time)" : "(UTC)";
+  const lead = options?.countdown === true ? `, in ${formatResetLead(instant - now)}` : "";
+  const sentence = `${when} ${whose}${lead}.`;
+  switch (cadence) {
+    case "daily":
+      return `${sentence} Progress from flights that resolve while you are away counts in the open day.`;
+    case "weekly":
+      return `${sentence} Weekly counters stay when the day rolls.`;
+    default: {
+      const _exhaustive: never = cadence;
+      return _exhaustive;
+    }
+  }
+}
+
+export function goalsPageHtml(view: PlayerView, busy: boolean, timeZone?: string): string {
   const goals = view.goals ?? [];
+  const now = typeof view.now === "number" && Number.isFinite(view.now) ? view.now : Date.now();
   return `<div data-testid="goals-panel">
     ${onboardingGoalsHtml(view, busy)}
     <p class="hint"><a href="#achievements" data-testid="goals-achievements-link">Achievements</a></p>
     ${goalSection(
       "Today",
-      "Resets at 00:00 UTC. Progress from flights that resolve while you are away counts in the open day.",
+      formatGoalResetHint("daily", now, timeZone),
       "goals-daily",
       goalsFor(goals, "daily"),
       busy,
+      "goals-daily-reset",
     )}
     ${goalSection(
       "This week",
-      "Resets Monday 00:00 UTC. Weekly counters stay when the day rolls.",
+      formatGoalResetHint("weekly", now, timeZone),
       "goals-weekly",
       goalsFor(goals, "weekly"),
       busy,
+      "goals-weekly-reset",
     )}
     ${achievementsBoard(view.achievements)}
   </div>`;

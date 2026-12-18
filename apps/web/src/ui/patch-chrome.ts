@@ -13,7 +13,7 @@ import { session } from "../session";
 import { patchFlash } from "./render-chrome-join.js";
 import { escapeHtml } from "./render-escape";
 import { infoTooltip, storageFillTitle } from "./render-tooltips";
-import { levelBonusHelpTooltip } from "./render-shell";
+import { energyBarText, levelBonusHelpTooltip } from "./render-shell";
 import { inboxUnreadCount } from "./render-messages";
 import { planetChipNameHtml, planetOptionText, planetStatusInnerHtml } from "./planet-status";
 
@@ -173,16 +173,16 @@ export function patchLiveChrome(
 
   const energy = root.querySelector<HTMLElement>('[data-testid="res-energy"]');
   if (energy) {
-    energy.classList.toggle("deficit", economy.energy.factor < 1);
-    energy.title = `Energy factor ${(economy.energy.factor * 100).toFixed(0)}% · produced ${fmt(economy.energy.produced)} · used ${fmt(economy.energy.used)}`;
+    const text = energyBarText(economy.energy);
+    energy.classList.toggle("deficit", text.deficit);
+    energy.title = text.title;
+    energy.setAttribute("aria-label", text.accessible);
     const value = energy.querySelector(".value");
-    if (value) {
-      value.textContent = `${fmt(economy.energy.produced)} / ${fmt(economy.energy.used)}`;
-    }
+    if (value) value.textContent = text.net;
     const sub = energy.querySelector(".sub");
-    if (sub) {
-      sub.textContent = `Factor ${(economy.energy.factor * 100).toFixed(0)}%`;
-    }
+    if (sub) sub.textContent = text.breakdown;
+    const sr = energy.querySelector(".energy-sr");
+    if (sr) sr.textContent = text.accessible;
   }
 
   const shards = view.starshards ?? 0;

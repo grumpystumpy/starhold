@@ -1569,7 +1569,9 @@ describe("B7-141 manual fleet coordinates", () => {
     assert.match(html, /id="fleet-target-coords"/);
     assert.match(html, /data-testid="fleet-target-coords"/);
     assert.match(html, /placeholder="g:s:p"/);
-    assert.match(html, /inputmode="decimal"/);
+    assert.match(html, /id="fleet-target-coords"[^>]*type="text"/);
+    assert.match(html, /id="fleet-target-coords"[^>]*inputmode="text"/);
+    assert.doesNotMatch(html, /id="fleet-target-coords"[^>]*inputmode="decimal"/);
     assert.match(html, /data-testid="fleet-target-coords-error"><\/p>/);
   });
 
