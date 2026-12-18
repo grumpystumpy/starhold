@@ -27,6 +27,7 @@ import { fmt, fmtCoords } from "./format";
 import { escapeAttr, escapeHtml } from "./render-escape";
 import { combatBattleExtrasHtml } from "./render-fleets-panels";
 import { combatReadoutHtml } from "./render-messages";
+import { schedulePaint } from "../session";
 
 const SIM_REPORT_ID = "combat-sim";
 
@@ -42,6 +43,7 @@ interface SimState {
   spyId: string;
   touchedAttacker: boolean;
   touchedDefender: boolean;
+  ownedOnly: boolean;
   result: CombatResolution | null;
   debris: Resources | null;
   error: string | null;
@@ -60,6 +62,7 @@ function freshState(): SimState {
     spyId: "",
     touchedAttacker: false,
     touchedDefender: false,
+    ownedOnly: false,
     result: null,
     debris: null,
     error: null,
@@ -70,6 +73,23 @@ let state: SimState = freshState();
 
 export function resetCombatSimState(): void {
   state = freshState();
+}
+
+export function setCombatSimOwnedOnly(on: boolean): void {
+  state.ownedOnly = on;
+}
+
+let listenerRegistered = false;
+function ensureEventListener(): void {
+  if (listenerRegistered || typeof document === "undefined") return;
+  listenerRegistered = true;
+  document.addEventListener("change", (ev) => {
+    const target = ev.target;
+    if (target instanceof HTMLInputElement && target.hasAttribute("data-sim-owned-only")) {
+      state.ownedOnly = target.checked;
+      schedulePaint();
+    }
+  });
 }
 
 export function syncCombatSimPlanet(planet: PlanetState): void {
@@ -120,11 +140,15 @@ export function applyCombatSimPaste(text: string): boolean {
 }
 
 export function applyCombatSimField(el: HTMLInputElement | HTMLTextAreaElement): void {
-  if (el instanceof HTMLTextAreaElement) {
+  if (typeof HTMLTextAreaElement !== "undefined" && el instanceof HTMLTextAreaElement) {
     if (el.hasAttribute("data-sim-paste")) state.paste = el.value;
     return;
   }
-  if (el.hasAttribute("data-sim-seed")) {
+  if (el.hasAttribute && el.hasAttribute("data-sim-paste")) {
+    state.paste = el.value;
+    return;
+  }
+  if (el.hasAttribute && el.hasAttribute("data-sim-seed")) {
     state.seed = el.value;
     return;
   }
@@ -195,14 +219,31 @@ function shipFields(
   counts: FleetShips,
   orbit: FleetShips | null,
   touched: boolean,
+  ownedOnly: boolean = false,
 ): string {
-  return SHIP_ORDER.map((id) => {
-    const attr = kind === "attacker" ? "data-sim-attacker" : "data-sim-defender-ship";
-    const orbitNote = orbit
-      ? ` <span class="meta">(in orbit ${fmt(orbit[id] ?? 0)})</span>`
-      : "";
-    return `<label class="fleet-ship" data-testid="combat-sim-${kind}-row-${id}"><span>${escapeHtml(SHIPS[id].name)}${orbitNote}</span><input type="number" min="0" step="1" inputmode="numeric" value="${counts[id] ?? 0}" ${attr}="${id}" data-testid="combat-sim-${kind}-${id}"${editedAttr(touched)} /></label>`;
-  }).join("");
+  let order = SHIP_ORDER;
+  let note = "";
+  if (kind === "attacker" && ownedOnly) {
+    const hasOrbit = orbit ? SHIP_ORDER.some((id) => (orbit[id] ?? 0) > 0) : false;
+    const hasTyped = SHIP_ORDER.some((id) => (counts[id] ?? 0) > 0);
+    if (!hasOrbit && !hasTyped) {
+      note = `<p class="hint" data-testid="combat-sim-owned-only-note">No ships in orbit here, so all ships are shown.</p>`;
+    } else {
+      order = SHIP_ORDER.filter(
+        (id) => (orbit?.[id] ?? 0) > 0 || (counts[id] ?? 0) > 0,
+      );
+    }
+  }
+  const fields = order
+    .map((id) => {
+      const attr = kind === "attacker" ? "data-sim-attacker" : "data-sim-defender-ship";
+      const orbitNote = orbit
+        ? ` <span class="meta">(in orbit ${fmt(orbit[id] ?? 0)})</span>`
+        : "";
+      return `<label class="fleet-ship" data-testid="combat-sim-${kind}-row-${id}"><span>${escapeHtml(SHIPS[id].name)}${orbitNote}</span><input type="number" min="0" step="1" inputmode="numeric" value="${counts[id] ?? 0}" ${attr}="${id}" data-testid="combat-sim-${kind}-${id}"${editedAttr(touched)} /></label>`;
+    })
+    .join("");
+  return note + fields;
 }
 
 function defenseFields(counts: DefenseStock, touched: boolean): string {
@@ -274,6 +315,7 @@ function resultHtml(view: PlayerView): string {
 }
 
 export function combatSimHtml(view: PlayerView): string {
+  ensureEventListener();
   syncCombatSimPlanet(view.planet);
   const reports = view.spyReports ?? [];
   const options = [
@@ -294,8 +336,12 @@ export function combatSimHtml(view: PlayerView): string {
       <div class="sim-columns" data-testid="combat-sim-columns">
         <div data-testid="combat-sim-attackers">
           <h3>Your ships</h3>
+          <label class="sim-owned-only" data-testid="combat-sim-owned-only-field">
+            <input type="checkbox" data-sim-owned-only data-testid="combat-sim-owned-only"${state.ownedOnly ? " checked" : ""}/>
+            Show only ships I have
+          </label>
           <p class="hint">Prefilled from this colony. Edit any count.</p>
-          ${shipFields("attacker", state.attacker, view.planet.ships, state.touchedAttacker)}
+          ${shipFields("attacker", state.attacker, view.planet.ships, state.touchedAttacker, state.ownedOnly)}
           <div class="fleet-actions" data-testid="combat-sim-reset-actions">
             <button type="button" data-sim-reset data-testid="combat-sim-reset-orbit">Use orbit counts</button>
           </div>
