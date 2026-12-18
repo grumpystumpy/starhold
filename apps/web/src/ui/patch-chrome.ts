@@ -17,6 +17,11 @@ import { energyBarText, levelBonusHelpTooltip } from "./render-shell";
 import { inboxUnreadCount } from "./render-messages";
 import { planetChipNameHtml, planetOptionText, planetStatusInnerHtml } from "./planet-status";
 
+function writeHtmlIfChanged(el: { innerHTML: string }, html: string): void {
+  if (el.innerHTML === html) return;
+  el.innerHTML = html;
+}
+
 /**
  * Update top bar + resource bar in place (no remount) so background polls
  * do not flicker or jump layout.
@@ -48,7 +53,10 @@ export function patchLiveChrome(
         ? ` · income ×${PRODUCTION_MULT} (test)`
         : "";
     const coordLink = `<a href="/galaxy?galaxy=${planet.coords.galaxy}&amp;system=${planet.coords.system}" class="coord-link" data-galaxy-coords="${fmtCoords(planet.coords)}">${fmtCoords(planet.coords)}</a>`;
-    coords.innerHTML = `${escapeHtml(planet.name)}${planet.kind === "moon" ? " · Moon" : ""}${planet.flags?.mini ? " · Mini" : ""} · ${coordLink} · ${escapeHtml(universe.name)} @ ${universe.speed}×${income}`;
+    writeHtmlIfChanged(
+      coords,
+      `${escapeHtml(planet.name)}${planet.kind === "moon" ? " · Moon" : ""}${planet.flags?.mini ? " · Mini" : ""} · ${coordLink} · ${escapeHtml(universe.name)} @ ${universe.speed}×${income}`,
+    );
   }
 
   const select = root.querySelector<HTMLSelectElement>('[data-testid="planet-dropdown"]');
@@ -74,19 +82,24 @@ export function patchLiveChrome(
       bodies.forEach((p, i) => {
         const opt = options[i];
         if (opt) {
-          opt.value = p.id;
-          opt.textContent = planetOptionText(p, view.hostileInbound ?? []);
-          opt.selected = p.isActive || p.id === planet.id;
+          if (opt.value !== p.id) opt.value = p.id;
+          const label = planetOptionText(p, view.hostileInbound ?? []);
+          if (opt.textContent !== label) opt.textContent = label;
+          const selected = p.isActive || p.id === planet.id;
+          if (opt.selected !== selected) opt.selected = selected;
         }
       });
     } else {
-      select.innerHTML = bodies
-        .map((p) => {
-          const label = planetOptionText(p, view.hostileInbound ?? []);
-          const selected = p.isActive || p.id === planet.id ? " selected" : "";
-          return `<option value="${escapeHtml(p.id)}"${selected}>${escapeHtml(label)}</option>`;
-        })
-        .join("");
+      writeHtmlIfChanged(
+        select,
+        bodies
+          .map((p) => {
+            const label = planetOptionText(p, view.hostileInbound ?? []);
+            const selected = p.isActive || p.id === planet.id ? " selected" : "";
+            return `<option value="${escapeHtml(p.id)}"${selected}>${escapeHtml(label)}</option>`;
+          })
+          .join(""),
+      );
     }
   }
 
@@ -106,13 +119,14 @@ export function patchLiveChrome(
     '[data-testid="player-level"] .level-text',
   );
   if (levelText) {
-    levelText.textContent = `Lv ${fmt(progress.level)}`;
+    const label = `Lv ${fmt(progress.level)}`;
+    if (levelText.textContent !== label) levelText.textContent = label;
   } else {
     const levelLabel = root.querySelector<HTMLElement>(
       '[data-testid="player-level"] .level-label',
     );
     if (levelLabel) {
-      levelLabel.innerHTML = `<span class="level-text">Lv ${fmt(progress.level)}</span> ${infoTooltip({
+      const tip = infoTooltip({
         title: `Commander level ${fmt(progress.level)}`,
         lines: [
           `Progress ${fmt(progress.xp)} / ${fmt(progress.xpToNext)} XP to next level.`,
@@ -120,7 +134,11 @@ export function patchLiveChrome(
           "XP comes from buildings, fleets, defenses, and research.",
         ],
         testId: "level-tip",
-      }).html}${levelBonusHelpTooltip(progress.level).html}`;
+      });
+      writeHtmlIfChanged(
+        levelLabel,
+        `<span class="level-text">Lv ${fmt(progress.level)}</span> ${tip.html}${levelBonusHelpTooltip(progress.level).html}`,
+      );
     }
   }
 
@@ -222,10 +240,13 @@ export function patchLiveChrome(
     );
     if (!chip) continue;
     const nameEl = chip.querySelector(".planet-chip-name");
-    if (nameEl) nameEl.innerHTML = planetChipNameHtml(p);
+    if (nameEl) writeHtmlIfChanged(nameEl, planetChipNameHtml(p));
     const statusEl = chip.querySelector<HTMLElement>("[data-planet-status]");
     if (statusEl) {
-      statusEl.innerHTML = planetStatusInnerHtml(p, view.hostileInbound ?? [], view.now);
+      writeHtmlIfChanged(
+        statusEl,
+        planetStatusInnerHtml(p, view.hostileInbound ?? [], view.now),
+      );
     }
     chip.classList.toggle("active", p.isActive);
     chip.toggleAttribute("disabled", state.busy);

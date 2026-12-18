@@ -360,6 +360,76 @@ async function showGalaxyPirate(page, pirateHit) {
   }
 }
 
+const SELF_HOSTED_FONTS = [
+  "/fonts/ibm-plex-sans-latin-400-normal.woff2",
+  "/fonts/ibm-plex-sans-latin-500-normal.woff2",
+  "/fonts/ibm-plex-sans-latin-600-normal.woff2",
+  "/fonts/orbitron-latin-500-normal.woff2",
+  "/fonts/orbitron-latin-700-normal.woff2",
+];
+
+async function assertSelfHostedFonts(page) {
+  const google = [];
+  const onRequest = (request) => {
+    const url = request.url();
+    if (url.includes("fonts.googleapis.com") || url.includes("fonts.gstatic.com")) {
+      google.push(url);
+    }
+  };
+  const consoleErrors = [];
+  const onConsole = (message) => {
+    if (message.type() === "error") consoleErrors.push(message.text());
+  };
+  page.on("request", onRequest);
+  page.on("console", onConsole);
+  const faces = await page.evaluate(async () => {
+    const specs = [
+      ['400 16px "IBM Plex Sans"', "IBM Plex Sans", "400"],
+      ['500 16px "IBM Plex Sans"', "IBM Plex Sans", "500"],
+      ['600 16px "IBM Plex Sans"', "IBM Plex Sans", "600"],
+      ["500 16px Orbitron", "Orbitron", "500"],
+      ["700 16px Orbitron", "Orbitron", "700"],
+    ];
+    const loaded = [];
+    for (const [spec, family, weight] of specs) {
+      await document.fonts.load(spec);
+      const face = [...document.fonts].find((entry) => {
+        const name = entry.family.replaceAll('"', "").replaceAll("'", "");
+        return name === family && String(entry.weight) === weight;
+      });
+      loaded.push({ family, weight, status: face ? face.status : "missing" });
+    }
+    return loaded;
+  });
+  page.off("request", onRequest);
+  page.off("console", onConsole);
+  const files = [];
+  for (const path of SELF_HOSTED_FONTS) {
+    const response = await page.request.get(`${WEB}${path}`);
+    const body = await response.body();
+    files.push({
+      path,
+      status: response.status(),
+      magic: body.subarray(0, 4).toString("ascii"),
+      bytes: body.length,
+    });
+  }
+  const fontErrors = consoleErrors.filter((line) =>
+    /decode downloaded font|fonts\.googleapis|fonts\.gstatic|OTS parsing/i.test(line),
+  );
+  if (google.length || fontErrors.length || faces.some((face) => face.status !== "loaded")) {
+    throw new Error(
+      `self-hosted fonts failed: ${JSON.stringify({ google, fontErrors, faces, files })}`,
+    );
+  }
+  for (const file of files) {
+    if (file.status !== 200 || file.magic !== "wOF2") {
+      throw new Error(`font file ${file.path} status ${file.status} magic ${file.magic}`);
+    }
+  }
+  return { faces, files };
+}
+
 async function uiSmoke() {
   const require = createRequire(import.meta.url);
   const playwright = require("playwright");
@@ -377,6 +447,8 @@ async function uiSmoke() {
   await page.waitForSelector('[data-testid="player-level"]', { timeout: 10_000 });
   await page.waitForSelector('[data-testid="xp-bar"]', { timeout: 5_000 });
   logs.push("ui-player-level");
+  const fonts = await assertSelfHostedFonts(page);
+  logs.push(`fonts:${JSON.stringify(fonts.faces)}`);
   await goNav(page, "seasons");
   await page.waitForSelector('[data-testid="seasons-panel"]', { timeout: 10_000 });
   await page.waitForSelector('[data-testid="season-board-combat"]', { timeout: 5_000 });

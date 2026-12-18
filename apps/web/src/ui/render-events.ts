@@ -7,7 +7,7 @@ import {
 import { fmt, fmtCompact, fmtCoords, fmtCoordsLink, fmtEta, remainingSeconds } from "./format";
 import { isFleetSaveDismissed } from "./fleet-save-dismiss";
 import { escapeAttr, escapeHtml } from "./render-escape";
-import { bossDamageCallout, formatBossCountdown } from "./render-seasons";
+import { bossDamageCallout, formatBossCountdown } from "./season-boss";
 
 export interface EventPresentation {
   className: "event-outgoing" | "event-returning" | "event-hostile";

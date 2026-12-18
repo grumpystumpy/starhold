@@ -53,7 +53,8 @@ import {
   sensorContactsHtml,
   type FleetDraft,
 } from "./render-fleets";
-import { alliancesPageHtml, type AlliancePageExtras } from "./render-alliances";
+import type { AlliancePageExtras } from "./render-alliances";
+import { lazyHtml } from "./lazy-slots";
 import { recommendedNext, recommendedNextRepeats } from "./render-helpers";
 import { goalsPageHtml } from "./render-goals";
 import { midgameBriefingHtml } from "./render-midgame";
@@ -61,7 +62,6 @@ import { awayRecapHtml } from "./render-away-recap";
 import { onboardingPanelHtml, overviewBriefingOpen, overviewNextGoalHtml } from "./render-onboarding";
 import { dailyClaimButtonHtml } from "./render-shell";
 import { messagesPageHtml } from "./render-messages";
-import { shopPageHtml } from "./render-shop";
 import {
   buildQueueHtml,
   defenseQueueHtml,
@@ -71,10 +71,13 @@ import {
 } from "./render-queues";
 import { hrefForPage } from "./router";
 import { infoTooltip } from "./render-tooltips";
-import { seasonsPage } from "./render-seasons";
 import { researchTreeMapHtml } from "./render-research-tree";
 import { researchPaySelectHtml } from "./research-pay";
-import { combatSimHtml } from "./render-combat-sim";
+
+const LOADING_SIMULATOR = `<section class="panel" data-testid="combat-sim-loading" aria-busy="true"><p>Loading simulator…</p></section>`;
+const LOADING_SEASONS = `<section class="panel" data-testid="seasons-loading" aria-busy="true"><p>Loading seasons…</p></section>`;
+const LOADING_ALLIANCES = `<section class="panel" data-testid="alliances-loading" aria-busy="true"><p>Loading alliances…</p></section>`;
+const LOADING_SHOP = `<section class="panel" data-testid="shop-loading" aria-busy="true"><p>Loading shop…</p></section>`;
 
 const RESOURCE_BUILDINGS: BuildingId[] = [
   "metalMine",
@@ -728,17 +731,37 @@ export function pageHtml(
     case "fleet":
       return fleetPage(view, busy, fleetDraft);
     case "simulator":
-      return combatSimHtml(view);
+      return lazyHtml(
+        "simulator",
+        () => import("./render-combat-sim"),
+        (mod) => mod.combatSimHtml(view),
+        LOADING_SIMULATOR,
+      );
     case "galaxy":
       return galaxyPanel(view, busy);
     case "shop":
-      return shopPageHtml(view, busy);
+      return lazyHtml(
+        "shop",
+        () => import("./render-shop"),
+        (mod) => mod.shopPageHtml(view, busy),
+        LOADING_SHOP,
+      );
     case "highscore":
       return highscorePage(view);
     case "alliances":
-      return alliancesPageHtml(view, busy, alliancePage);
+      return lazyHtml(
+        "alliances",
+        () => import("./render-alliances"),
+        (mod) => mod.alliancesPageHtml(view, busy, alliancePage),
+        LOADING_ALLIANCES,
+      );
     case "seasons":
-      return seasonsPage(view, busy);
+      return lazyHtml(
+        "seasons",
+        () => import("./render-seasons"),
+        (mod) => mod.seasonsPage(view, busy),
+        LOADING_SEASONS,
+      );
     case "messages":
       return messagesPageHtml(view, { busy });
     default: {

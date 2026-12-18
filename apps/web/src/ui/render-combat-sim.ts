@@ -24,6 +24,7 @@ import {
   type Resources,
 } from "@starhold/game";
 import { fmt, fmtCoords } from "./format";
+import { registerLazy } from "./lazy-slots";
 import { escapeAttr, escapeHtml } from "./render-escape";
 import { combatBattleExtrasHtml } from "./render-fleets-panels";
 import { combatReadoutHtml } from "./render-messages";
@@ -373,3 +374,5 @@ export function combatSimHtml(view: PlayerView): string {
       ${resultHtml(view)}
     </section>`;
 }
+
+registerLazy("simulator", { combatSimHtml });

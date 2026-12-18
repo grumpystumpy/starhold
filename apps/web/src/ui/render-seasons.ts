@@ -9,8 +9,10 @@ import {
   type SeasonClaimView,
   type SeasonStanding,
 } from "@starhold/game";
-import { fmt, fmtCompact, fmtCoordsLink, fmtEta } from "./format";
+import { fmt, fmtCompact, fmtCoordsLink } from "./format";
+import { registerLazy } from "./lazy-slots";
 import { escapeAttr, escapeHtml } from "./render-escape";
+import { bossDamageCallout, formatBossCountdown } from "./season-boss";
 import { infoTooltip } from "./render-tooltips";
 
 function boardLabel(board: SeasonBoardId): string {
@@ -113,30 +115,11 @@ function claimCard(
   </section>`;
 }
 
-export function formatBossCountdown(until: number, now: number): string {
-  const seconds = Math.max(0, Math.ceil((until - now) / 1000));
-  const days = Math.floor(seconds / 86_400);
-  const hours = Math.floor((seconds % 86_400) / 3_600);
-  const minutes = Math.floor((seconds % 3_600) / 60);
-  if (days > 0) return `${fmt(days)}d ${fmt(hours)}h`;
-  if (hours > 0) return `${fmt(hours)}h ${fmt(minutes)}m`;
-  return fmtEta(seconds);
-}
-
 function tierLabel(tier: PirateBossTierId | null): string {
   if (tier === "top1") return "Top strike";
   if (tier === "top10") return "Top 10%";
   if (tier === "participant") return "Participant";
   return "Under 1%";
-}
-
-/** Latest boss strike, for the seasons panel and the events card. */
-export function bossDamageCallout(view: PlayerView): string {
-  const report = (view.reports ?? []).find(
-    (row) => typeof row.bossDamage === "number" && row.bossDamage > 0,
-  );
-  if (!report || report.bossDamage == null) return "";
-  return `<p class="hint" data-testid="pirate-boss-report">Last strike destroyed ${fmtCompact(report.bossDamage)} in hull value.</p>`;
 }
 
 export function pirateBossPanel(view: PlayerView): string {
@@ -343,4 +326,6 @@ export function seasonsPage(view: PlayerView, busy: boolean): string {
     </div>
   </section>`;
 }
+
+registerLazy("seasons", { seasonsPage });
 

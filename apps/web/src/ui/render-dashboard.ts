@@ -2,11 +2,22 @@ import { isVacationMode, type PlayerView } from "@starhold/game";
 import { session } from "../session";
 import type { NavPage } from "./nav";
 import type { FleetDraft } from "./render-fleets";
+import { lazyHtml } from "./lazy-slots";
 import { pageHtml } from "./render-pages";
-import { creditsPageHtml } from "./render-credits";
 import { helpPageHtml } from "./render-help";
 import { securityPageHtml } from "./render-security";
 import { enrichResourceTitles, shellHtml } from "./render-shell";
+
+const LOADING_CREDITS = `<section class="panel" data-testid="credits-loading" aria-busy="true"><p>Loading credits…</p></section>`;
+
+export function creditsColumnHtml(): string {
+  return lazyHtml(
+    "credits",
+    () => import("./render-credits-page"),
+    (mod) => mod.creditsPageHtml(),
+    LOADING_CREDITS,
+  );
+}
 
 export function mainColumnHtml(
   view: PlayerView,
@@ -24,7 +35,7 @@ export function mainColumnHtml(
         isVacationMode(view.player),
       );
     case "credits":
-      return creditsPageHtml();
+      return creditsColumnHtml();
     case "help":
       return helpPageHtml();
     case null:
