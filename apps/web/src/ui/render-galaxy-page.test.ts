@@ -635,6 +635,158 @@ describe("galaxy page rendering", () => {
     assert.equal(badge(4), "");
     assert.doesNotMatch(html, /data-testid="galaxy-debris-4"/);
   });
+
+  it("keeps slot actions and shows status text for own, foreign, empty, debris, and moon rows", () => {
+    const slots = [1, 2, 3, 4, 5].map((slot) => {
+      if (slot === 1) {
+        return {
+          coords: { galaxy: 1, system: 5, slot },
+          planetId: "own-1",
+          playerId: "p1",
+          playerName: "Alpha",
+          allianceTag: "ACE",
+          empirePoints: 1200,
+          isOwn: true,
+          hasMoon: true,
+          moonId: "m1",
+          debris: { metal: 500, crystal: 200 },
+          artId: "normal-1",
+          artThumbUrl: "/thumb.webp",
+          allianceMarker: null,
+          inactivity: "i" as const,
+        };
+      }
+      if (slot === 2) {
+        return {
+          coords: { galaxy: 1, system: 5, slot },
+          planetId: "p2-pl",
+          playerId: "p2",
+          playerName: "Rival",
+          allianceTag: "FOE",
+          empirePoints: 3400,
+          isOwn: false,
+          hasMoon: false,
+          moonId: null,
+          debris: null,
+          artId: "normal-2",
+          artThumbUrl: "/thumb.webp",
+          allianceMarker: { note: "Raid target", markedBy: "Beta" },
+        };
+      }
+      if (slot === 4) {
+        return {
+          coords: { galaxy: 1, system: 5, slot },
+          planetId: "p4-pl",
+          playerId: "p4",
+          playerName: "EnemyWithMoon",
+          allianceTag: null,
+          empirePoints: 5000,
+          isOwn: false,
+          hasMoon: true,
+          moonId: "m4",
+          debris: null,
+          artId: "normal-4",
+          artThumbUrl: "/thumb.webp",
+          allianceMarker: null,
+          inactivity: "I" as const,
+        };
+      }
+      if (slot === 5) {
+        return {
+          coords: { galaxy: 1, system: 5, slot },
+          planetId: "p5-pl",
+          playerId: "p5",
+          playerName: "Quiet",
+          allianceTag: null,
+          empirePoints: 100,
+          isOwn: false,
+          hasMoon: false,
+          moonId: null,
+          debris: { metal: 10, crystal: 0 },
+          artId: "normal-5",
+          artThumbUrl: "/thumb.webp",
+          allianceMarker: null,
+          inactivity: "i" as const,
+        };
+      }
+      return {
+        coords: { galaxy: 1, system: 5, slot },
+        planetId: null,
+        playerId: null,
+        playerName: null,
+        allianceTag: null,
+        empirePoints: 0,
+        isOwn: false,
+        hasMoon: false,
+        moonId: null,
+        debris: null,
+        artId: `normal-${slot}`,
+        artThumbUrl: "/thumb.webp",
+        allianceMarker: null,
+      };
+    });
+    const view = {
+      galaxy: { galaxy: 1, system: 5, slots, minis: [], asteroids: [] },
+      alliance: { id: "a1", name: "Alliance", tag: "ACE" },
+      player: { id: "p1" },
+    } as unknown as PlayerView;
+    const html = pageHtml("galaxy", view, false, null);
+
+    assert.match(
+      html,
+      /data-testid="galaxy-nav-row-system"[\s\S]*?data-testid="galaxy-nav-row-coords"[\s\S]*?data-testid="galaxy-nav-row-galaxy"/,
+    );
+    assert.match(html, /id="galaxy-jump"[^>]*type="text"/);
+    assert.match(html, /id="galaxy-jump"[^>]*inputmode="text"/);
+    assert.doesNotMatch(html, /id="galaxy-jump"[^>]*inputmode="decimal"/);
+
+    assert.match(html, /data-testid="galaxy-slot-1"/);
+    assert.match(html, /data-testid="galaxy-slot-num-1"/);
+    assert.match(html, /data-testid="galaxy-art-1"/);
+    assert.match(html, /data-testid="galaxy-moon-art-1"/);
+    assert.match(html, /data-testid="galaxy-debris-1"/);
+    assert.match(html, /data-testid="galaxy-commander-1"/);
+    assert.match(html, /data-testid="galaxy-favorite-slot-1"/);
+    assert.match(html, /data-testid="galaxy-status-1">Yours · Inactive</);
+    assert.match(html, /class="[^"]*galaxy-slot-own[^"]*galaxy-slot-inactive[^"]*galaxy-slot-debris[^"]*"/);
+    assert.doesNotMatch(html, /data-testid="galaxy-spy-1"/);
+    assert.doesNotMatch(html, /data-testid="galaxy-attack-1"/);
+    assert.doesNotMatch(html, /data-testid="galaxy-preset-moonDestruction-1"/);
+
+    assert.match(html, /data-testid="galaxy-slot-2"/);
+    assert.match(html, /data-testid="galaxy-spy-2"/);
+    assert.match(html, /data-testid="galaxy-attack-2"/);
+    assert.match(html, /data-testid="galaxy-message-2"/);
+    assert.match(html, /data-testid="galaxy-preset-raid-2"/);
+    assert.match(html, /data-testid="galaxy-propose-2"/);
+    assert.match(html, /data-testid="galaxy-marker-2"/);
+    assert.match(html, /data-testid="galaxy-pin-toggle-2"/);
+    assert.match(html, /data-testid="galaxy-favorite-slot-2"/);
+    assert.match(html, /data-testid="galaxy-status-2">Foreign · Pinned</);
+    assert.match(html, /class="[^"]*galaxy-slot-occupied[^"]*galaxy-slot-marked[^"]*"/);
+
+    assert.match(html, /data-testid="galaxy-slot-3"/);
+    assert.match(html, /data-testid="galaxy-colonize-3"/);
+    assert.match(html, /data-testid="galaxy-status-3">Open</);
+    assert.match(html, /<span class="galaxy-slot-label">Empty<\/span>/);
+    assert.match(html, /class="[^"]*galaxy-slot-empty[^"]*"[^>]*data-testid="galaxy-slot-3"/);
+    assert.doesNotMatch(html, /data-testid="galaxy-favorite-slot-3"/);
+    assert.doesNotMatch(html, /data-testid="galaxy-spy-3"/);
+
+    assert.match(html, /data-testid="galaxy-slot-4"/);
+    assert.match(html, /data-testid="galaxy-moon-art-4"/);
+    assert.match(html, /data-testid="galaxy-spy-4"/);
+    assert.match(html, /data-testid="galaxy-attack-4"/);
+    assert.match(html, /data-testid="galaxy-preset-moonDestruction-4"/);
+    assert.match(html, /data-testid="galaxy-status-4">Long inactive</);
+    assert.match(html, /class="[^"]*galaxy-slot-occupied[^"]*galaxy-slot-long-inactive[^"]*"/);
+
+    assert.match(html, /data-testid="galaxy-slot-5"/);
+    assert.match(html, /data-testid="galaxy-debris-5"/);
+    assert.match(html, /data-testid="galaxy-inactive-5"/);
+    assert.match(html, /data-testid="galaxy-status-5">Inactive</);
+    assert.match(html, /class="[^"]*galaxy-slot-debris[^"]*"/);
+  });
 });
 
 describe("system scanner range overlay", () => {
@@ -883,4 +1035,5 @@ describe("system scanner range overlay", () => {
     assert.doesNotMatch(awayHtml, /data-testid="galaxy-event-banner"/);
     assert.doesNotMatch(awayHtml, /20% weaker/);
   });
+
 });

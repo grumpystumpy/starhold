@@ -1,6 +1,7 @@
 @import "./styles-base.css";
 @import "./styles-panels.css";
 @import "./styles-shell.css";
+@import "./styles-smooth.css";
 
 /* Report Sub-Window Overlay */
 .report-subwindow-backdrop {

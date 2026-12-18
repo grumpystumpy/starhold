@@ -51,6 +51,75 @@ function inactivityTitle(mark: "i" | "I"): string {
   }
 }
 
+type GalaxyStatusKind = "own" | "foreign" | "open" | "inactive" | "long-inactive";
+
+function galaxyStatusKind(input: {
+  isOwn: boolean;
+  named: boolean;
+  inactivity?: "i" | "I";
+}): GalaxyStatusKind {
+  if (input.isOwn) return "own";
+  if (input.inactivity === "I") return "long-inactive";
+  if (input.inactivity === "i") return "inactive";
+  if (input.named) return "foreign";
+  return "open";
+}
+
+function galaxyStatusLabel(kind: GalaxyStatusKind): string {
+  switch (kind) {
+    case "own":
+      return "Yours";
+    case "long-inactive":
+      return "Long inactive";
+    case "inactive":
+      return "Inactive";
+    case "foreign":
+      return "Foreign";
+    case "open":
+      return "Open";
+    default: {
+      const unexpected: never = kind;
+      return unexpected;
+    }
+  }
+}
+
+function galaxyStatusHtml(
+  testId: string,
+  kind: GalaxyStatusKind,
+  pinned: boolean,
+  inactivity?: "i" | "I",
+): string {
+  let text = galaxyStatusLabel(kind);
+  if (kind === "own" && inactivity === "I") text = "Yours · Long inactive";
+  else if (kind === "own" && inactivity === "i") text = "Yours · Inactive";
+  if (pinned) text = `${text} · Pinned`;
+  return `<span class="galaxy-status galaxy-status-${kind}" data-testid="${escapeAttr(testId)}">${text}</span>`;
+}
+
+function galaxySlotFlags(input: {
+  typeClass: string;
+  pinned: boolean;
+  inactivity?: "i" | "I";
+  debris: boolean;
+  mini?: boolean;
+}): string {
+  return [
+    "galaxy-slot",
+    input.mini ? "galaxy-slot-mini" : "",
+    input.typeClass,
+    input.pinned ? "galaxy-slot-marked" : "",
+    input.inactivity === "I"
+      ? "galaxy-slot-long-inactive"
+      : input.inactivity === "i"
+        ? "galaxy-slot-inactive"
+        : "",
+    input.debris ? "galaxy-slot-debris" : "",
+  ]
+    .filter((part) => part.length > 0)
+    .join(" ");
+}
+
 function galaxyInactivityBadge(mark: "i" | "I" | undefined, testId: string): string {
   if (mark !== "i" && mark !== "I") return "";
   const title = inactivityTitle(mark);
@@ -623,6 +692,26 @@ export function galaxyPanel(
         : foreignPlanet
           ? "galaxy-slot-occupied"
           : "galaxy-slot-empty";
+      const hasDebris = Boolean(
+        s.debris && (s.debris.metal > 0 || s.debris.crystal > 0),
+      );
+      const statusKind = galaxyStatusKind({
+        isOwn: s.isOwn,
+        named: Boolean(s.playerName),
+        inactivity: s.inactivity,
+      });
+      const status = galaxyStatusHtml(
+        `galaxy-status-${s.coords.slot}`,
+        statusKind,
+        pinned,
+        s.inactivity,
+      );
+      const slotClass = galaxySlotFlags({
+        typeClass: slotTypeClass,
+        pinned,
+        inactivity: s.inactivity,
+        debris: hasDebris,
+      });
 
       const slotNum = `<span class="galaxy-slot-num" data-testid="galaxy-slot-num-${s.coords.slot}">${fmt(s.coords.slot)}</span>`;
       const climate =
@@ -639,7 +728,7 @@ export function galaxyPanel(
             `galaxy-favorite-slot-${s.coords.slot}`,
           )
         : "";
-      return `<li class="galaxy-slot ${slotTypeClass}${pinned ? " galaxy-slot-marked" : ""}" data-testid="galaxy-slot-${s.coords.slot}" data-art-id="${escapeAttr(s.artId)}"><span class="galaxy-slot-main">${slotNum}${pin}${disc}${moonDisc}<span class="galaxy-slot-label">${who}${debrisText}${climate}</span></span><span class="galaxy-slot-side">${favoriteStar}${pinTools}${actions}${fleetActions}</span>${popover}</li>`;
+      return `<li class="${slotClass}" data-testid="galaxy-slot-${s.coords.slot}" data-art-id="${escapeAttr(s.artId)}"><span class="galaxy-slot-main">${slotNum}${pin}${disc}${moonDisc}<span class="galaxy-slot-copy"><span class="galaxy-slot-label">${who}${debrisText}${climate}</span>${status}</span></span><span class="galaxy-slot-side">${favoriteStar}${pinTools}${actions}${fleetActions}</span>${popover}</li>`;
     })
     .join("");
 
@@ -704,7 +793,7 @@ export function galaxyPanel(
             <button type="button" data-galaxy-nav="next" data-testid="galaxy-next" ${busy ? "disabled" : ""}>System ▶</button>
           </div>
           <div class="galaxy-nav-row galaxy-nav-row-coords" data-testid="galaxy-nav-row-coords">
-            <form data-galaxy-jump-form><input id="galaxy-jump" data-testid="galaxy-jump" type="text" inputmode="decimal" enterkeyhint="go" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Galaxy and system" placeholder="x:xxx" /><button type="submit" data-testid="galaxy-jump-go">Go</button></form>
+            <form data-galaxy-jump-form><input id="galaxy-jump" data-testid="galaxy-jump" type="text" inputmode="text" enterkeyhint="go" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Galaxy and system" placeholder="x:xxx" /><button type="submit" data-testid="galaxy-jump-go">Go</button></form>
             <span data-testid="galaxy-label">${galaxy.galaxy}:${galaxy.system} / ${MAP_SYSTEMS}</span>
             ${galaxyFavoriteStarHtml(
               favoriteId({ galaxy: galaxy.galaxy, system: galaxy.system, slot: null }),
@@ -817,7 +906,29 @@ export function galaxyPanel(
             busy,
             `galaxy-favorite-slot-${mini.coords.slot}`,
           );
-          return `<li data-testid="galaxy-mini-${escapeAttr(mini.planetId)}" data-art-id="${escapeAttr(mini.artId)}"><span class="galaxy-slot-main">${slotNum}${planetDiscHtml({ src: mini.artThumbUrl, artId: mini.artId, size: 40, testId: `galaxy-mini-art-${mini.planetId}` })}<span class="galaxy-slot-label">Mini ${who}${debris}</span></span><span class="galaxy-slot-side">${miniStar}${miniActions}</span></li>`;
+          const miniKind = galaxyStatusKind({
+            isOwn: mini.isOwn,
+            named: Boolean(mini.playerName),
+            inactivity: mini.inactivity,
+          });
+          const miniStatus = galaxyStatusHtml(
+            `galaxy-status-mini-${mini.planetId}`,
+            miniKind,
+            false,
+            mini.inactivity,
+          );
+          const miniClass = galaxySlotFlags({
+            typeClass: mini.isOwn
+              ? "galaxy-slot-own"
+              : mini.playerName
+                ? "galaxy-slot-occupied"
+                : "galaxy-slot-empty",
+            pinned: false,
+            inactivity: mini.inactivity,
+            debris: hasDebris,
+            mini: true,
+          });
+          return `<li class="${miniClass}" data-testid="galaxy-mini-${escapeAttr(mini.planetId)}" data-art-id="${escapeAttr(mini.artId)}"><span class="galaxy-slot-main">${slotNum}${planetDiscHtml({ src: mini.artThumbUrl, artId: mini.artId, size: 40, testId: `galaxy-mini-art-${mini.planetId}` })}<span class="galaxy-slot-copy"><span class="galaxy-slot-label">Mini ${who}${debris}</span>${miniStatus}</span></span><span class="galaxy-slot-side">${miniStar}${miniActions}</span></li>`;
         })
         .join("")}</ul>`
           : ""

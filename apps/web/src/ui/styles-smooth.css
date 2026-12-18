@@ -1,0 +1,452 @@
+:root {
+  --radius-control: 10px;
+  --radius-card: 14px;
+  --radius-dialog: 18px;
+  --border-soft: color-mix(in srgb, var(--line) 46%, transparent);
+  --surface-raised: color-mix(in srgb, var(--bg1) 86%, transparent);
+  --surface-inset: color-mix(in srgb, var(--bg0) 62%, transparent);
+  --elev-row: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --elev-1: 0 1px 2px rgba(0, 0, 0, 0.32), 0 8px 18px rgba(4, 10, 18, 0.2);
+  --elev-2: 0 12px 32px rgba(4, 10, 18, 0.42);
+  --motion-fast: 140ms;
+  --ease-standard: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.join-panel,
+.panel,
+.side-nav,
+.planet-rail,
+.galaxy-system-bar,
+.tactical-section,
+.queue,
+.pwa-note,
+.vacation-banner,
+.fleet-review,
+.mission-pick,
+.whats-new-dialog {
+  border-radius: var(--radius-card);
+  border-color: var(--border-soft);
+  box-shadow: var(--elev-1);
+}
+
+.join-panel,
+.panel {
+  background: var(--surface-raised);
+}
+
+body .report-subwindow,
+body .abandon-colony-dialog,
+body .combat-side,
+body .combat-loot,
+body .combat-debris {
+  border-radius: var(--radius-dialog);
+  border-color: var(--border-soft);
+  box-shadow: var(--elev-2);
+}
+
+body .report-subwindow,
+body .abandon-colony-dialog {
+  border-radius: var(--radius-dialog);
+}
+
+.res,
+.resource-bar .res {
+  border-radius: var(--radius-control);
+  border-style: solid;
+  border-width: 1px 1px 1px 3px;
+  border-color: var(--border-soft);
+  box-shadow: var(--elev-row);
+  background: var(--surface-raised);
+}
+
+.item {
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-card);
+  background: var(--surface-inset);
+  box-shadow: var(--elev-row);
+  padding: 0.75rem 0.8rem;
+  margin-top: 0.5rem;
+}
+
+.item:first-of-type {
+  margin-top: 0;
+  border-top: 1px solid var(--border-soft);
+  padding-top: 0.75rem;
+}
+
+.roster {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.roster li,
+.highscores li {
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-control);
+  background: var(--surface-inset);
+  box-shadow: var(--elev-row);
+  padding: 0.5rem 0.65rem;
+}
+
+.roster li:first-child,
+.highscores li:first-child,
+.galaxy-slots > li:first-child {
+  border-top-width: 1px;
+  border-top-style: solid;
+  border-top-color: var(--border-soft);
+}
+
+.highscores li {
+  border-bottom-color: var(--border-soft);
+}
+
+.queue {
+  border-style: solid;
+}
+
+.xp-bar,
+.chip,
+.topbar-newbie-badge,
+.diplomacy-tag,
+.galaxy-debris-badge,
+button.galaxy-debris-badge {
+  border-radius: 999px;
+}
+
+input[type="text"],
+input[type="number"],
+input[type="email"],
+input[type="password"],
+input[type="search"],
+select,
+textarea,
+.fleet-form select,
+.nav-dropdown {
+  border-radius: var(--radius-control);
+  border-color: var(--border-soft);
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.28);
+}
+
+button,
+a.oauth-btn,
+.planet-chip,
+.thumb,
+.credits-wide,
+.alliance-chat-log,
+.galaxy-pin-popover {
+  border-radius: var(--radius-control);
+}
+
+button,
+a.oauth-btn {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), var(--elev-row);
+}
+
+button.ghost,
+.side-nav .nav-link,
+.phone-nav-link,
+.phone-more-backdrop,
+button.commander-name,
+button.galaxy-favorite-star,
+button.galaxy-marker-pin,
+button.galaxy-intel-dot {
+  box-shadow: none;
+}
+
+.side-nav .nav-link,
+.planet-chip {
+  border-radius: var(--radius-control);
+}
+
+.side-nav .nav-link {
+  width: calc(100% - 0.7rem);
+  margin: 0.1rem 0.35rem;
+}
+
+.planet-chip,
+.thumb:not(.planet-disc) {
+  border-color: var(--border-soft);
+}
+
+.alliance-chat-log,
+.galaxy-pin-popover,
+.pwa-note {
+  border-color: var(--border-soft);
+}
+
+body .report-composition-table th,
+body .report-composition-table td {
+  border-color: var(--border-soft);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+.nav-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: var(--focus-ring);
+}
+
+button:active:not(:disabled):not(.commander-name):not(.phone-more-backdrop) {
+  transform: translateY(1px);
+}
+
+.join-panel,
+.panel,
+.side-nav,
+.planet-rail,
+.res,
+.item,
+.roster li,
+.galaxy-slot,
+.galaxy-system-bar,
+.planet-chip,
+button,
+a.nav-link,
+input,
+select,
+textarea {
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard),
+    filter var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
+}
+
+.galaxy-system-bar {
+  background:
+    radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 46%),
+    var(--surface-raised);
+  padding: 0.85rem;
+  gap: 0.7rem;
+}
+
+.galaxy-nav-row-coords {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.35rem 0.45rem;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-card);
+  background: var(--surface-inset);
+}
+
+.galaxy-slots {
+  gap: 0.5rem;
+}
+
+.galaxy-slots > li,
+.galaxy-slot {
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-card);
+  background: var(--surface-raised);
+  box-shadow: inset 3px 0 0 var(--line), var(--elev-row);
+  padding: 0.65rem 0.75rem;
+}
+
+.galaxy-slots > li.galaxy-slot-own {
+  background: color-mix(in srgb, var(--ok) 14%, var(--bg1));
+  box-shadow: inset 3px 0 0 var(--ok), var(--elev-row);
+}
+
+.galaxy-slots > li.galaxy-slot-occupied {
+  background: color-mix(in srgb, var(--bg2) 78%, transparent);
+  box-shadow: inset 3px 0 0 var(--crystal), var(--elev-row);
+}
+
+.galaxy-slots > li.galaxy-slot-empty {
+  opacity: 1;
+  background: color-mix(in srgb, var(--bg0) 72%, transparent);
+  box-shadow: inset 3px 0 0 var(--line), var(--elev-row);
+}
+
+.galaxy-slots > li.galaxy-slot-inactive {
+  box-shadow: inset 3px 0 0 var(--warn), var(--elev-row);
+}
+
+.galaxy-slots > li.galaxy-slot-long-inactive {
+  box-shadow: inset 3px 0 0 var(--bad), var(--elev-row);
+}
+
+.galaxy-slots > li.galaxy-slot-marked {
+  background: color-mix(in srgb, var(--warn) 16%, var(--bg1));
+  box-shadow: inset 3px 0 0 var(--accent), var(--elev-row);
+}
+
+.galaxy-slots > li.galaxy-slot-debris {
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent) 18%, transparent),
+    transparent 2.75rem
+  );
+}
+
+.galaxy-slot-main,
+.galaxy-slot-copy,
+.galaxy-slot-label,
+.galaxy-slot-side,
+.galaxy-nav,
+.galaxy-nav-row,
+.galaxy-system-bar,
+.galaxy-alliance-tools,
+.galaxy-alliance-tools label,
+#galaxy-marker-note {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.galaxy-slot-main {
+  flex-wrap: wrap;
+}
+
+.galaxy-slot-label,
+button.galaxy-debris-badge {
+  white-space: normal;
+}
+
+#galaxy-marker-note {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.galaxy-slot-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.28rem;
+  flex: 1 1 auto;
+}
+
+.galaxy-slot-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  min-width: 1.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-soft);
+  background: var(--surface-inset);
+  color: var(--text);
+  text-align: center;
+}
+
+.galaxy-status {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-soft);
+  background: color-mix(in srgb, var(--bg0) 55%, transparent);
+  color: var(--text);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.35;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.galaxy-status-own {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 55%, transparent);
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+}
+
+.galaxy-status-foreign {
+  color: var(--crystal);
+  border-color: color-mix(in srgb, var(--crystal) 55%, transparent);
+  background: color-mix(in srgb, var(--crystal) 16%, transparent);
+}
+
+.galaxy-status-open {
+  color: var(--muted);
+  border-color: var(--border-soft);
+}
+
+.galaxy-status-inactive {
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 60%, transparent);
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+}
+
+.galaxy-status-long-inactive {
+  color: var(--bad);
+  border-color: color-mix(in srgb, var(--bad) 60%, transparent);
+  background: color-mix(in srgb, var(--bad) 16%, transparent);
+}
+
+.galaxy-slot-bodies,
+.galaxy-slots .planet-disc,
+.galaxy-slots .planet-disc-moon {
+  flex: none;
+}
+
+@media (max-width: 639px) {
+  .phone-bottom-nav {
+    border-top-color: var(--border-soft);
+    box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.28);
+  }
+
+  .phone-nav-link {
+    border-radius: var(--radius-control);
+    margin: 0.28rem 0.12rem;
+  }
+
+  .phone-more-sheet {
+    border-top-color: var(--border-soft);
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+    box-shadow: var(--elev-2);
+  }
+
+  .phone-more-sheet .nav-link {
+    border-radius: var(--radius-control);
+    width: calc(100% - 0.7rem);
+    margin: 0.12rem 0.35rem;
+  }
+}
+
+@media (max-width: 360px) {
+  .galaxy-slot {
+    padding: 0.55rem 0.5rem;
+  }
+
+  .galaxy-nav-row-coords {
+    padding: 0.25rem 0.3rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .join-panel,
+  .panel,
+  .side-nav,
+  .planet-rail,
+  .res,
+  .item,
+  .roster li,
+  .galaxy-slot,
+  .galaxy-system-bar,
+  .planet-chip,
+  button,
+  a.nav-link,
+  input,
+  select,
+  textarea {
+    transition: none;
+  }
+
+  button:active:not(:disabled) {
+    transform: none;
+  }
+}

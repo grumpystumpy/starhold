@@ -158,7 +158,7 @@ describe("galaxy jump controls", () => {
     } as unknown as PlayerView;
     const html = galaxyPanel(view, false);
     assert.match(html, /<form data-galaxy-jump-form>/);
-    assert.match(html, /inputmode="decimal" enterkeyhint="go" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/);
+    assert.match(html, /inputmode="text" enterkeyhint="go" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/);
     assert.match(html, /data-testid="galaxy-nav-row-galaxy"[^>]*>[\s\S]*?data-testid="galaxy-galaxy-prev"[\s\S]*?data-testid="galaxy-galaxy-next"/);
     assert.match(html, /data-testid="galaxy-nav-row-coords"[^>]*>[\s\S]*?#galaxy-jump|id="galaxy-jump"/);
     assert.match(html, /data-testid="galaxy-nav-row-system"[^>]*>[\s\S]*?data-testid="galaxy-prev"[\s\S]*?data-testid="galaxy-next"/);
@@ -168,10 +168,11 @@ describe("galaxy jump controls", () => {
       html,
       /data-testid="galaxy-nav-row-system"[\s\S]*?data-testid="galaxy-nav-row-coords"[\s\S]*?data-testid="galaxy-nav-row-galaxy"/,
     );
-    // Assert placeholder is x:xxx and maintains type=text and inputmode=decimal
+    // Full keyboard: type=text and inputmode=text, so phones include the colon key.
     assert.match(html, /placeholder="x:xxx"/);
-    assert.match(html, /type="text"/);
-    assert.match(html, /inputmode="decimal"/);
+    assert.match(html, /id="galaxy-jump"[^>]*type="text"/);
+    assert.match(html, /id="galaxy-jump"[^>]*inputmode="text"/);
+    assert.doesNotMatch(html, /id="galaxy-jump"[^>]*inputmode="decimal"/);
     assert.match(html, /<button type="submit" data-testid="galaxy-jump-go">Go<\/button>/);
     assert.match(
       html,
