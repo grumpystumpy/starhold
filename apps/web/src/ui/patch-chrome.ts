@@ -17,6 +17,16 @@ import { energyBarText, levelBonusHelpTooltip } from "./render-shell";
 import { inboxUnreadCount } from "./render-messages";
 import { planetChipNameHtml, planetOptionText, planetStatusInnerHtml } from "./planet-status";
 
+
+const lastWritten = new WeakMap<Element, string>();
+function writeIfChanged(el: Element | null, html: string): void {
+  if (!el) return;
+  const prev = lastWritten.get(el);
+  if (prev === html) return;
+  el.innerHTML = html;
+  lastWritten.set(el, html);
+}
+
 /**
  * Update top bar + resource bar in place (no remount) so background polls
  * do not flicker or jump layout.
@@ -48,7 +58,7 @@ export function patchLiveChrome(
         ? ` · income ×${PRODUCTION_MULT} (test)`
         : "";
     const coordLink = `<a href="/galaxy?galaxy=${planet.coords.galaxy}&amp;system=${planet.coords.system}" class="coord-link" data-galaxy-coords="${fmtCoords(planet.coords)}">${fmtCoords(planet.coords)}</a>`;
-    coords.innerHTML = `${escapeHtml(planet.name)}${planet.kind === "moon" ? " · Moon" : ""}${planet.flags?.mini ? " · Mini" : ""} · ${coordLink} · ${escapeHtml(universe.name)} @ ${universe.speed}×${income}`;
+    writeIfChanged(coords, `${escapeHtml(planet.name)}${planet.kind === "moon" ? " · Moon" : ""}${planet.flags?.mini ? " · Mini" : ""} · ${coordLink} · ${escapeHtml(universe.name)} @ ${universe.speed}×${income}`;
   }
 
   const select = root.querySelector<HTMLSelectElement>('[data-testid="planet-dropdown"]');
@@ -222,7 +232,7 @@ export function patchLiveChrome(
     );
     if (!chip) continue;
     const nameEl = chip.querySelector(".planet-chip-name");
-    if (nameEl) nameEl.innerHTML = planetChipNameHtml(p);
+    if (nameEl) writeIfChanged(nameEl, planetChipNameHtml(p));
     const statusEl = chip.querySelector<HTMLElement>("[data-planet-status]");
     if (statusEl) {
       statusEl.innerHTML = planetStatusInnerHtml(p, view.hostileInbound ?? [], view.now);

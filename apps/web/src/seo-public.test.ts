@@ -40,3 +40,10 @@ test("sitemap.xml lists the public pages", () => {
   assert.match(xml, /<loc>https:\/\/thestarhold\.com\/credits<\/loc>/);
   assert.doesNotMatch(xml, /<loc>[^<]*\/api\//);
 });
+
+test("index.html has no Google Fonts links", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.doesNotMatch(html, /fonts\.googleapis\.com/);
+  assert.doesNotMatch(html, /fonts\.gstatic\.com/);
+});
+

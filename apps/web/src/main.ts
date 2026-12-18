@@ -11,6 +11,7 @@ import type {
 } from "@starhold/game";
 import { renderApp } from "./ui/render";
 import "./ui/styles.css";
+import "./ui/styles-fonts.css";
 import {
   SESSION_KEY,
   clearFlash,
