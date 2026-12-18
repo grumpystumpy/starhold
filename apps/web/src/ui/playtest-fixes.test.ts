@@ -844,3 +844,55 @@ describe("affordable in on build rows", () => {
     assert.doesNotMatch(full, /Affordable in/);
   });
 });
+
+function cssMediaBlock(css: string, header: RegExp): string {
+  const match = header.exec(css);
+  assert.ok(match, `missing ${header}`);
+  const open = match.index + match[0].length - 1;
+  assert.equal(css[open], "{");
+  let depth = 0;
+  for (let i = open; i < css.length; i++) {
+    if (css[i] === "{") depth += 1;
+    else if (css[i] === "}") {
+      depth -= 1;
+      if (depth === 0) return css.slice(match.index, i + 1);
+    }
+  }
+  assert.fail(`unclosed ${header}`);
+}
+
+describe("visual polish stylesheet", () => {
+  it("imports styles-polish.css as the first line of styles-base.css", async () => {
+    const css = await readFile(new URL("./styles-base.css", import.meta.url), "utf8");
+    assert.equal(css.startsWith('@import "./styles-polish.css";\n'), true);
+  });
+
+  it("defines the page-enter animation and turns it off for reduced motion", async () => {
+    const css = await readFile(new URL("./styles-polish.css", import.meta.url), "utf8");
+    assert.match(css, /@keyframes\s+polish-page-enter\b/);
+    assert.match(css, /#page-main\s*\{[^}]*animation:\s*polish-page-enter\s+150ms\s+var\(--ease-standard\)/);
+    const reduced = cssMediaBlock(css, /@media\s*\(\s*prefers-reduced-motion:\s*reduce\s*\)\s*\{/);
+    assert.match(reduced, /#page-main/);
+    assert.match(reduced, /animation:\s*none/);
+    assert.match(reduced, /transition:\s*none/);
+  });
+
+  it("keeps the phone Galaxy compaction inside a max-width 639px block", async () => {
+    const css = await readFile(new URL("./styles-polish.css", import.meta.url), "utf8");
+    const phone = cssMediaBlock(css, /@media\s*\(\s*max-width:\s*639px\s*\)\s*\{/);
+    assert.match(phone, /\[data-testid="galaxy-panel"\]/);
+    assert.match(phone, /\[data-testid="galaxy-slots"\]/);
+    assert.match(phone, /\.resource-bar/);
+    assert.match(phone, /\.pirate-boss-card/);
+    assert.match(phone, /#galaxy-jump/);
+  });
+
+  it("does not hide resource values, the daily claim, Galaxy slots, or Galaxy controls", async () => {
+    const css = await readFile(new URL("./styles-polish.css", import.meta.url), "utf8");
+    assert.doesNotMatch(css, /display\s*:\s*none/);
+    assert.doesNotMatch(css, /visibility\s*:\s*hidden/);
+    assert.match(css, /\.claim-daily/);
+    assert.match(css, /\[data-testid="galaxy-slots"\]/);
+    assert.match(css, /\[data-testid="galaxy-jump-go"\]/);
+  });
+});

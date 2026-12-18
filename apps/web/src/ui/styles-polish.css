@@ -1,0 +1,485 @@
+/* Visual polish. Loaded before the other sheets, so rules use #app (or an
+   extra attribute) to win. Ideas: phone Galaxy fold, gold only on the main
+   action, deeper panel light, art glow, 150ms page enter. */
+
+/* --- Idea 6: quiet secondary buttons. Gold is reapplied below. --- */
+#app button {
+  color: var(--text);
+  background: linear-gradient(180deg, #2c4a64, #1a3148);
+  border: 1px solid #b7d0e2;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), var(--elev-row);
+}
+
+/* Main action per view. Each selector is one primary control. */
+#app button[data-testid^="upgrade-"],
+#app button[data-testid^="build-"],
+#app button[data-testid^="research-btn-"],
+#app button[data-testid="fleet-next"],
+#app button[data-testid="launch-fleet"],
+#app button[data-testid="galaxy-jump-go"],
+#app button[data-testid="galaxy-raid-boss"],
+#app button[data-testid^="claim-goal-"],
+#app button[data-testid^="onboarding-claim-"],
+#app button[data-testid="join-btn"],
+#app button[data-testid="claim-btn"],
+#app button[data-testid="auth-login-btn"],
+#app button[data-testid="auth-signup-btn"],
+#app button[data-testid="whats-new-dismiss"],
+#app button[data-testid^="activate-officer-"],
+#app button[data-testid^="raise-officer-"],
+#app button[data-testid^="unlock-skill-"],
+#app button[data-testid^="buy-item-"],
+#app button[data-testid="merchant-trade"],
+#app button[data-testid="trade-buy-resources"],
+#app button[data-testid="market-post"],
+#app button[data-testid="market-accept"],
+#app button[data-testid="commander-mail-send"],
+#app button[data-testid="alliance-create-btn"],
+#app button[data-testid="alliance-chat-send"],
+#app button[data-testid="security-password-submit"],
+#app button[data-testid="security-recovery-generate"],
+#app button[data-testid="recover-submit"],
+#app button[data-testid="email-reset-request-submit"],
+#app button[data-testid="password-reset-submit"],
+#app button[data-testid^="fleet-save-"]:not([data-testid^="fleet-save-dismiss-"]) {
+  color: #1a1208;
+  background: linear-gradient(180deg, #efc07a, var(--accent));
+  border: 1px solid var(--accent-dim);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), var(--elev-row);
+}
+
+/* Text, nav, and chip buttons keep their existing quiet look. */
+#app button.ghost,
+#app button.nav-link,
+#app button.phone-nav-link,
+#app button.commander-name,
+#app button.galaxy-favorite-star,
+#app button.galaxy-marker-pin,
+#app button.galaxy-intel-dot,
+#app button.planet-rename-pencil,
+#app button.password-toggle,
+#app button.flash-dismiss,
+#app button.battle-round-tab,
+#app .battle-replay-controls button {
+  background: transparent;
+  color: var(--text);
+  border-color: var(--line);
+  box-shadow: none;
+}
+
+#app button.commander-name {
+  border: 0;
+  color: var(--accent);
+}
+
+#app button.password-toggle,
+#app button.planet-rename-pencil {
+  border: 0;
+  color: var(--text);
+}
+
+#app button.galaxy-favorite-star {
+  color: var(--muted);
+  border-color: var(--line);
+}
+
+#app button.galaxy-favorite-star.is-on {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 18%, transparent);
+  border-color: var(--warn);
+}
+
+#app button.galaxy-marker-pin {
+  color: var(--accent);
+  background: transparent;
+  border-color: var(--accent);
+}
+
+#app button.galaxy-intel-dot {
+  color: var(--crystal, #7ec8e3);
+  background: transparent;
+  border-color: var(--crystal, #7ec8e3);
+}
+
+#app button.galaxy-debris-badge {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  box-shadow: none;
+}
+
+#app button.nav-link,
+#app button.phone-nav-link {
+  border: none;
+  font-weight: 600;
+}
+
+#app .side-nav button.nav-link {
+  border: none;
+  border-left: 3px solid transparent;
+  font-weight: 500;
+  text-align: left;
+}
+
+#app .side-nav button.nav-link:hover:not(:disabled),
+#app .phone-more-sheet button.nav-link:hover:not(:disabled) {
+  filter: none;
+  background: color-mix(in srgb, var(--bg2) 80%, transparent);
+  color: var(--accent);
+}
+
+#app .side-nav button.nav-link.active,
+#app .side-nav button.nav-link[aria-pressed="true"],
+#app .phone-more-sheet button.nav-link.active,
+#app button.phone-nav-link.active {
+  background: transparent;
+  color: var(--accent);
+  box-shadow: none;
+}
+
+#app .side-nav button.nav-link.active,
+#app .side-nav button.nav-link[aria-pressed="true"] {
+  border-left-color: var(--accent);
+  background: color-mix(in srgb, var(--bg2) 90%, transparent);
+  font-weight: 600;
+}
+
+#app button.phone-more-backdrop {
+  border: 0;
+  background: color-mix(in srgb, #000 55%, transparent);
+  color: transparent;
+  box-shadow: none;
+}
+
+#app button.planet-chip {
+  background: var(--bg0);
+  color: var(--text);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  font-weight: 500;
+}
+
+#app button.planet-chip.active {
+  outline: 1px solid var(--accent);
+  border-color: var(--accent-dim);
+}
+
+#app button.planet-chip:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+
+#app button.idle-pause {
+  color: var(--text);
+  background: color-mix(in srgb, var(--bg2) 86%, var(--accent, #8fd));
+  border: 1px solid color-mix(in srgb, var(--muted) 55%, transparent);
+  box-shadow: none;
+}
+
+#app button.flash-dismiss {
+  color: inherit;
+  border-color: color-mix(in srgb, currentColor 35%, var(--line));
+}
+
+#app button.shop-tab[aria-selected="true"],
+#app button.inbox-filter[aria-pressed="true"],
+#app button.battle-round-tab.is-active,
+#app .battle-replay-controls button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: transparent;
+  box-shadow: none;
+}
+
+#app button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: var(--focus-ring);
+}
+
+/* --- Idea 7: deeper soft light, plus a glow that follows art alpha. --- */
+#app .panel,
+#app .join-panel,
+#app .galaxy-system-bar {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 1px 2px rgba(0, 0, 0, 0.34),
+    0 16px 36px rgba(4, 10, 18, 0.46);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.05), transparent 42%);
+}
+
+#app .item,
+#app .roster li,
+#app .highscores li,
+#app .res {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 8px 18px rgba(4, 10, 18, 0.28);
+}
+
+#app .galaxy-slots > li {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 3px 0 0 var(--line),
+    0 8px 20px rgba(4, 10, 18, 0.32);
+}
+
+#app .galaxy-slots > li.galaxy-slot-own {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 3px 0 0 var(--ok),
+    0 8px 20px rgba(4, 10, 18, 0.32);
+}
+
+#app .galaxy-slots > li.galaxy-slot-occupied {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 3px 0 0 var(--crystal),
+    0 8px 20px rgba(4, 10, 18, 0.32);
+}
+
+#app .galaxy-slots > li.galaxy-slot-empty {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 3px 0 0 var(--line),
+    0 8px 20px rgba(4, 10, 18, 0.32);
+}
+
+#app .galaxy-slots > li.galaxy-slot-inactive {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 3px 0 0 var(--warn),
+    0 8px 20px rgba(4, 10, 18, 0.32);
+}
+
+#app .galaxy-slots > li.galaxy-slot-long-inactive {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    inset 3px 0 0 var(--bad),
+    0 8px 20px rgba(4, 10, 18, 0.32);
+}
+
+#app .galaxy-slots > li.galaxy-slot-marked {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 3px 0 0 var(--accent),
+    0 8px 20px rgba(4, 10, 18, 0.32);
+}
+
+#app .thumb,
+#app .planet-disc,
+#app .thumb-hero,
+#app .planet-chip .thumb {
+  filter:
+    drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45))
+    drop-shadow(0 0 4px rgba(150, 206, 232, 0.42));
+}
+
+/* --- Idea 8: one enter on a new #page-main. Polls reuse the node. --- */
+@keyframes polish-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+#page-main {
+  animation: polish-page-enter 150ms var(--ease-standard) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #page-main {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* --- Idea 2: phone Galaxy fold. Spacing and order only. --- */
+@media (max-width: 639px) {
+  #app:has([data-testid="galaxy-panel"]) {
+    padding: 0.12rem 0.4rem 0.2rem;
+  }
+
+  #app:has([data-testid="galaxy-panel"]) .game-shell {
+    gap: 0.1rem;
+  }
+
+  #app:has([data-testid="galaxy-panel"]) .shell-top.topbar {
+    gap: 0.04rem 0.25rem;
+  }
+
+  #app:has([data-testid="galaxy-panel"]) .brand {
+    font-size: 0.95rem;
+    line-height: 1.05;
+  }
+
+  #app:has([data-testid="galaxy-panel"]) .topbar-newbie-badge {
+    font-size: 0.62rem;
+    line-height: 1.15;
+    padding: 0.02rem 0.3rem;
+  }
+
+  #app:has([data-testid="galaxy-panel"]) .resource-bar {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.1rem;
+  }
+
+  #app:has([data-testid="galaxy-panel"]) .resource-bar .res {
+    grid-column: span 2;
+    min-width: 0;
+    padding: 0.1rem 0.28rem;
+  }
+
+  #app:has([data-testid="galaxy-panel"]) .resource-bar .res-head {
+    margin-bottom: 0;
+  }
+
+  #app:has([data-testid="galaxy-panel"]) .resource-bar .res .label {
+    font-size: 0.6rem;
+    letter-spacing: 0.01em;
+  }
+
+  #app:has([data-testid="galaxy-panel"]) .resource-bar .res .value {
+    font-size: 0.88rem;
+    line-height: 1.15;
+  }
+
+  #app:has([data-testid="galaxy-panel"]) .resource-bar .res .sub {
+    font-size: 0.66rem;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+
+  #app:has([data-testid="galaxy-panel"]) .resource-bar .res.energy,
+  #app:has([data-testid="galaxy-panel"]) .resource-bar .res.starshards {
+    grid-column: span 3;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.04rem 0.3rem;
+  }
+
+  #app:has([data-testid="galaxy-panel"]) .resource-bar .claim-daily {
+    margin: 0 0 0 auto;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.2rem 0.55rem;
+  }
+
+  #app:has([data-testid="galaxy-panel"]) .pirate-boss-card {
+    margin: 0;
+    padding: 0.12rem 0.35rem;
+    gap: 0.08rem 0.35rem;
+  }
+
+  #app:has([data-testid="galaxy-panel"]) .pirate-boss-card p {
+    font-size: 0.72rem;
+    line-height: 1.2;
+  }
+
+  #app:has([data-testid="galaxy-panel"]) .pirate-boss-card button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  #app [data-testid="galaxy-panel"] {
+    display: flex;
+    flex-direction: column;
+    gap: 0.12rem;
+    padding: 0.2rem 0.4rem 0.28rem;
+  }
+
+  #app [data-testid="galaxy-panel"] > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  #app [data-testid="galaxy-panel"] > h2 {
+    margin: 0;
+    font-size: 0.8rem;
+    line-height: 1.15;
+  }
+
+  #app [data-testid="galaxy-panel"] > .hint,
+  #app [data-testid="galaxy-panel"] > .galaxy-favorites,
+  #app [data-testid="galaxy-panel"] > .galaxy-inactive-legend,
+  #app [data-testid="galaxy-panel"] > .galaxy-tactical-deck,
+  #app [data-testid="galaxy-panel"] > .galaxy-alliance-tools {
+    order: 1;
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+
+  #app .galaxy-system-bar {
+    margin: 0;
+    padding: 0.16rem 0.28rem;
+    gap: 0.1rem;
+  }
+
+  #app .galaxy-nav {
+    gap: 0.1rem;
+  }
+
+  #app .galaxy-nav-row {
+    gap: 0.2rem;
+  }
+
+  #app .galaxy-nav-row-coords {
+    padding: 0.12rem 0.28rem;
+  }
+
+  #app #galaxy-jump {
+    font-size: 16px;
+    max-width: 100%;
+  }
+
+  #app .galaxy-nav button[data-testid="galaxy-jump-go"],
+  #app .galaxy-nav button[data-testid="galaxy-prev"],
+  #app .galaxy-nav button[data-testid="galaxy-next"],
+  #app .galaxy-nav button[data-testid="galaxy-galaxy-prev"],
+  #app .galaxy-nav button[data-testid="galaxy-galaxy-next"],
+  #app button.galaxy-favorite-star,
+  #app .galaxy-actions button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  #app .system-summary-chips {
+    gap: 0.08rem 0.22rem;
+  }
+
+  #app .galaxy-system-bar .chip {
+    padding: 0.02rem 0.28rem;
+    font-size: 0.64rem;
+    line-height: 1.2;
+  }
+
+  #app .galaxy-actions {
+    margin: 0;
+    gap: 0.22rem;
+  }
+
+  #app .galaxy-slots {
+    gap: 0.22rem;
+  }
+
+  #app .galaxy-slots > li,
+  #app [data-testid="galaxy-slots"] > li {
+    padding: 0.24rem 0.36rem;
+  }
+
+  /* Don't force the action cluster onto its own row when it fits beside the planet. */
+  #app .galaxy-slot-main {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  #app .galaxy-slots > li > .galaxy-slot-side {
+    flex: 0 1 auto;
+    width: auto;
+    max-width: 100%;
+  }
+}
