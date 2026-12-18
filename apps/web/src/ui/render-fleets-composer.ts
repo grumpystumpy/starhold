@@ -798,7 +798,7 @@ export function fleetComposer(
       </label>
       <label>
         Coordinates
-        <input id="fleet-target-coords" class="fleet-target-coords" data-testid="fleet-target-coords" type="text" inputmode="decimal" placeholder="g:s:p" autocomplete="off" value="${escapeAttr(typedRaw)}" ${launchBlocked ? "disabled" : ""} />
+        <input id="fleet-target-coords" class="fleet-target-coords" data-testid="fleet-target-coords" type="text" inputmode="text" placeholder="g:s:p" autocomplete="off" value="${escapeAttr(typedRaw)}" ${launchBlocked ? "disabled" : ""} />
       </label>
       </div>
       <p class="hint" data-testid="fleet-target-coords-error">${escapeHtml(coordsError)}</p>
