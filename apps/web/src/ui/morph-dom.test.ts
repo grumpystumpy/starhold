@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, describe, it } from "node:test";
 import type { PlayerView } from "@starhold/game";
+import { messagesPageHtml } from "./render-messages";
 import { installMorphTestDom, uninstallMorphTestDom, type DomNode } from "./morph-dom-test-dom";
 
 installMorphTestDom();
@@ -191,6 +192,107 @@ describe("colony rename morph", () => {
       "rename-box",
     );
     assert.equal(host.querySelector<HTMLInputElement>("#rename-class-input")?.value, "Typed Colony");
+    host.remove();
+  });
+});
+
+function badgeCount(row: Element | null, testId: string): number {
+  return row?.querySelectorAll(`[data-testid="${testId}"]`).length ?? -1;
+}
+
+function badgeText(row: Element | null, testId: string): string {
+  return row?.querySelector(`[data-testid="${testId}"]`)?.firstChild?.textContent ?? "";
+}
+
+describe("message badge morph", () => {
+  it("keeps a single matching label and a distinct pair across a second paint", async () => {
+    const { morphHtml } = await import("./morph-dom");
+    const view = {
+      now: 1_700_000_000_000,
+      player: {
+        id: "p1",
+        name: "Alpha",
+        eventLog: [
+          {
+            id: "evt2",
+            kind: "fleetReturn",
+            createdAt: 410,
+            readAt: null,
+            title: "Fleet returned",
+            body: "Returned",
+          },
+        ],
+      },
+      planet: { id: "pl1" },
+      reports: [
+        {
+          id: "c1",
+          at: 100,
+          missionId: "m1",
+          attackerPlayerId: "p1",
+          defenderPlayerId: "p2",
+          attackerName: "Alpha",
+          defenderName: "Bravo",
+          targetCoords: { galaxy: 1, system: 22, slot: 8 },
+          attackerBefore: {},
+          attackerAfter: {},
+          defenderBefore: {},
+          defenderAfter: {},
+          defensesBefore: {},
+          defensesAfter: {},
+          loot: { metal: 0, crystal: 0, deuterium: 0 },
+          debrisCreated: { metal: 0, crystal: 0, deuterium: 0 },
+          outcome: "attacker_win",
+          rounds: 1,
+          summary: "Raid won",
+        },
+      ],
+      spyReports: [],
+      expeditionReports: [
+        {
+          id: "e1",
+          at: 300,
+          missionId: "m3",
+          playerId: "p1",
+          targetCoords: { galaxy: 1, system: 1, slot: 16 },
+          kind: "resources",
+          cargoGained: { metal: 10, crystal: 0, deuterium: 0 },
+          shipsDelta: {},
+          summary: "Expedition report",
+        },
+      ],
+    } as unknown as PlayerView;
+    const html = messagesPageHtml(view, { filter: "all" });
+    const host = document.createElement("main");
+    document.body.append(host);
+    host.innerHTML = html;
+
+    const assertBadges = () => {
+      const combat = host.querySelector("#msg-combat-c1");
+      assert.equal(combat?.getAttribute("data-kind"), "combat");
+      assert.equal(combat?.getAttribute("data-bucket"), "combat");
+      assert.equal(badgeCount(combat, "message-category"), 1);
+      assert.equal(badgeCount(combat, "message-kind"), 0);
+      assert.equal(badgeText(combat, "message-category"), "Combat");
+      const expedition = host.querySelector("#msg-expedition-e1");
+      assert.equal(expedition?.getAttribute("data-kind"), "expedition");
+      assert.equal(expedition?.getAttribute("data-bucket"), "combat");
+      assert.equal(badgeCount(expedition, "message-category"), 1);
+      assert.equal(badgeCount(expedition, "message-kind"), 1);
+      assert.equal(badgeText(expedition, "message-category"), "Combat");
+      assert.equal(badgeText(expedition, "message-kind"), "Expedition");
+      const fleet = host.querySelector("#msg-fleetReturn-evt2");
+      assert.equal(fleet?.getAttribute("data-bucket"), "alerts");
+      assert.equal(badgeCount(fleet, "message-category"), 1);
+      assert.equal(badgeCount(fleet, "message-kind"), 1);
+      assert.equal(badgeText(fleet, "message-category"), "Alerts");
+      assert.equal(badgeText(fleet, "message-kind"), "Fleet");
+    };
+
+    morphHtml(host, html);
+    assertBadges();
+    morphHtml(host, messagesPageHtml(view, { filter: "all" }));
+    assertBadges();
     host.remove();
   });
 });

@@ -225,6 +225,15 @@ export function categoryLabel(bucket: "combat" | "spy" | "alerts"): string {
   }
 }
 
+function messageBadgesHtml(kind: InboxKind): string {
+  const bucket = inboxBucket(kind);
+  const category = categoryLabel(bucket);
+  const specific = kindLabel(kind);
+  const categoryBadge = `<span class="message-category message-category-${escapeAttr(bucket)}" data-testid="message-category">${escapeHtml(category)}</span>`;
+  if (category.toLowerCase() === specific.toLowerCase()) return categoryBadge;
+  return `${categoryBadge}<span class="message-kind" data-testid="message-kind">${escapeHtml(specific)}</span>`;
+}
+
 export function inboxBucket(kind: InboxKind): "combat" | "spy" | "alerts" {
   switch (kind) {
     case "combat":
@@ -1089,10 +1098,7 @@ export function messagesPageHtml(
             const bucket = inboxBucket(item.kind);
             return `<li class="message-row${item.unread ? " message-unread" : ""}${combatClasses}" id="msg-${escapeAttr(item.kind)}-${escapeAttr(item.id)}" data-testid="message-${escapeAttr(item.kind)}-${escapeAttr(item.id)}" data-kind="${escapeAttr(item.kind)}" data-bucket="${bucket}"${combatAttr}${item.unread ? ' data-unread="1"' : ""}>
               <div class="message-head">
-                <span class="message-badges">
-                  <span class="message-category message-category-${escapeAttr(bucket)}" data-testid="message-category">${escapeHtml(categoryLabel(bucket))}</span>
-                  <span class="message-kind" data-testid="message-kind">${escapeHtml(kindLabel(item.kind))}</span>
-                </span>
+                <span class="message-badges">${messageBadgesHtml(item.kind)}</span>
                 <time class="message-when meta" datetime="${escapeAttr(new Date(item.at).toISOString())}">${escapeHtml(fmtWhen(item.at))}</time>
               </div>
               ${title}

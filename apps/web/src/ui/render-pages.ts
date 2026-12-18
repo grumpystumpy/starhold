@@ -405,6 +405,15 @@ function viewClassMods(view: PlayerView) {
   };
 }
 
+function shipyardClassHint(view: PlayerView): string {
+  if ((view.player.playerClass?.classId ?? null) != null) return "";
+  const href = hrefForPage("overview", {
+    playerId: view.player.id,
+    planetId: view.planet.id,
+  });
+  return `<a class="coord-link" href="${escapeAttr(href)}" data-testid="shipyard-need-class" data-nav="overview" style="display:inline-flex;align-items:center;min-height:44px">Choose a class on Overview to unlock class-exclusive hulls.</a>`;
+}
+
 export function shipyardPage(view: PlayerView, busy: boolean): string {
   const { planet, now } = view;
   const classId = view.player.playerClass?.classId ?? null;
@@ -416,11 +425,7 @@ export function shipyardPage(view: PlayerView, busy: boolean): string {
   return `
     <section class="panel" data-testid="hull-bay-panel">
       <h2>Shipyard</h2>
-      ${
-        classId == null
-          ? `<p class="hint" data-testid="shipyard-need-class">Choose a class on Overview to unlock class-exclusive hulls.</p>`
-          : ""
-      }
+      ${shipyardClassHint(view)}
       ${buildable.map((id) => shipRow(id, planet, busy, mods.shipCostMult, mods.shipTimeMult, view.universe.speed, view.player.research, { productionPerHour: view.economy?.productionPerHour, storage: view.economy?.storage, now })).join("")}
       ${
         shipQueueHtml(planet, now) ||
