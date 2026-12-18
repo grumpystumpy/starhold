@@ -72,6 +72,20 @@ export function renderApp(
   },
   _handlers: UiHandlers,
 ): void {
+  if (session.saveProgressOpen && state.view && !session.account) {
+    closeCommanderDossier();
+    closeQuickJump();
+    stopEventsCountdown();
+    syncBackdrop(false, state.activePage);
+    renderJoin(root, {
+      ...state,
+      returnToGame: true,
+      claimablePlayerId: state.claimablePlayerId ?? state.view.player.id,
+    });
+    finishPwaChrome();
+    return;
+  }
+
   if (!state.view) {
     forgetSoundBaseline();
     closeCommanderDossier();

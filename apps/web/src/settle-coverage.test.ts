@@ -16,11 +16,13 @@ const nonPostActions = new Set([
 // These call another covered POST action that settles.
 const delegatingActions = new Map([["doGalaxySpy", "doLaunchFleet"]]);
 
-// These POSTs create credentials or sessions; recovery is the user retrying.
+// These POSTs create or end credentials or sessions; recovery is the user retrying.
+// doLogout must not settle a failed request as success: the player stays signed in.
 const postRecoveryExemptActions = new Set([
   "doJoin",
   "doLogin",
   "doSignup",
+  "doLogout",
   "doChangePassword",
   "doRevokeOtherSessions",
   "doGenerateRecoveryCodes",
@@ -214,6 +216,12 @@ describe("settleMutation coverage for exported POST actions", () => {
         session.account = { id: "account-1", email: "a@example.com", playerId: "p1" };
         session.view = playerView();
         return actions.doCopyInvite();
+      },
+      doLogout: () => {
+        session.account = { id: "account-1", email: "a@example.com", playerId: "p1" };
+        session.view = playerView();
+        session.busy = false;
+        return actions.doLogout();
       },
     };
     assert.deepEqual(

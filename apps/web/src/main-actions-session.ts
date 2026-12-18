@@ -23,6 +23,7 @@ import {
   joinGame,
   createInviteLink,
   loginAccount,
+  logoutAccount,
   recoverAccount,
   relocateMiniFortress,
   abandonColony,
@@ -653,6 +654,11 @@ setAfterPlayerMutation(() => {
 export async function doJoin(name: string): Promise<void> {
   const trimmed = name.trim();
   session.joinDraft = name;
+  if (session.saveProgressOpen && !session.account) {
+    setFlash("error", "Sign up or log in to keep this commander.");
+    schedulePaint();
+    return;
+  }
   if (!trimmed) {
     setFlash("error", "Commander name is required.");
     schedulePaint();
@@ -736,6 +742,9 @@ async function applyAuthSuccess(opts: {
   view?: Awaited<ReturnType<typeof fetchState>> | null;
   notice: string;
 }): Promise<void> {
+  session.saveProgressOpen = false;
+  bumpInFlightRefresh();
+  stopPolling();
   session.account = opts.account;
   session.passwordDraft = "";
   let view = opts.view ?? null;
@@ -782,8 +791,92 @@ async function applyAuthSuccess(opts: {
   }
   const guest = localStorage.getItem(SESSION_KEY);
   session.claimablePlayerId = guest;
+  session.view = null;
   if (opts.account.email) session.emailDraft = opts.account.email;
   setFlash("notice", opts.notice);
+}
+
+export function openSaveProgress(): void {
+  if (session.account || !session.view) return;
+  const playerId = session.view.player.id;
+  session.claimablePlayerId = playerId;
+  try {
+    localStorage.setItem(SESSION_KEY, playerId);
+  } catch {
+    /* Sign-up still reads session.view.player.id while this screen is open. */
+  }
+  session.saveProgressOpen = true;
+  session.phoneMoreOpen = false;
+  schedulePaint();
+}
+
+export function backToGuestGame(): void {
+  if (!session.saveProgressOpen) return;
+  session.saveProgressOpen = false;
+  schedulePaint();
+}
+
+export async function doLogout(): Promise<void> {
+  if (!session.account || session.busy) return;
+  session.busy = true;
+  clearFlash();
+  schedulePaint();
+  try {
+    await logoutAccount();
+  } catch (err) {
+    const message = authFlashMessage(err, "Could not log out.");
+    setFlash("error", `${message} You are still signed in.`);
+    session.busy = false;
+    schedulePaint();
+    return;
+  }
+  bumpInFlightRefresh();
+  stopPolling();
+  session.account = null;
+  session.view = null;
+  session.claimablePlayerId = null;
+  session.security = null;
+  session.securityFor = null;
+  session.recoveryCodes = null;
+  session.accountMenu = null;
+  session.saveProgressOpen = false;
+  session.phoneMoreOpen = false;
+  session.inviteShareUrl = null;
+  let storageCleared = false;
+  try {
+    localStorage.removeItem(SESSION_KEY);
+    storageCleared = true;
+  } catch {
+    storageCleared = false;
+  }
+  try {
+    syncSessionUrl({ replace: true });
+  } catch {
+    /* No location in some tests. The in-memory session is still cleared. */
+  }
+  if (storageCleared) setFlash("notice", "Logged out.");
+  else {
+    setFlash(
+      "error",
+      "Logged out on the server, but this browser kept the commander id. Clear site data before you reload.",
+    );
+  }
+  session.busy = false;
+  schedulePaint();
+}
+
+/** Cookie owns this commander: show Log out after a reload that used ?playerId=. */
+export async function adoptAccountForPlayer(playerId: string): Promise<void> {
+  if (!playerId || session.account) return;
+  try {
+    const me = await fetchAuthMe();
+    if (!me.account || me.account.playerId !== playerId) return;
+    session.account = me.account;
+    session.claimablePlayerId = null;
+    schedulePaint();
+  } catch {
+    /* A missing or stale cookie leaves the resumed commander as a guest. */
+  }
 }
 
 export async function doSignup(

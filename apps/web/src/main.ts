@@ -40,6 +40,7 @@ import {
   doSelectPlanet,
   doUpgrade,
   resumeFromCookie,
+  adoptAccountForPlayer,
   scheduleReconnect,
   IDLE_PAUSE_MS,
   POLL_INTERVAL_MS,
@@ -262,6 +263,7 @@ async function boot(): Promise<void> {
     if (outcome === "ok") {
       stripJoinParams();
       syncSessionUrl({ replace: true });
+      await adoptAccountForPlayer(playerIdParam);
       return;
     }
     if (outcome === "retry") return;
@@ -280,6 +282,9 @@ async function boot(): Promise<void> {
   if (!saved) return;
   session.claimablePlayerId = saved;
   const outcome = await resumePlayer(saved, planetParam);
+  if (outcome === "ok") {
+    await adoptAccountForPlayer(saved);
+  }
   if (outcome === "logout") {
     // Stay on join; session was stale.
   }
