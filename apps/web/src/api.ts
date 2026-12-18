@@ -210,6 +210,20 @@ export function invalidateCachedState(): void {
   for (const entry of stateCache.values()) entry.etag = null;
 }
 
+/**
+ * Read-only peek at a cached view without triggering a fetch.
+ * Returns the view even if ETag was cleared (for SWR display).
+ */
+export function peekCachedState(
+  playerId: string,
+  galaxy?: number,
+  system?: number,
+  scanners = false,
+): PlayerView | null {
+  const key = stateCacheKey(playerId, galaxy, system, scanners);
+  return stateCache.get(key)?.view ?? null;
+}
+
 function stateCacheKey(
   playerId: string,
   galaxy?: number,

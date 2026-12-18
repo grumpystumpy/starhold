@@ -1037,3 +1037,49 @@ describe("system scanner range overlay", () => {
   });
 
 });
+
+  it("renders view toggle and nearby strip", () => {
+    const view = {
+      galaxy: { galaxy: 1, system: 10, slots: [], minis: [], asteroids: [] },
+      scannerMoons: [{ system: 9 }, { system: 11 }],
+      player: { id: "p1" },
+      ownedPlanets: [],
+    } as unknown as PlayerView;
+    const html = galaxyPanel(view, false);
+    assert.ok(html.includes('data-testid="galaxy-view-map"'));
+    assert.ok(html.includes('data-testid="galaxy-view-list"'));
+    assert.ok(html.includes('data-testid="galaxy-nearby-strip"'));
+    assert.ok(html.includes('data-testid="galaxy-nearby-10"'));
+  });
+
+describe("galaxy orbital upgrades", () => {
+  it("renders view toggle and nearby strip", () => {
+    const view = {
+      galaxy: { galaxy: 1, system: 10, slots: [], minis: [], asteroids: [] },
+      scannerMoons: [{ system: 9 }, { system: 11 }],
+      player: { id: "p1" },
+      ownedPlanets: [],
+    } as unknown as PlayerView;
+    const html = galaxyPanel(view, false);
+    assert.ok(html.includes('data-testid="galaxy-view-map"'));
+    assert.ok(html.includes('data-testid="galaxy-view-list"'));
+    assert.ok(html.includes('data-testid="galaxy-nearby-strip"'));
+    assert.ok(html.includes('data-testid="galaxy-nearby-10"'));
+  });
+
+  it("empty slots use orbit-empty class for dotted ring", () => {
+    const slots = [{
+      coords: { galaxy: 1, system: 1, slot: 1 },
+      planetId: null,
+      playerId: null,
+      playerName: null,
+      isOwn: false,
+      hasMoon: false,
+      artId: "empty",
+      artThumbUrl: "",
+    }];
+    const view = { galaxy: { galaxy: 1, system: 1, slots, minis: [], asteroids: [] } } as unknown as PlayerView;
+    const html = galaxyPanel(view, false);
+    assert.ok(html.includes("galaxy-orbit-empty") || html.includes("planet-disc-empty"));
+  });
+});

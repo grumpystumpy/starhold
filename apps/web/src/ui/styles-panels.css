@@ -2730,3 +2730,52 @@ code {
     display: none;
   }
 }
+
+/* Galaxy orbital map and view toggle */
+.galaxy-view-toggle {
+  display: flex;
+  gap: 4px;
+  margin: 4px 0;
+}
+.galaxy-view-toggle button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 12px;
+}
+.galaxy-nearby-strip {
+  display: flex;
+  overflow-x: auto;
+  gap: 4px;
+  padding: 4px 0;
+  scrollbar-width: thin;
+}
+.galaxy-nearby-item {
+  min-width: 44px;
+  min-height: 44px;
+  flex-shrink: 0;
+}
+.galaxy-nearby-item.is-current {
+  font-weight: bold;
+  outline: 2px solid currentColor;
+}
+.galaxy-nearby-item.is-scanned::after {
+  content: " •";
+}
+.galaxy-orbit-empty {
+  border: 2px dashed currentColor;
+  border-radius: 50%;
+  background: transparent !important;
+}
+/* Basic orbital container (prototype) */
+.galaxy-orbital-map {
+  position: relative;
+  width: 100%;
+  height: 320px;
+  margin: 8px auto;
+}
+.galaxy-orbital-slot {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+}

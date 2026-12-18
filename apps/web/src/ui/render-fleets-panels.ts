@@ -582,6 +582,74 @@ function galaxyPinPopover(
   return `<div class="galaxy-pin-popover" id="galaxy-pin-popover-${slot}" data-testid="galaxy-pin-popover-${slot}" role="note">${bits.join("")}</div>`;
 }
 
+
+const GALAXY_VIEW_KEY = "starhold-galaxy-view";
+function loadGalaxyView(): "map" | "list" {
+  try {
+    const v = localStorage.getItem(GALAXY_VIEW_KEY);
+    return v === "map" ? "map" : "list";
+  } catch {
+    return "list";
+  }
+}
+function saveGalaxyView(view: "map" | "list"): void {
+  try {
+    localStorage.setItem(GALAXY_VIEW_KEY, view);
+  } catch {
+    /* private mode */
+  }
+}
+
+
+function nearbySystemsStripHtml(
+  galaxy: number,
+  system: number,
+  scannerMoons: readonly { system: number }[] | undefined,
+  busy: boolean,
+): string {
+  const MAP_SYSTEMS = 399;
+  const range = 3;
+  const systems: number[] = [];
+  for (let d = -range; d <= range; d++) {
+    let s = system + d;
+    if (s < 1) s += MAP_SYSTEMS;
+    if (s > MAP_SYSTEMS) s -= MAP_SYSTEMS;
+    systems.push(s);
+  }
+  const scannerSet = new Set((scannerMoons ?? []).map((m) => m.system));
+  const items = systems.map((s) => {
+    const current = s === system;
+    const scanned = scannerSet.has(s);
+    const cls = [
+      "galaxy-nearby-item",
+      current ? "is-current" : "",
+      scanned ? "is-scanned" : "",
+    ].filter(Boolean).join(" ");
+    return `<button type="button" class="${cls}" data-galaxy-jump="${galaxy}:${s}" data-testid="galaxy-nearby-${s}" aria-current="${current ? "true" : "false"}" ${busy ? "disabled" : ""}>${s}</button>`;
+  }).join("");
+  return `<div class="galaxy-nearby-strip" data-testid="galaxy-nearby-strip" role="navigation" aria-label="Nearby systems">${items}</div>`;
+}
+
+
+function orbitalMapHtml(
+  slots: readonly any[],
+  busy: boolean,
+): string {
+  // Prototype: 15 slots on two rings (inner 5, outer 10) or single for simplicity
+  // Positions computed in CSS via nth-child or inline style for now
+  const items = slots.map((s, i) => {
+    const angle = (i / 15) * 360;
+    const radius = 120; // px, adjusted for container
+    const x = 50 + Math.cos((angle * Math.PI) / 180) * (radius / 3.2);
+    const y = 50 + Math.sin((angle * Math.PI) / 180) * (radius / 3.2);
+    return `<div class="galaxy-orbital-slot" style="left:${x}%;top:${y}%" data-testid="galaxy-slot-${s.coords.slot}">
+      <!-- disc and marks would be rendered here; reuse existing for now -->
+      <span class="galaxy-slot-num">${s.coords.slot}</span>
+    </div>`;
+  }).join("");
+  return `<div class="galaxy-orbital-map" data-testid="galaxy-orbital-map" aria-label="Orbital system map">${items}</div>`;
+}
+
 export function galaxyPanel(
   view: PlayerView,
   busy: boolean,
@@ -674,7 +742,7 @@ export function galaxyPanel(
         src: s.artThumbUrl,
         artId: s.artId,
         size: 40,
-        className: s.planetId ? undefined : "planet-disc-empty",
+        className: s.planetId ? undefined : "planet-disc-empty galaxy-orbit-empty",
         testId: `galaxy-art-${s.coords.slot}`,
       });
       const moonDisc = s.hasMoon
@@ -792,6 +860,10 @@ export function galaxyPanel(
             <button type="button" data-galaxy-nav="prev" data-testid="galaxy-prev" ${busy ? "disabled" : ""}>◀ System</button>
             <button type="button" data-galaxy-nav="next" data-testid="galaxy-next" ${busy ? "disabled" : ""}>System ▶</button>
           </div>
+          <div class="galaxy-view-toggle" data-testid="galaxy-view-toggle">
+  <button type="button" data-galaxy-view="map" data-testid="galaxy-view-map" aria-pressed="false">Map</button>
+  <button type="button" data-galaxy-view="list" data-testid="galaxy-view-list" aria-pressed="true">List</button>
+</div>
           <div class="galaxy-nav-row galaxy-nav-row-coords" data-testid="galaxy-nav-row-coords">
             <form data-galaxy-jump-form><input id="galaxy-jump" data-testid="galaxy-jump" type="text" inputmode="text" enterkeyhint="go" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Galaxy and system" placeholder="x:xxx" /><button type="submit" data-testid="galaxy-jump-go">Go</button></form>
             <span data-testid="galaxy-label">${galaxy.galaxy}:${galaxy.system} / ${MAP_SYSTEMS}</span>
@@ -847,6 +919,7 @@ export function galaxyPanel(
           : "Send max uses the Expedition preset and fills free expedition slots from ships in orbit on the selected colony. "
       }Scan probes every foreign-owned planet and mini planet in this system.</p>
       ${markerTools}
+      ${nearbySystemsStripHtml(galaxy.galaxy, galaxy.system, view.scannerMoons, busy)}
       ${galaxyFavoritesListHtml(favorites, busy)}
       <p class="hint galaxy-inactive-legend" data-testid="galaxy-inactive-legend">${galaxyInactivityBadge("i", "galaxy-inactive-legend-i")} inactive 7+ days · ${galaxyInactivityBadge("I", "galaxy-inactive-legend-I")} inactive 28+ days</p>
       <ul class="roster galaxy-slots" data-testid="galaxy-slots">${rows}</ul>
