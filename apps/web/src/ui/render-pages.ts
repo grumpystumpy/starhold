@@ -70,11 +70,41 @@ import {
   shipQueueHtml,
 } from "./render-queues";
 import { hrefForPage } from "./router";
+import { schedulePaint } from "../session";
 import { infoTooltip } from "./render-tooltips";
-import { seasonsPage } from "./render-seasons";
 import { researchTreeMapHtml } from "./render-research-tree";
 import { researchPaySelectHtml } from "./research-pay";
-import { combatSimHtml } from "./render-combat-sim";
+
+
+let combatSimModule: typeof import("./render-combat-sim") | null = null;
+let combatSimLoading = false;
+async function ensureCombatSim(): Promise<typeof import("./render-combat-sim")> {
+  if (combatSimModule) return combatSimModule;
+  if (combatSimLoading) {
+    return new Promise((resolve) => {
+      const check = () => {
+        if (combatSimModule) resolve(combatSimModule);
+        else setTimeout(check, 50);
+      };
+      check();
+    });
+  }
+  combatSimLoading = true;
+  try {
+    combatSimModule = await import("./render-combat-sim");
+    return combatSimModule;
+  } finally {
+    combatSimLoading = false;
+  }
+}
+
+
+let seasonsModule: typeof import("./render-seasons") | null = null;
+async function ensureSeasons(): Promise<typeof import("./render-seasons")> {
+  if (seasonsModule) return seasonsModule;
+  seasonsModule = await import("./render-seasons");
+  return seasonsModule;
+}
 
 const RESOURCE_BUILDINGS: BuildingId[] = [
   "metalMine",
@@ -728,7 +758,9 @@ export function pageHtml(
     case "fleet":
       return fleetPage(view, busy, fleetDraft);
     case "simulator":
-      return combatSimHtml(view);
+      if (combatSimModule) return combatSimModule.combatSimHtml(view);
+      void ensureCombatSim().then(() => schedulePaint());
+      return `<section data-testid="simulator-page" aria-busy="true"><p>Loading simulator…</p></section>`;
     case "galaxy":
       return galaxyPanel(view, busy);
     case "shop":
@@ -738,7 +770,9 @@ export function pageHtml(
     case "alliances":
       return alliancesPageHtml(view, busy, alliancePage);
     case "seasons":
-      return seasonsPage(view, busy);
+      if (seasonsModule) return seasonsModule.seasonsPage(view, busy);
+      void ensureSeasons().then(() => schedulePaint());
+      return `<section data-testid="seasons-page" aria-busy="true"><p>Loading seasons…</p></section>`;
     case "messages":
       return messagesPageHtml(view, { busy });
     default: {

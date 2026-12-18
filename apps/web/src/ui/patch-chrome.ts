@@ -58,7 +58,7 @@ export function patchLiveChrome(
         ? ` · income ×${PRODUCTION_MULT} (test)`
         : "";
     const coordLink = `<a href="/galaxy?galaxy=${planet.coords.galaxy}&amp;system=${planet.coords.system}" class="coord-link" data-galaxy-coords="${fmtCoords(planet.coords)}">${fmtCoords(planet.coords)}</a>`;
-    writeIfChanged(coords, `${escapeHtml(planet.name)}${planet.kind === "moon" ? " · Moon" : ""}${planet.flags?.mini ? " · Mini" : ""} · ${coordLink} · ${escapeHtml(universe.name)} @ ${universe.speed}×${income}`;
+    writeIfChanged(coords, `${escapeHtml(planet.name)}${planet.kind === "moon" ? " · Moon" : ""}${planet.flags?.mini ? " · Mini" : ""} · ${coordLink} · ${escapeHtml(universe.name)} @ ${universe.speed}×${income}`);
   }
 
   const select = root.querySelector<HTMLSelectElement>('[data-testid="planet-dropdown"]');

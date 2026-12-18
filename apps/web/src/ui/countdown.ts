@@ -39,20 +39,16 @@ function paintCountdown(now = Date.now()): void {
   document.querySelectorAll<HTMLElement>("[data-eta-until]").forEach((el) => {
     const until = Number(el.dataset.etaUntil);
     if (!Number.isFinite(until)) return;
-    const remainingMs = until - now;
-    el.textContent =
-      remainingMs <= 0
-        ? "Ready"
-        : fmtDuration(Math.ceil(remainingMs / 1000));
+    el.textContent = fmtEta(remainingSeconds(until, now));
   });
   document.querySelectorAll<HTMLElement>("[data-afford-until]").forEach((el) => {
     const until = Number(el.dataset.affordUntil);
     if (!Number.isFinite(until)) return;
     const remainingMs = until - now;
     el.textContent =
-      remainingMs <= 0
-        ? "Affordable"
-        : `Affordable in ${fmtAffordableDuration(remainingMs / 1000)}`;
+      remainingMs > 0
+        ? `Affordable in ${fmtAffordableDuration(remainingMs / 1000)}`
+        : "Affordable soon";
   });
   paintLocalResources(now);
 }
@@ -81,3 +77,4 @@ export function startCountdownTick(): void {
     document.addEventListener("visibilitychange", visibilityHandler);
   }
 
+}
