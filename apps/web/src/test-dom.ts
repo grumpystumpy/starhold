@@ -7,8 +7,10 @@ const app = {
 const win = {
   setTimeout: (fn: TimerHandler, ms?: number) => setTimeout(fn, ms),
   clearTimeout: (id: ReturnType<typeof setTimeout>) => clearTimeout(id),
+  addEventListener() {},
+  removeEventListener() {},
 };
-(globalThis as { window: typeof win }).window = win;
+(globalThis as unknown as { window: typeof win }).window = win;
 (globalThis as { document: Document }).document = {
   querySelector: (sel: string) => (sel === "#app" ? app : null),
   querySelectorAll: () => [],

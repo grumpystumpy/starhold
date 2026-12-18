@@ -1,6 +1,6 @@
 import type { PlayerView } from "@starhold/game";
 import { forgetSoundBaseline, observeViewSounds } from "../settings";
-import { session } from "../session";
+import { session, readParkedGuestId } from "../session";
 import { startCountdownTick } from "./countdown";
 import type { NavPage } from "./nav";
 import { morphHtml } from "./morph-dom";
@@ -77,6 +77,23 @@ export function renderApp(
   },
   _handlers: UiHandlers,
 ): void {
+  if (session.pendingAccountSwitch) {
+    closeCommanderDossier();
+    closeQuickJump();
+    stopEventsCountdown();
+    syncBackdrop(false, state.activePage);
+    renderJoin(root, {
+      ...state,
+      accountEmail: session.account?.email ?? state.accountEmail,
+      accountSwitch: {
+        accountName: session.pendingAccountSwitch.view.player.name,
+        guestName: session.pendingAccountSwitch.guestName,
+      },
+    });
+    finishPwaChrome();
+    return;
+  }
+
   if (session.saveProgressOpen && state.view && !session.account) {
     closeCommanderDossier();
     closeQuickJump();
@@ -85,6 +102,7 @@ export function renderApp(
     renderJoin(root, {
       ...state,
       returnToGame: true,
+      savingName: state.view.player.name,
       claimablePlayerId: state.claimablePlayerId ?? state.view.player.id,
     });
     finishPwaChrome();
@@ -112,7 +130,10 @@ export function renderApp(
       finishPwaChrome();
       return;
     }
-    renderJoin(root, state);
+    renderJoin(root, {
+      ...state,
+      parkedGuestId: state.accountEmail ? null : readParkedGuestId(),
+    });
     finishPwaChrome();
     return;
   }

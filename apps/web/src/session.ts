@@ -12,6 +12,17 @@ import type { AccountMenuPage, NavPage } from "./ui/nav";
 import type { FleetDraft } from "./ui/render-fleets-draft";
 
 export const SESSION_KEY = "starhold.playerId";
+/** Guest left behind when this browser switches to an account that already has a commander. */
+export const PARKED_GUEST_KEY = "starhold.parkedGuestId";
+
+export function readParkedGuestId(): string | null {
+  try {
+    const raw = localStorage.getItem(PARKED_GUEST_KEY);
+    return raw && raw.trim() ? raw : null;
+  } catch {
+    return null;
+  }
+}
 /** Keep reject/success flashes readable across background polls. */
 export const FLASH_TTL_MS = 12_000;
 /**
@@ -98,6 +109,15 @@ export const session = {
   phoneMoreOpen: false,
   /** Guest opened Save your progress. The view stays so Back to game can return. */
   saveProgressOpen: false,
+  /**
+   * Sign-in returned a different commander than the guest on this browser.
+   * The guest view stays until they switch or keep it.
+   */
+  pendingAccountSwitch: null as null | {
+    view: PlayerView;
+    guestId: string;
+    guestName: string;
+  },
   /** Research page payer. UI only — not saved, not sent unless it is not the open world. */
   researchPayFromId: null as string | null,
 };
