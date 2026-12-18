@@ -10,7 +10,7 @@ import { escapeHtml } from "./render-escape";
 
 /** Shown on every review. The client formula is not the full server stack. */
 export const FLEET_REVIEW_LIMIT =
-  "These times use cruise speed and drive research on this screen. Officers, class, and route bonuses are applied on the server and are not included. This is an estimate, not a promise.";
+  "This preview uses full speed and drive research. Officers, class, and route bonuses are applied by the server, but are not included here. Times are estimates, not promises.";
 
 export type FleetReturnMode = "stay" | "estimated" | "conditional" | "unavailable";
 
@@ -142,8 +142,8 @@ export function buildFleetSendReview(input: FleetSendReviewInput): FleetSendRevi
 
   let returnMode: FleetReturnMode = "unavailable";
   let returnSeconds: number | null = null;
-  let returnText = "Return is not shown. This screen will not invent a flight without a target.";
-  let holdText = "Hold is not shown until a target is chosen.";
+  let returnText = "Pick a target to see times.";
+  let holdText = "Pick a target to see hold time.";
 
   if (known && outboundSeconds != null && leg) {
     if (jump) {
@@ -192,7 +192,7 @@ export function buildFleetSendReview(input: FleetSendReviewInput): FleetSendRevi
       returnMode = "conditional";
       returnText = acs
         ? "No guaranteed return. Survivors fly home after the strike. A total loss does not return, so no return clock is shown."
-        : "No guaranteed return. Survivors fly home after the fight. A total loss does not return. A full-strength flight back would match the flight out, but this screen will not promise that.";
+        : "No guaranteed return. Survivors fly home after the fight. A total loss does not return. A full-strength flight back would take as long as the flight out, but the game cannot promise that.";
       holdText = acs
         ? acsHoldText()
         : "No Joint Strike hold. The fight starts on arrival.";
@@ -205,10 +205,10 @@ export function buildFleetSendReview(input: FleetSendReviewInput): FleetSendRevi
       : null;
 
   let speedNote =
-    "Speed changes this preview only. Send still flies at full cruise — the server has no speed field.";
+    "Speed is a preview only. It is not sent to the server, so fleets fly at full speed.";
   if (jump) {
     speedNote =
-      "Moon Bridge does not use the speed control. Arrival stays about 1 second. Speed changes this preview only. Send still flies at full cruise — the server has no speed field.";
+      "Moon Bridge does not use the speed control. Arrival stays about 1 second. Speed is a preview only. It is not sent to the server, so fleets fly at full speed.";
   } else if (
     input.speedPercent !== 100 &&
     input.previewSeconds != null &&

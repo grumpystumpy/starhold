@@ -138,6 +138,13 @@ function draft(partial: Partial<FleetDraft>): FleetDraft {
 describe("fleet send review", () => {
   it("estimates a return for harvest and labels duration apart from the clock", () => {
     const review = buildFleetSendReview(input());
+    assert.match(review.limitText, /full speed and drive research/);
+    assert.match(review.limitText, /Officers, class, and route bonuses are applied by the server/);
+    assert.match(review.limitText, /not included here/);
+    assert.match(review.limitText, /estimates, not promises/);
+    assert.match(review.speedNote, /preview only/);
+    assert.match(review.speedNote, /not sent to the server/);
+    assert.match(review.speedNote, /full speed/);
     assert.equal(review.returnMode, "estimated");
     assert.equal(review.outboundSeconds, 120);
     assert.equal(review.returnSeconds, 240);
@@ -216,7 +223,7 @@ describe("fleet send review", () => {
     );
     assert.equal(raid.returnClock, null);
     assert.match(raid.holdText, /No Joint Strike/);
-    assert.match(raid.returnText, /will not promise/);
+    assert.match(raid.returnText, /full-strength flight back would take as long as the flight out, but the game cannot promise that/);
 
     const strike = buildFleetSendReview(
       input({ mission: "raid", missionLabel: "Raid / attack", openAcs: true }),
@@ -236,7 +243,8 @@ describe("fleet send review", () => {
     assert.equal(review.arrivalClock, null);
     assert.equal(review.fuel, null);
     assert.equal(review.returnClock, null);
-    assert.match(review.returnText, /will not invent/);
+    assert.equal(review.returnText, "Pick a target to see times.");
+    assert.equal(review.holdText, "Pick a target to see hold time.");
     const html = renderFleetSendReview(review);
     assert.match(html, /Not available/);
   });
