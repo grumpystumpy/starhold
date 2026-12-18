@@ -128,6 +128,50 @@ function buttonTag(html: string, testId: string): string {
   return matchTag[0];
 }
 
+/** Card text with tooltip bubbles and attribute values removed. */
+function visibleCardText(html: string): string {
+  const withoutTips = html.replace(/<span class="tip-bubble"[\s\S]*?<\/span>/g, "");
+  return withoutTips.replace(/<[^>]+>/g, " ");
+}
+
+function visiblePhraseCount(html: string, phrase: string): number {
+  let count = 0;
+  let from = 0;
+  const text = visibleCardText(html);
+  while (from <= text.length) {
+    const at = text.indexOf(phrase, from);
+    if (at < 0) return count;
+    count += 1;
+    from = at + phrase.length;
+  }
+  return count;
+}
+
+function metaLine(html: string): string {
+  return [...html.matchAll(/<div class="meta">([^<]*)<\/div>/g)].map((match) => match[1] ?? "").join(" ");
+}
+
+function blockedNoteText(html: string, id: string): string {
+  const match = html.match(new RegExp(`id="${id}"[^>]*>([^<]*)`));
+  assert.ok(match, id);
+  return match[1] ?? "";
+}
+
+function blockedNoteEl(html: string, id: string): El {
+  const tag = html.match(new RegExp(`<p\\b[^>]*id="${id}"[^>]*>`));
+  assert.ok(tag, id);
+  const attrs: Record<string, string> = {};
+  for (const match of tag[0].matchAll(/([\w:-]+)="([^"]*)"/g)) {
+    attrs[match[1]!] = match[2]!;
+  }
+  if (tag[0].includes("data-build-reason") && attrs["data-build-reason"] == null) {
+    attrs["data-build-reason"] = "";
+  }
+  const node = el("p", attrs);
+  node.textContent = blockedNoteText(html, id);
+  return node;
+}
+
 function planet(partial: Record<string, unknown> = {}): PlayerView["planet"] {
   return {
     id: "pl-1",
@@ -253,6 +297,92 @@ describe("B7-147 Max build counts", () => {
     const poor = shipRow("scout", planet({ resources: { metal: 0, crystal: 0, deuterium: 0 } }), false);
     assert.match(buttonTag(poor, "ship-max-scout"), /disabled/);
     assert.match(poor, /Not enough resources/);
+  });
+
+  it("says Needs Shipyard level once on a locked ship and a locked defense", () => {
+    const rich = { metal: 9_000_000, crystal: 9_000_000, deuterium: 9_000_000 };
+    const lockedShip = shipRow(
+      "cruiser",
+      planet({ buildings: { shipyard: 1 }, resources: rich }),
+      false,
+    );
+    const lockedDefense = defenseRow(
+      "laserBattery",
+      planet({ buildings: { shipyard: 0 }, resources: rich }),
+      false,
+    );
+    assert.equal(visiblePhraseCount(lockedShip, "Needs Shipyard level"), 1);
+    assert.equal(visiblePhraseCount(lockedDefense, "Needs Shipyard level"), 1);
+    assert.match(lockedShip, /aria-describedby="blocked-build-cruiser"/);
+    assert.match(lockedDefense, /aria-describedby="blocked-defense-laserBattery"/);
+    assert.match(visibleCardText(lockedShip), /yard L4\+/);
+    assert.match(visibleCardText(lockedDefense), /yard L1\+/);
+    assert.match(
+      blockedNoteText(lockedShip, "blocked-build-cruiser"),
+      /Needs Shipyard level 4 \(you have 1\)\./,
+    );
+    assert.match(
+      blockedNoteText(lockedDefense, "blocked-defense-laserBattery"),
+      /Needs Shipyard level 1/,
+    );
+    assert.doesNotMatch(metaLine(lockedShip), /Needs Shipyard level/);
+    assert.doesNotMatch(metaLine(lockedDefense), /Needs Shipyard level/);
+
+    const openShip = shipRow("cruiser", planet({ buildings: { shipyard: 4 }, resources: rich }), false);
+    assert.equal(visiblePhraseCount(openShip, "Needs Shipyard level"), 0);
+    assert.match(visibleCardText(openShip), /yard L4\+/);
+
+    const fullShip = shipRow(
+      "scout",
+      planet({
+        resources: rich,
+        shipQueue: Array.from({ length: 8 }, () => ({ id: "q" })),
+      }),
+      false,
+    );
+    assert.equal(visiblePhraseCount(fullShip, "Ship queue is full."), 1);
+    const fullDefense = defenseRow(
+      "needleTurret",
+      planet({
+        resources: rich,
+        defenseQueue: Array.from({ length: 8 }, () => ({ id: "q" })),
+      }),
+      false,
+    );
+    assert.equal(visiblePhraseCount(fullDefense, "Defense queue is full."), 1);
+    const poorShip = shipRow("scout", planet({ resources: { metal: 0, crystal: 0, deuterium: 0 } }), false);
+    assert.equal(visiblePhraseCount(poorShip, "Not enough resources."), 1);
+
+    const shipNote = blockedNoteEl(lockedShip, "blocked-build-cruiser");
+    const shipInput = el("input", { "data-ship-count": "cruiser", value: "1" });
+    const shipBuild = el("button", { "data-ship": "cruiser", "aria-describedby": "blocked-build-cruiser" });
+    const shipMax = el("button", {
+      "data-ship-max": "cruiser",
+      "data-cost-mult": "1",
+      disabled: "",
+    });
+    const shipArticle = el("article", {}, [shipInput, shipMax, shipBuild, shipNote]);
+    pressBuildMax(shipMax as unknown as HTMLElement);
+    assert.equal(shipInput.value, "1");
+    assert.equal(shipNote.textContent, "Needs Shipyard level 4 (you have 1).");
+    shipInput.value = "40";
+    syncBuildCountReason(shipInput as unknown as HTMLInputElement);
+    resyncBuildCounts(shipArticle as unknown as ParentNode);
+    assert.equal(shipNote.textContent, "Needs Shipyard level 4 (you have 1).");
+    assert.equal(shipNote.hidden, false);
+    assert.equal(shipBuild.disabled, true);
+    assert.equal(shipBuild.getAttribute("aria-describedby"), "blocked-build-cruiser");
+    assert.equal(visiblePhraseCount(shipNote.textContent, "Needs Shipyard level"), 1);
+
+    const defenseNote = blockedNoteEl(lockedDefense, "blocked-defense-laserBattery");
+    const defenseInput = el("input", { "data-defense-count": "laserBattery", value: "3" });
+    const defenseBuild = el("button", { "data-defense": "laserBattery" });
+    const defenseArticle = el("article", {}, [defenseInput, defenseBuild, defenseNote]);
+    resyncBuildCounts(defenseArticle as unknown as ParentNode);
+    assert.equal(defenseNote.textContent, "Needs Shipyard level 1");
+    assert.equal(defenseBuild.disabled, true);
+    assert.equal(defenseBuild.getAttribute("aria-describedby"), "blocked-defense-laserBattery");
+    assert.equal(visiblePhraseCount(defenseNote.textContent, "Needs Shipyard level"), 1);
   });
 
   it("B7-147 clicking Max sets the box, updates Build, and does not build or fetch", () => {

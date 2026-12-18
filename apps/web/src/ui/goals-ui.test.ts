@@ -2,7 +2,7 @@ import "../test-dom";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { PlayerView } from "@starhold/game";
-import { goalRewardText, goalsPageHtml } from "./render-goals";
+import { formatGoalResetHint, goalRewardText, goalsPageHtml, nextGoalResetAt } from "./render-goals";
 import { pageHtml } from "./render-pages";
 
 describe("goal reward text", () => {
@@ -189,10 +189,117 @@ describe("goal reward text", () => {
     assert.equal(dailyCount?.[1], "0");
     assert.equal(weeklyCount?.[1], "1");
 
-    const goals = goalsPageHtml(mockView, false);
-    assert.ok(goals.includes('data-testid="goals-weekly"'));
-    assert.ok(goals.includes('data-testid="goal-weeklyBuildingUpgrades"'));
-    assert.ok(goals.includes("Resets Monday 00:00 UTC"));
-    assert.equal(goals.includes("_"), false);
+    const now = Date.UTC(2026, 11, 18, 18, 30, 0);
+    const timed = { ...mockView, now } as PlayerView;
+    const chicago = goalsPageHtml(timed, false, "America/Chicago");
+    assert.ok(chicago.includes('data-testid="goals-weekly"'));
+    assert.ok(chicago.includes('data-testid="goal-weeklyBuildingUpgrades"'));
+    assert.ok(
+      chicago.includes(
+        "Resets at 6:00 PM CST on Sunday (your time). Weekly counters stay when the day rolls.",
+      ),
+    );
+    assert.ok(
+      chicago.includes(
+        "Resets at 6:00 PM CST on Friday (your time). Progress from flights that resolve while you are away counts in the open day.",
+      ),
+    );
+    const tokyo = goalsPageHtml(timed, false, "Asia/Tokyo");
+    assert.ok(
+      tokyo.includes(
+        "Resets at 9:00 AM GMT+9 (your time). Progress from flights that resolve while you are away counts in the open day.",
+      ),
+    );
+    assert.ok(
+      tokyo.includes(
+        "Resets at 9:00 AM GMT+9 on Monday (your time). Weekly counters stay when the day rolls.",
+      ),
+    );
+    assert.equal(chicago.includes("_"), false);
+    assert.equal(tokyo.includes("_"), false);
+    assert.equal(chicago.includes(", in "), false);
+    assert.equal(tokyo.includes(", in "), false);
+    assert.equal(goalsPageHtml(timed, false, "America/Chicago"), chicago);
+  });
+});
+
+describe("goal reset clock", () => {
+  const friday = Date.UTC(2026, 11, 18, 18, 30, 0);
+
+  it("computes the next UTC midnight and the next Monday across week boundaries", () => {
+    assert.equal(nextGoalResetAt("daily", friday), Date.UTC(2026, 11, 19));
+    assert.equal(nextGoalResetAt("daily", Date.UTC(2026, 11, 19)), Date.UTC(2026, 11, 20));
+    assert.equal(nextGoalResetAt("weekly", friday), Date.UTC(2026, 11, 21));
+    assert.equal(nextGoalResetAt("weekly", Date.UTC(2026, 11, 27, 23, 30)), Date.UTC(2026, 11, 28));
+    assert.equal(nextGoalResetAt("weekly", Date.UTC(2026, 11, 28)), Date.UTC(2027, 0, 4));
+  });
+
+  it("formats Chicago and Tokyo, including a daylight-saving change", () => {
+    const dailyTail = "Progress from flights that resolve while you are away counts in the open day.";
+    const weeklyTail = "Weekly counters stay when the day rolls.";
+    assert.equal(
+      formatGoalResetHint("daily", friday, "America/Chicago"),
+      `Resets at 6:00 PM CST on Friday (your time). ${dailyTail}`,
+    );
+    assert.equal(
+      formatGoalResetHint("weekly", friday, "America/Chicago"),
+      `Resets at 6:00 PM CST on Sunday (your time). ${weeklyTail}`,
+    );
+    assert.equal(
+      formatGoalResetHint("daily", friday, "Asia/Tokyo"),
+      `Resets at 9:00 AM GMT+9 (your time). ${dailyTail}`,
+    );
+    assert.equal(
+      formatGoalResetHint("weekly", friday, "Asia/Tokyo"),
+      `Resets at 9:00 AM GMT+9 on Monday (your time). ${weeklyTail}`,
+    );
+
+    const spring = Date.UTC(2026, 2, 8, 7, 30, 0);
+    assert.equal(
+      formatGoalResetHint("daily", spring, "America/Chicago"),
+      `Resets at 7:00 PM CDT on Sunday (your time). ${dailyTail}`,
+    );
+    const fall = Date.UTC(2026, 10, 1, 6, 30, 0);
+    assert.equal(
+      formatGoalResetHint("daily", fall, "America/Chicago"),
+      `Resets at 6:00 PM CST on Sunday (your time). ${dailyTail}`,
+    );
+  });
+
+  it("stays the same across a 30s poll and can add a countdown", () => {
+    const clock = formatGoalResetHint("daily", friday, "America/Chicago");
+    assert.equal(formatGoalResetHint("daily", friday + 30_000, "America/Chicago"), clock);
+    assert.equal(
+      formatGoalResetHint("daily", friday, "America/Chicago", { countdown: true }),
+      "Resets at 6:00 PM CST on Friday (your time), in 5h 30m. Progress from flights that resolve while you are away counts in the open day.",
+    );
+    assert.notEqual(
+      formatGoalResetHint("daily", friday + 30_000, "America/Chicago", { countdown: true }),
+      formatGoalResetHint("daily", friday, "America/Chicago", { countdown: true }),
+    );
+  });
+
+  it("falls back to UTC when the zone or Intl cannot format", () => {
+    const dailyTail = "Progress from flights that resolve while you are away counts in the open day.";
+    assert.equal(
+      formatGoalResetHint("daily", friday, "Not/AZone"),
+      `Resets at 12:00 AM UTC (UTC). ${dailyTail}`,
+    );
+    assert.equal(
+      formatGoalResetHint("daily", friday, "UTC"),
+      `Resets at 12:00 AM UTC (your time). ${dailyTail}`,
+    );
+    const original = Intl.DateTimeFormat;
+    Intl.DateTimeFormat = function DateTimeFormat() {
+      throw new Error("Intl unavailable");
+    } as unknown as typeof Intl.DateTimeFormat;
+    try {
+      assert.equal(
+        formatGoalResetHint("weekly", friday, "America/Chicago"),
+        "Resets at 12:00 AM UTC on Monday (UTC). Weekly counters stay when the day rolls.",
+      );
+    } finally {
+      Intl.DateTimeFormat = original;
+    }
   });
 });
