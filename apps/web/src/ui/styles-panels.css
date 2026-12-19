@@ -2730,3 +2730,230 @@ code {
     display: none;
   }
 }
+
+.galaxy-nav button[data-testid="galaxy-prev"],
+.galaxy-nav button[data-testid="galaxy-next"],
+.galaxy-nav button[data-testid="galaxy-galaxy-prev"],
+.galaxy-nav button[data-testid="galaxy-galaxy-next"] {
+  box-sizing: border-box;
+  min-height: 44px;
+}
+
+/* The page-enter animation leaves a transform on #page-main, which would
+   trap a fixed sheet inside the column. Drop it while a sheet is open. */
+#page-main:has(.galaxy-action-sheet:not([hidden])) {
+  animation: none;
+  transform: none;
+}
+
+.galaxy-view-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  width: 100%;
+}
+
+.galaxy-view-toggle button,
+.galaxy-slot-open,
+.galaxy-nearby-item,
+.galaxy-action-sheet-close,
+.galaxy-action-sheet-actions button {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.galaxy-nearby-strip {
+  display: flex;
+  gap: 0.35rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x;
+  padding: 0.15rem 0 0.35rem;
+}
+
+.galaxy-nearby-item {
+  flex: 0 0 auto;
+  padding: 0 0.55rem;
+}
+
+.galaxy-nearby-item.is-current {
+  font-weight: 700;
+  outline: 2px solid var(--accent, currentColor);
+  outline-offset: 1px;
+}
+
+.galaxy-nearby-item.is-scanned {
+  box-shadow: inset 0 -3px 0 var(--ok, #6d6);
+}
+
+.galaxy-orbital-map {
+  position: relative;
+  width: min(100%, 440px);
+  max-width: 100%;
+  aspect-ratio: 1;
+  margin: 0.4rem auto;
+  touch-action: pan-y;
+}
+
+.galaxy-orbit-star {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 36px;
+  height: 36px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 40%, #fff6d5, #f0b429 46%, #c46a12 78%);
+  box-shadow: 0 0 18px color-mix(in srgb, #f0b429 55%, transparent);
+  pointer-events: none;
+}
+
+.galaxy-orbit-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--ring) * 2);
+  height: calc(var(--ring) * 2);
+  transform: translate(-50%, -50%);
+  border: 1px dashed color-mix(in srgb, var(--muted) 70%, var(--line));
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.galaxy-orbit-body {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  opacity: 1;
+  box-shadow: none;
+}
+
+.galaxy-orbit-body.galaxy-slot {
+  padding: 0;
+  border-radius: 50%;
+  max-width: 44px;
+}
+
+.galaxy-orbit-empty {
+  width: 28px;
+  height: 28px;
+  border: 2px dotted var(--muted);
+  border-radius: 50%;
+  background: transparent;
+}
+
+.galaxy-orbit-num {
+  position: absolute;
+  right: 1px;
+  bottom: 0;
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text);
+  text-shadow: 0 0 3px var(--bg);
+}
+
+.galaxy-orbit-body .planet-disc {
+  width: 40px;
+  height: 40px;
+}
+
+.galaxy-orbit-body .planet-disc-moon {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 16px;
+  height: 16px;
+}
+
+.galaxy-action-sheet[hidden] {
+  display: none;
+}
+
+.galaxy-action-sheet:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.galaxy-action-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: color-mix(in srgb, #000 48%, transparent);
+}
+
+.galaxy-action-sheet-panel {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 28rem);
+  max-height: min(70vh, 28rem);
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 0.75rem 0.85rem calc(0.85rem + env(safe-area-inset-bottom));
+  background: var(--bg1);
+  border: 1px solid var(--line);
+  border-radius: 16px 16px 0 0;
+}
+
+.galaxy-action-sheet-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.galaxy-action-sheet-title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.galaxy-action-sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+@media (min-width: 800px) {
+  .galaxy-action-sheet:not([hidden]) {
+    align-items: center;
+    padding: 1rem;
+  }
+
+  .galaxy-action-sheet-panel {
+    width: min(100% - 2rem, 24rem);
+    border-radius: 16px;
+    padding-bottom: 0.85rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .galaxy-orbital-map,
+  .galaxy-orbit-body,
+  .galaxy-orbit-star,
+  .galaxy-action-sheet,
+  .galaxy-action-sheet-panel,
+  .galaxy-nearby-strip,
+  .galaxy-nearby-item {
+    transition: none;
+    animation: none;
+  }
+}

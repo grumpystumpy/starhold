@@ -198,16 +198,42 @@ let afterPlayerMutation: (() => void) | null = null;
 interface StateCacheEntry {
   etag: string | null;
   view: PlayerView;
+  /** False after a player action so a stale snapshot is not shown as current. */
+  peekable: boolean;
 }
 
 const stateCache = new Map<string, StateCacheEntry>();
+/** Per-key sequence so a slow response cannot replace a newer one. */
+const stateFetchSeq = new Map<string, number>();
 
 /**
  * A successful mutation changed the empire. Drop ETags so the next poll
- * cannot treat a pre-mutation fingerprint as current.
+ * cannot treat a pre-mutation fingerprint as current, and stop serving
+ * those snapshots for an instant galaxy hop.
  */
 export function invalidateCachedState(): void {
-  for (const entry of stateCache.values()) entry.etag = null;
+  for (const entry of stateCache.values()) {
+    entry.etag = null;
+    entry.peekable = false;
+  }
+  for (const key of stateFetchSeq.keys()) {
+    stateFetchSeq.set(key, (stateFetchSeq.get(key) ?? 0) + 1);
+  }
+}
+
+/**
+ * Read a cached galaxy view without fetching. Returns null when the entry
+ * was invalidated or never stored. Does not send If-None-Match.
+ */
+export function peekCachedState(
+  playerId: string,
+  galaxy?: number,
+  system?: number,
+  scanners = false,
+): PlayerView | null {
+  const entry = stateCache.get(stateCacheKey(playerId, galaxy, system, scanners));
+  if (!entry?.peekable) return null;
+  return entry.view;
 }
 
 function stateCacheKey(
@@ -570,6 +596,8 @@ export async function fetchState(
   if (scanners) params.set("scanners", "1");
   if (opts?.page) params.set("page", opts.page);
   const key = stateCacheKey(playerId, galaxy, system, scanners);
+  const seq = (stateFetchSeq.get(key) ?? 0) + 1;
+  stateFetchSeq.set(key, seq);
   const cached = stateCache.get(key);
   const fresh = opts?.fresh === true;
   const headers: Record<string, string> = {};
@@ -601,7 +629,9 @@ export async function fetchState(
         return updated ? { ...body, resources: updated.resources } : body;
       }),
     };
-    stateCache.set(key, { etag: etag ?? cached?.etag ?? null, view });
+    if (stateFetchSeq.get(key) === seq) {
+      stateCache.set(key, { etag: etag ?? cached?.etag ?? null, view, peekable: true });
+    }
     onStatePollOk();
     return view;
   }
@@ -622,7 +652,9 @@ export async function fetchState(
   } else if (view.omitted) {
     delete view.omitted;
   }
-  stateCache.set(key, { etag, view });
+  if (stateFetchSeq.get(key) === seq) {
+    stateCache.set(key, { etag, view, peekable: true });
+  }
   onStatePollOk();
   return view;
 }

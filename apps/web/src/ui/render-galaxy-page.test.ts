@@ -7,6 +7,12 @@ import { eventsBannerHtml } from "./render-events";
 import { session } from "../session";
 import { syncScannerOverlayFromPlanet } from "../main-actions-session";
 import { pageHtml } from "./render-pages";
+import type { FavoriteStorage } from "../galaxy-favorites";
+import { GALAXY_VIEW_KEY, saveGalaxyView } from "../galaxy-view";
+import {
+  resetGalaxyActionSheet,
+  toggleGalaxySlotSheet,
+} from "./galaxy-action-sheet";
 
 describe("galaxy page rendering", () => {
   it("keeps one next-system button on initial render and re-render", () => {
@@ -1036,4 +1042,126 @@ describe("system scanner range overlay", () => {
     assert.doesNotMatch(awayHtml, /20% weaker/);
   });
 
+});
+
+describe("galaxy orbital map and action sheet", () => {
+  function storage(): FavoriteStorage {
+    const data = new Map<string, string>();
+    return {
+      getItem: (key) => data.get(key) ?? null,
+      setItem: (key, value) => {
+        data.set(key, value);
+      },
+    };
+  }
+
+  function install(store: FavoriteStorage): () => void {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: store,
+    });
+    return () => {
+      if (previous) Object.defineProperty(globalThis, "localStorage", previous);
+      else Reflect.deleteProperty(globalThis, "localStorage");
+      resetGalaxyActionSheet();
+    };
+  }
+
+  function slotsView(): PlayerView {
+    return {
+      player: { id: "p1" },
+      galaxy: {
+        galaxy: 1,
+        system: 10,
+        slots: [
+          {
+            coords: { galaxy: 1, system: 10, slot: 1 },
+            planetId: null,
+            playerId: null,
+            playerName: null,
+            isOwn: false,
+            hasMoon: false,
+            artId: "empty",
+            artThumbUrl: "/empty.webp",
+          },
+          {
+            coords: { galaxy: 1, system: 10, slot: 2 },
+            planetId: "pl2",
+            playerId: "p2",
+            playerName: "Rival",
+            allianceTag: "FOE",
+            isOwn: false,
+            hasMoon: true,
+            artId: "lava",
+            artThumbUrl: "/lava.webp",
+            debris: { metal: 500, crystal: 200 },
+          },
+        ],
+        minis: [],
+        asteroids: [],
+      },
+      scannerMoons: [
+        {
+          planetId: "m1",
+          coords: { galaxy: 1, system: 10, slot: 1 },
+          sensorArray: 1,
+          range: 1,
+          system: 99,
+        },
+      ],
+    } as unknown as PlayerView;
+  }
+
+  it("defaults to List, keeps action test ids in one sheet, and marks scanner coords", () => {
+    resetGalaxyActionSheet();
+    const html = galaxyPanel(slotsView(), false);
+    assert.match(html, /data-testid="galaxy-view-list"[^>]*aria-pressed="true"/);
+    assert.match(html, /data-testid="galaxy-view-map"[^>]*aria-pressed="false"/);
+    assert.match(html, /data-testid="galaxy-slots"/);
+    assert.doesNotMatch(html, /data-testid="galaxy-orbital-map"/);
+    assert.match(html, /data-testid="galaxy-nearby-strip"/);
+    assert.match(html, /data-testid="galaxy-nearby-10"[^>]*aria-current="true"/);
+    assert.match(html, /data-testid="galaxy-nearby-9"[^>]*data-scanner="1"/);
+    assert.match(html, /data-testid="galaxy-nearby-11"[^>]*data-scanner="1"/);
+    assert.doesNotMatch(html, /data-testid="galaxy-nearby-8"[^>]*data-scanner="1"/);
+    assert.doesNotMatch(html, /data-testid="galaxy-nearby-99"/);
+    assert.match(html, /id="galaxy-jump"[^>]*inputmode="text"/);
+    assert.match(html, /data-testid="galaxy-action-sheet-2"[^>]*hidden/);
+    assert.match(html, /data-testid="galaxy-spy-2"/);
+    assert.match(html, /data-testid="galaxy-attack-2"/);
+    assert.match(html, /data-testid="galaxy-message-2"/);
+    assert.match(html, /data-testid="galaxy-debris-2"/);
+    assert.match(html, /data-testid="galaxy-slot-open-2"/);
+    assert.match(html, /data-testid="galaxy-art-1"/);
+
+    toggleGalaxySlotSheet(2, "galaxy-slot-open-2");
+    const open = galaxyPanel(slotsView(), false);
+    assert.match(open, /aria-modal="true"[^>]*data-testid="galaxy-action-sheet-2"/);
+    assert.doesNotMatch(open, /data-testid="galaxy-action-sheet-2"[^>]*hidden/);
+    assert.match(open, /data-testid="galaxy-action-sheet-2-close"/);
+    assert.match(open, /data-testid="galaxy-spy-2"/);
+    resetGalaxyActionSheet();
+  });
+
+  it("draws occupied discs and dotted empty rings on the orbital map", () => {
+    const store = storage();
+    saveGalaxyView(store, "map");
+    assert.equal(store.getItem(GALAXY_VIEW_KEY), "map");
+    const restore = install(store);
+    try {
+      const html = galaxyPanel(slotsView(), false);
+      assert.match(html, /data-testid="galaxy-view-map"[^>]*aria-pressed="true"/);
+      assert.match(html, /data-testid="galaxy-orbital-map"/);
+      assert.match(html, /data-testid="galaxy-orbit-star"/);
+      assert.match(html, /data-testid="galaxy-orbit-empty-1"/);
+      assert.doesNotMatch(html, /data-testid="galaxy-art-1"/);
+      assert.match(html, /data-testid="galaxy-art-2"/);
+      assert.match(html, /data-testid="galaxy-slot-2"/);
+      assert.match(html, /data-testid="galaxy-spy-2"/);
+      assert.doesNotMatch(html, /<ul class="roster galaxy-slots"/);
+    } finally {
+      restore();
+    }
+  });
 });
