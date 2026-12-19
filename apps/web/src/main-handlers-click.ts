@@ -19,15 +19,7 @@ import { handlePushToggle } from "./push-alerts";
 import { syncPhoneMore } from "./ui/patch-chrome";
 import { closeExactAmounts, repositionOpenExact, toggleExactResource } from "./ui/exact-resources";
 import { closePlanetRename, normalizedPlanetName, togglePlanetRename } from "./ui/planet-rename";
-import {
-  applyCombatSimField,
-  applyCombatSimPaste,
-  loadCombatSimSpy,
-  resetCombatSimOrbit,
-  runCombatSim,
-  setCombatSimSeed,
-} from "./ui/render-combat-sim";
-import { describeMarketPost } from "./ui/render-shop";
+import { describeMarketPost, syncResourceMerchant } from "./ui/shop-merchant";
 import {
   asMarketResource,
   marketBook,
@@ -35,7 +27,6 @@ import {
   setMarketDraft,
 } from "./ui/market-panel";
 import { syncBuildCountReason } from "./ui/render-chrome-rows";
-import { syncResourceMerchant } from "./ui/render-shop";
 import {
   clearFlash,
   closestActionEl,
@@ -376,6 +367,10 @@ function handleQuickJumpKey(ev: KeyboardEvent): boolean {
   syncQuickJump(root, session.view);
   if (hit) void runQuickJump(hit);
   return true;
+}
+
+function loadCombatSim() {
+  return import("./ui/render-combat-sim");
 }
 
 export function bindClickHandlers(): void {
@@ -1730,17 +1725,24 @@ export function bindClickHandlers(): void {
       if (simRun) {
         ev.preventDefault();
         const seedEl = root.querySelector<HTMLInputElement>("[data-testid='combat-sim-seed']");
-        if (seedEl) setCombatSimSeed(seedEl.value);
-        if (session.view) runCombatSim(session.view);
-        schedulePaint();
+        const seed = seedEl?.value;
+        const view = session.view;
+        void loadCombatSim().then((sim) => {
+          if (seed != null) sim.setCombatSimSeed(seed);
+          if (view) sim.runCombatSim(view);
+          schedulePaint();
+        });
         return;
       }
 
       const simReset = closestActionEl(target, "[data-sim-reset]");
       if (simReset) {
         ev.preventDefault();
-        if (session.view) resetCombatSimOrbit(session.view.planet);
-        schedulePaint();
+        const planet = session.view?.planet;
+        void loadCombatSim().then((sim) => {
+          if (planet) sim.resetCombatSimOrbit(planet);
+          schedulePaint();
+        });
         return;
       }
 
@@ -1748,8 +1750,11 @@ export function bindClickHandlers(): void {
       if (simPaste) {
         ev.preventDefault();
         const area = root.querySelector<HTMLTextAreaElement>("[data-testid='combat-sim-paste']");
-        applyCombatSimPaste(area?.value ?? "");
-        schedulePaint();
+        const text = area?.value ?? "";
+        void loadCombatSim().then((sim) => {
+          sim.applyCombatSimPaste(text);
+          schedulePaint();
+        });
         return;
       }
 
@@ -1996,8 +2001,10 @@ export function bindClickHandlers(): void {
     if (el instanceof HTMLSelectElement && el.matches("[data-sim-spy]")) {
       const report = session.view?.spyReports?.find((row) => row.id === el.value);
       if (report) {
-        loadCombatSimSpy(report);
-        schedulePaint();
+        void loadCombatSim().then((sim) => {
+          sim.loadCombatSimSpy(report);
+          schedulePaint();
+        });
       }
       return;
     }
@@ -2005,7 +2012,9 @@ export function bindClickHandlers(): void {
       (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) &&
       el.matches("[data-sim-attacker], [data-sim-defender-ship], [data-sim-defender-defense], [data-sim-seed], [data-sim-paste]")
     ) {
-      applyCombatSimField(el);
+      void loadCombatSim().then((sim) => {
+        sim.applyCombatSimField(el);
+      });
       return;
     }
     if (el instanceof HTMLElement && el.closest("[data-testid='resource-merchant']")) {
@@ -2104,7 +2113,9 @@ export function bindClickHandlers(): void {
       (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) &&
       el.matches("[data-sim-attacker], [data-sim-defender-ship], [data-sim-defender-defense], [data-sim-seed], [data-sim-paste]")
     ) {
-      applyCombatSimField(el);
+      void loadCombatSim().then((sim) => {
+        sim.applyCombatSimField(el);
+      });
       return;
     }
     if (!(el instanceof HTMLInputElement)) return;

@@ -24,7 +24,7 @@ import { fmt, fmtCompact, fmtCoords, fmtCoordsLink, fmtEta, remainingSeconds } f
 import { planetDiscHtml } from "./planet-disc";
 import { escapeAttr, escapeHtml } from "./render-escape";
 import { commanderNameButton, uniqueCommanderId } from "./commander-dossier";
-import { formatBossCountdown } from "./render-seasons";
+import { formatBossCountdown } from "./season-boss";
 import { infoTooltip } from "./render-tooltips";
 import {
   browserFavoriteStorage,

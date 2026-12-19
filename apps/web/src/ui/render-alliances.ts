@@ -19,6 +19,7 @@ import {
   type PlayerView,
 } from "@starhold/game";
 import { fmt, fmtCompact, fmtCoords, fmtCoordsLink } from "./format";
+import { registerLazy } from "./lazy-slots";
 import { escapeAttr, escapeHtml } from "./render-escape";
 
 function canModerate(role: AllianceRole): boolean {
@@ -823,3 +824,5 @@ export function alliancesPageHtml(
       ${directoryHtml(view, busy, page)}
     </section>`;
 }
+
+registerLazy("alliances", { alliancesPageHtml });
