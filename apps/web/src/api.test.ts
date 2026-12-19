@@ -6,6 +6,8 @@ import {
   applyDeletedMessages,
   fetchPublicCombatReport,
   fetchState,
+  invalidateCachedState,
+  peekCachedState,
   GET_TIMEOUT_MS,
   OVERLOAD_MESSAGE,
   parse,
@@ -418,6 +420,62 @@ describe("credFetch timeout", () => {
       }
       globalThis.fetch = originalFetch;
       setApiFailureReporter(() => {});
+    }
+  });
+});
+
+describe("galaxy state cache", () => {
+  function body(now: number, system: number): string {
+    return JSON.stringify({
+      now,
+      player: { id: "galaxy-peek" },
+      planet: {
+        id: "pl",
+        kind: "planet",
+        coords: { galaxy: 1, system: 1, slot: 1 },
+        resources: { metal: 1, crystal: 0, deuterium: 0 },
+        buildings: {},
+      },
+      ownedPlanets: [],
+      galaxy: { galaxy: 1, system, slots: [], minis: [], asteroids: [] },
+    });
+  }
+
+  it("keeps the newer response when an older one finishes last, and drops peek after a player action", async () => {
+    const original = globalThis.fetch;
+    let releaseSlow: ((res: Response) => void) | null = null;
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls += 1;
+      if (calls === 1) {
+        return new Promise<Response>((resolve) => {
+          releaseSlow = resolve;
+        });
+      }
+      return new Response(body(2, 4), {
+        status: 200,
+        headers: { "content-type": "application/json", etag: "new" },
+      });
+    };
+    try {
+      const slow = fetchState("galaxy-peek", 1, 4, { scanners: true, page: "galaxy" });
+      const fresh = await fetchState("galaxy-peek", 1, 4, { scanners: true, page: "galaxy" });
+      assert.equal(fresh.now, 2);
+      assert.equal(peekCachedState("galaxy-peek", 1, 4, true)?.now, 2);
+      assert.equal(releaseSlow === null, false);
+      releaseSlow?.(
+        new Response(body(1, 4), {
+          status: 200,
+          headers: { "content-type": "application/json", etag: "old" },
+        }),
+      );
+      const stale = await slow;
+      assert.equal(stale.now, 1);
+      assert.equal(peekCachedState("galaxy-peek", 1, 4, true)?.now, 2);
+      invalidateCachedState();
+      assert.equal(peekCachedState("galaxy-peek", 1, 4, true), null);
+    } finally {
+      globalThis.fetch = original;
     }
   });
 });

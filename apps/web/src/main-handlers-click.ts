@@ -147,6 +147,13 @@ import {
   toggleGalaxyFavorite,
   jumpTargetFromFavoriteId,
 } from "./galaxy-favorites";
+import { saveGalaxyView } from "./galaxy-view";
+import {
+  closeGalaxyActionSheet,
+  galaxyActionSheet,
+  toggleGalaxyMiniSheet,
+  toggleGalaxySlotSheet,
+} from "./ui/galaxy-action-sheet";
 import {
   pressBuildMax,
   pressCargoFill,
@@ -266,6 +273,47 @@ export async function submitGalaxyPin(slot: number): Promise<void> {
   );
 }
 
+function focusGalaxyTestId(testId: string | null): void {
+  if (!testId || !/^[\w.:-]+$/.test(testId)) return;
+  root.querySelector<HTMLElement>(`[data-testid="${testId}"]`)?.focus();
+}
+
+function focusOpenGalaxySheet(): void {
+  root
+    .querySelector<HTMLElement>(
+      ".galaxy-action-sheet:not([hidden]) .galaxy-action-sheet-close",
+    )
+    ?.focus();
+}
+
+function trapGalaxySheetTab(ev: KeyboardEvent): boolean {
+  if (ev.key !== "Tab" || !galaxyActionSheet()) return false;
+  const sheet = root.querySelector<HTMLElement>(".galaxy-action-sheet:not([hidden])");
+  if (!sheet) return false;
+  const focusable = [
+    ...sheet.querySelectorAll<HTMLElement>(
+      "button:not([disabled]), input:not([disabled]), textarea:not([disabled]), a[href]",
+    ),
+  ];
+  if (focusable.length === 0) return false;
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (!first || !last) return false;
+  const active = document.activeElement;
+  const inside = active instanceof Node && sheet.contains(active);
+  if (ev.shiftKey && (active === first || !inside)) {
+    ev.preventDefault();
+    last.focus();
+    return true;
+  }
+  if (!ev.shiftKey && (active === last || !inside)) {
+    ev.preventDefault();
+    first.focus();
+    return true;
+  }
+  return false;
+}
+
 export function onShellKeydown(ev: { key: string; preventDefault(): void }): void {
   if (ev.key !== "Escape") return;
   if (commanderDossierOpenId()) {
@@ -280,6 +328,13 @@ export function onShellKeydown(ev: { key: string; preventDefault(): void }): voi
   }
   if (closeExactAmounts(root)) {
     ev.preventDefault();
+    return;
+  }
+  if (galaxyActionSheet()) {
+    ev.preventDefault();
+    const back = closeGalaxyActionSheet();
+    schedulePaint();
+    focusGalaxyTestId(back);
     return;
   }
   if (!session.phoneMoreOpen) return;
@@ -389,6 +444,7 @@ export function bindClickHandlers(): void {
       }
     }
     if (handleQuickJumpKey(ev)) return;
+    if (trapGalaxySheetTab(ev)) return;
     onShellKeydown(ev);
   });
 
@@ -954,6 +1010,29 @@ export function bindClickHandlers(): void {
         ev.preventDefault();
         const dir = galaxyNav.getAttribute("data-galaxy-nav");
         if (dir === "prev" || dir === "next") void doGalaxyNav(dir);
+        return;
+      }
+
+      const galaxyViewBtn = closestActionEl(target, "[data-galaxy-view]");
+      if (galaxyViewBtn) {
+        ev.preventDefault();
+        const mode = galaxyViewBtn.getAttribute("data-galaxy-view");
+        if (mode === "map" || mode === "list") {
+          saveGalaxyView(browserFavoriteStorage(), mode);
+          closeGalaxyActionSheet();
+          schedulePaint();
+        }
+        return;
+      }
+
+      const nearby = closestActionEl(target, "[data-galaxy-nearby]");
+      if (nearby) {
+        ev.preventDefault();
+        const system = Number(nearby.getAttribute("data-galaxy-nearby"));
+        const galaxy = session.view?.galaxy?.galaxy;
+        if (galaxy && Number.isInteger(system) && system > 0) {
+          void doGalaxyJump(galaxy, system);
+        }
         return;
       }
 
@@ -1974,6 +2053,50 @@ export function bindClickHandlers(): void {
           );
         }
         return;
+      }
+
+      const sheetClose = closestActionEl(target, "[data-galaxy-sheet-close]");
+      if (sheetClose) {
+        ev.preventDefault();
+        const back = closeGalaxyActionSheet();
+        schedulePaint();
+        focusGalaxyTestId(back);
+        return;
+      }
+
+      if (!closestActionEl(target, ".galaxy-action-sheet")) {
+        const miniOpener = closestActionEl(target, "[data-galaxy-open-mini]");
+        const slotOpener = closestActionEl(target, "[data-galaxy-open-slot]");
+        const selection =
+          typeof window.getSelection === "function" ? window.getSelection() : null;
+        const selecting = Boolean(selection && selection.toString().length > 0);
+        if (!selecting && miniOpener) {
+          ev.preventDefault();
+          const planetId = miniOpener.getAttribute("data-galaxy-open-mini") ?? "";
+          if (planetId) {
+            const returnTestId =
+              miniOpener.getAttribute("data-testid") ??
+              `galaxy-mini-open-${planetId}`;
+            toggleGalaxyMiniSheet(planetId, returnTestId);
+            schedulePaint();
+            if (galaxyActionSheet()) focusOpenGalaxySheet();
+            else focusGalaxyTestId(returnTestId);
+          }
+          return;
+        }
+        if (!selecting && slotOpener) {
+          ev.preventDefault();
+          const slot = Number(slotOpener.getAttribute("data-galaxy-open-slot"));
+          if (Number.isInteger(slot) && slot > 0) {
+            const returnTestId =
+              slotOpener.getAttribute("data-testid") ?? `galaxy-slot-open-${slot}`;
+            toggleGalaxySlotSheet(slot, returnTestId);
+            schedulePaint();
+            if (galaxyActionSheet()) focusOpenGalaxySheet();
+            else focusGalaxyTestId(returnTestId);
+          }
+          return;
+        }
       }
 
       if (closestActionEl(target, "[data-propose-strike]")) {
