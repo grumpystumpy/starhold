@@ -16,10 +16,12 @@ import {
 import {
   doBuild,
   doBuildDefense,
+  doGalaxyNav,
   doMarkEventsRead,
   doResearch,
   doUpgrade,
 } from "./main-actions";
+import { classifyGalaxySwipe } from "./galaxy-orbit";
 import { collapseTips, positionTip, toggleTip } from "./ui/render-tooltips";
 import { closeExactAmounts } from "./ui/exact-resources";
 
@@ -212,4 +214,90 @@ export function bindPointerHandlers(): void {
     },
     true,
   );
+
+  bindGalaxySwipe();
+}
+
+interface GalaxySwipeGesture {
+  id: number;
+  x: number;
+  y: number;
+  pointerType: string;
+  ignored: boolean;
+  locked: "none" | "h" | "v";
+}
+
+function galaxySwipeIgnored(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return true;
+  if (!target.closest("[data-testid='galaxy-panel']")) return true;
+  if (
+    target.closest(
+      "input, textarea, select, a, [data-galaxy-jump-form], .galaxy-nearby-strip, .galaxy-action-sheet, .galaxy-favorites, .galaxy-slot-label, .galaxy-slot-climate",
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/** Phone swipe between systems. Taps, vertical scroll, and text stay put. */
+function bindGalaxySwipe(): void {
+  let gesture: GalaxySwipeGesture | null = null;
+
+  root.addEventListener(
+    "pointerdown",
+    (ev) => {
+      if (ev.pointerType !== "touch" && ev.pointerType !== "pen") return;
+      gesture = {
+        id: ev.pointerId,
+        x: ev.clientX,
+        y: ev.clientY,
+        pointerType: ev.pointerType,
+        ignored: galaxySwipeIgnored(ev.target),
+        locked: "none",
+      };
+    },
+    true,
+  );
+
+  window.addEventListener(
+    "pointermove",
+    (ev) => {
+      if (!gesture || ev.pointerId !== gesture.id || gesture.ignored) return;
+      if (gesture.locked === "v") return;
+      const dx = ev.clientX - gesture.x;
+      const dy = ev.clientY - gesture.y;
+      if (gesture.locked === "none") {
+        if (Math.abs(dy) > 12 && Math.abs(dy) >= Math.abs(dx)) {
+          gesture.locked = "v";
+          return;
+        }
+        if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)) gesture.locked = "h";
+      }
+      if (gesture.locked === "h") ev.preventDefault();
+    },
+    { passive: false },
+  );
+
+  const endSwipe = (ev: PointerEvent) => {
+    if (!gesture || ev.pointerId !== gesture.id) return;
+    const dx = ev.clientX - gesture.x;
+    const dy = ev.clientY - gesture.y;
+    const pointerType = gesture.pointerType;
+    const ignored = gesture.ignored;
+    gesture = null;
+    const decision = classifyGalaxySwipe({
+      dx,
+      dy,
+      pointerType,
+      ignoredTarget: ignored,
+    });
+    if (decision === "ignore") return;
+    session.suppressClickUntil = Date.now() + GESTURE_PAINT_GRACE_MS;
+    void doGalaxyNav(decision);
+  };
+  window.addEventListener("pointerup", endSwipe, true);
+  window.addEventListener("pointercancel", () => {
+    gesture = null;
+  }, true);
 }

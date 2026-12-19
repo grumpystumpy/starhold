@@ -1,7 +1,8 @@
 import type { PlayerView } from "@starhold/game";
 import { forgetSoundBaseline, observeViewSounds } from "../settings";
-import { session } from "../session";
+import { schedulePaint, session } from "../session";
 import { startCountdownTick } from "./countdown";
+import { setLazyPainter } from "./lazy-slots";
 import type { NavPage } from "./nav";
 import { morphHtml } from "./morph-dom";
 import { canPatchShell, patchLiveChrome } from "./patch-chrome";
@@ -13,15 +14,14 @@ import { syncVacationBanner, syncWhatsNewPopup } from "./render-shell";
 import { applyGalaxySpotlight, closeQuickJump, syncQuickJump } from "./quick-jump";
 import { applyOnboardingHighlight, resetScrollOnPageChange } from "./onboarding-jump";
 import { renderJoin, reconnectScreenHtml } from "./render-chrome";
-import { creditsPageHtml } from "./render-credits";
 import { helpPageHtml } from "./render-help";
 import {
   fleetDraftWithAcsPrefill,
   salvageFleetForm,
   type FleetDraft,
 } from "./render-fleets";
-import { dashboardHtml, mainColumnHtml } from "./render-dashboard";
-import { captureMerchantDraft } from "./render-shop";
+import { creditsColumnHtml, dashboardHtml, mainColumnHtml } from "./render-dashboard";
+import { captureMerchantDraft } from "./shop-merchant";
 import type { UiHandlers } from "./render-helpers";
 import {
   eventsBannerHtml,
@@ -30,6 +30,8 @@ import {
   watchFleetLaunches,
 } from "./render-events";
 import { syncPwaChrome } from "../pwa";
+
+setLazyPainter(schedulePaint);
 
 function finishPwaChrome(): void {
   if (typeof document === "undefined") return;
@@ -98,7 +100,7 @@ export function renderApp(
     stopEventsCountdown();
     syncBackdrop(false, state.activePage);
     if (session.accountMenu === "credits") {
-      root.innerHTML = `<main class="join-sky" data-testid="credits-standalone">${creditsPageHtml()}</main>`;
+      root.innerHTML = `<main class="join-sky" data-testid="credits-standalone">${creditsColumnHtml()}</main>`;
       finishPwaChrome();
       return;
     }

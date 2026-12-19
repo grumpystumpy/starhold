@@ -18,7 +18,7 @@ import {
   planetArtFor,
 } from "./assets";
 import { accountMenuFromPath } from "./nav";
-import { creditsPageHtml } from "./render-credits";
+import { creditsPageHtml } from "./render-credits-page";
 import { helpPageHtml } from "./render-help";
 import { renderApp } from "./render-app";
 import { researchRow, shipRow } from "./render-chrome-rows";

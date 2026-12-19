@@ -4,6 +4,7 @@ import { writeExactResource } from "./exact-resources";
 import { fmt, fmtEta, remainingSeconds } from "./format";
 
 let timer: number | undefined;
+let visibilityHandler: (() => void) | null = null;
 
 function paintLocalResources(now: number): void {
   const view = session.view;
@@ -31,26 +32,63 @@ function paintLocalResources(now: number): void {
 
 /**
  * ETAs and resource stocks advance from the last server snapshot.
- * This timer never calls the network.
+ * This timer never calls the network. A hidden tab does not keep ticking.
  */
-export function startCountdownTick(): void {
+export function paintCountdown(now = Date.now()): void {
+  document.querySelectorAll<HTMLElement>("[data-eta-until]").forEach((el) => {
+    const until = Number(el.dataset.etaUntil);
+    if (!Number.isFinite(until)) return;
+    el.textContent = fmtEta(remainingSeconds(until, now));
+  });
+  document.querySelectorAll<HTMLElement>("[data-afford-until]").forEach((el) => {
+    const until = Number(el.dataset.affordUntil);
+    if (!Number.isFinite(until)) return;
+    const remainingMs = until - now;
+    el.textContent =
+      remainingMs > 0
+        ? `Affordable in ${fmtAffordableDuration(remainingMs / 1000)}`
+        : "Affordable soon";
+  });
+  paintLocalResources(now);
+}
+
+function startInterval(): void {
   if (timer !== undefined) return;
-  timer = window.setInterval(() => {
-    const now = Date.now();
-    document.querySelectorAll<HTMLElement>("[data-eta-until]").forEach((el) => {
-      const until = Number(el.dataset.etaUntil);
-      if (!Number.isFinite(until)) return;
-      el.textContent = fmtEta(remainingSeconds(until, now));
-    });
-    document.querySelectorAll<HTMLElement>("[data-afford-until]").forEach((el) => {
-      const until = Number(el.dataset.affordUntil);
-      if (!Number.isFinite(until)) return;
-      const remainingMs = until - now;
-      el.textContent =
-        remainingMs > 0
-          ? `Affordable in ${fmtAffordableDuration(remainingMs / 1000)}`
-          : "Affordable soon";
-    });
-    paintLocalResources(now);
-  }, 250);
+  timer = window.setInterval(() => paintCountdown(), 250);
+}
+
+function stopInterval(): void {
+  if (timer === undefined) return;
+  window.clearInterval(timer);
+  timer = undefined;
+}
+
+function onVisibilityChange(): void {
+  if (document.visibilityState === "hidden") {
+    stopInterval();
+    return;
+  }
+  paintCountdown();
+  startInterval();
+}
+
+export function startCountdownTick(): void {
+  if (!visibilityHandler && typeof document.addEventListener === "function") {
+    visibilityHandler = onVisibilityChange;
+    document.addEventListener("visibilitychange", visibilityHandler);
+  }
+  if (document.visibilityState === "hidden") {
+    stopInterval();
+    return;
+  }
+  startInterval();
+}
+
+/** Drop the interval and the visibility listener. Used by tests and teardown. */
+export function stopCountdownTick(): void {
+  stopInterval();
+  if (visibilityHandler && typeof document.removeEventListener === "function") {
+    document.removeEventListener("visibilitychange", visibilityHandler);
+  }
+  visibilityHandler = null;
 }

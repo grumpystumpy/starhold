@@ -17,6 +17,7 @@ import {
   fetchCommanderMail,
   fetchSecurity,
   fetchState,
+  peekCachedState,
   changeAccountPassword,
   generateRecoveryCodes,
   invalidateCachedState,
@@ -57,6 +58,8 @@ import {
 import { captureGameEvent, identifyCommander } from "./telemetry";
 import { settleMutation } from "./recover-action";
 import { refreshMarketIfOpen } from "./main-actions-market";
+import { neighborSystems } from "./galaxy-orbit";
+import { closeGalaxyActionSheet } from "./ui/galaxy-action-sheet";
 
 /** Background refresh cadence. Actions apply their own response immediately. */
 export const POLL_INTERVAL_MS = 30_000;
@@ -166,7 +169,7 @@ async function retryResume(): Promise<void> {
 let pollPlayerId: string | null = null;
 let pollChain: Promise<void> | null = null;
 let refreshGen = 0;
-let refreshInFlight: { key: string; promise: Promise<void> } | null = null;
+let refreshInFlight: { key: string; gen: number; promise: Promise<void> } | null = null;
 let visibilityBound = false;
 let activityBound = false;
 let lastActivityAt = 0;
@@ -525,11 +528,13 @@ export function silentRefresh(
 ): Promise<void> {
   const scanners = opts?.scanners === true;
   const key = refreshKey(playerId, scanners);
-  if (refreshInFlight?.key === key) return refreshInFlight.promise;
+  if (refreshInFlight?.key === key && refreshInFlight.gen === refreshGen) {
+    return refreshInFlight.promise;
+  }
   const promise = refreshOnce(playerId, errorLabel, prefixLabel, scanners).finally(() => {
     if (refreshInFlight?.promise === promise) refreshInFlight = null;
   });
-  refreshInFlight = { key, promise };
+  refreshInFlight = { key, gen: refreshGen, promise };
   return promise;
 }
 
@@ -618,6 +623,11 @@ async function refreshOnce(
     session.view = view;
     syncScannerOverlayFromPlanet();
     schedulePaint();
+    if (session.activePage === "galaxy") {
+      const shownGalaxy = session.galaxyGalaxy ?? view.galaxy.galaxy;
+      const shownSystem = session.galaxySystem ?? view.galaxy.system;
+      scheduleNeighborPrefetch(playerId, shownGalaxy, shownSystem);
+    }
   } catch (err) {
     if (gen !== refreshGen) return;
     if (!session.error || Date.now() >= session.flashUntil) {
@@ -1229,8 +1239,70 @@ export async function doRefresh(): Promise<void> {
   }
 }
 
+/**
+ * Preload only system-1 and system+1. Deferred so the hop's own state read
+ * stays the one the click awaits. A newer hop or a swapped fetch skips it.
+ */
+function scheduleNeighborPrefetch(
+  playerId: string,
+  galaxy: number,
+  system: number,
+): void {
+  const fetchNow = globalThis.fetch;
+  const gen = refreshGen;
+  window.setTimeout(() => {
+    if (gen !== refreshGen) return;
+    if (globalThis.fetch !== fetchNow) return;
+    const [prev, next] = neighborSystems(system);
+    const targets = prev === next ? [prev] : [prev, next];
+    for (const neighbor of targets) {
+      if (neighbor === system) continue;
+      if (peekCachedState(playerId, galaxy, neighbor, true)) continue;
+      void fetchState(playerId, galaxy, neighbor, {
+        scanners: true,
+        page: "galaxy",
+      }).catch(() => {
+        /* A missed neighbor preload still leaves the arrow fetch. */
+      });
+    }
+  }, 0);
+}
+
+/**
+ * Show a cached neighbor immediately and refresh behind it.
+ * Nav buttons stay enabled: this does not set `session.busy`.
+ * `refreshGen` drops a slow response from the system we just left.
+ */
+async function openGalaxyAt(galaxy: number, system: number): Promise<void> {
+  const current = session.view;
+  if (!current) return;
+  closeGalaxyActionSheet();
+  bumpInFlightRefresh();
+  session.galaxyGalaxy = galaxy;
+  session.galaxySystem = system;
+  const playerId = current.player.id;
+  const cached = peekCachedState(playerId, galaxy, system, true);
+  if (
+    cached &&
+    cached.player?.id === playerId &&
+    cached.galaxy?.galaxy === galaxy &&
+    cached.galaxy?.system === system
+  ) {
+    session.view = cached;
+    if (cached.scannerMoons) session.scannerMoons = cached.scannerMoons;
+    syncScannerOverlayFromPlanet();
+    schedulePaint();
+  }
+  try {
+    await silentRefresh(playerId, "Galaxy nav failed.", false, { scanners: true });
+  } finally {
+    deferBackgroundPoll();
+  }
+}
+
 export async function doGalaxyNav(dir: "prev" | "next"): Promise<void> {
   if (!session.view) return;
+  const galaxy = session.galaxyGalaxy ?? session.view.galaxy.galaxy;
   const current = session.galaxySystem ?? session.view.galaxy.system;
   const next =
     dir === "next"
@@ -1240,36 +1312,13 @@ export async function doGalaxyNav(dir: "prev" | "next"): Promise<void> {
       : current <= 1
         ? MAP_SYSTEMS
         : current - 1;
-  session.galaxySystem = next;
-  session.busy = true;
-  schedulePaint();
-  try {
-    await silentRefresh(session.view.player.id, "Galaxy nav failed.", false, {
-      scanners: true,
-    });
-  } finally {
-    session.busy = false;
-    schedulePaint();
-    deferBackgroundPoll();
-  }
+  await openGalaxyAt(galaxy, next);
 }
 
 export async function doGalaxyJump(galaxy: number, system: number): Promise<void> {
   if (!session.view) return;
   if (session.view.galaxy.galaxy === galaxy && session.view.galaxy.system === system) return;
-  session.galaxyGalaxy = galaxy;
-  session.galaxySystem = system;
-  session.busy = true;
-  schedulePaint();
-  try {
-    await silentRefresh(session.view.player.id, "Galaxy nav failed.", false, {
-      scanners: true,
-    });
-  } finally {
-    session.busy = false;
-    schedulePaint();
-    deferBackgroundPoll();
-  }
+  await openGalaxyAt(galaxy, system);
 }
 
 export async function doGalaxyGalaxyNav(dir: "prev" | "next"): Promise<void> {

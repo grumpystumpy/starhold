@@ -19,15 +19,7 @@ import { handlePushToggle } from "./push-alerts";
 import { syncPhoneMore } from "./ui/patch-chrome";
 import { closeExactAmounts, repositionOpenExact, toggleExactResource } from "./ui/exact-resources";
 import { closePlanetRename, normalizedPlanetName, togglePlanetRename } from "./ui/planet-rename";
-import {
-  applyCombatSimField,
-  applyCombatSimPaste,
-  loadCombatSimSpy,
-  resetCombatSimOrbit,
-  runCombatSim,
-  setCombatSimSeed,
-} from "./ui/render-combat-sim";
-import { describeMarketPost } from "./ui/render-shop";
+import { describeMarketPost, syncResourceMerchant } from "./ui/shop-merchant";
 import {
   asMarketResource,
   marketBook,
@@ -35,7 +27,6 @@ import {
   setMarketDraft,
 } from "./ui/market-panel";
 import { syncBuildCountReason } from "./ui/render-chrome-rows";
-import { syncResourceMerchant } from "./ui/render-shop";
 import {
   clearFlash,
   closestActionEl,
@@ -156,6 +147,13 @@ import {
   toggleGalaxyFavorite,
   jumpTargetFromFavoriteId,
 } from "./galaxy-favorites";
+import { saveGalaxyView } from "./galaxy-view";
+import {
+  closeGalaxyActionSheet,
+  galaxyActionSheet,
+  toggleGalaxyMiniSheet,
+  toggleGalaxySlotSheet,
+} from "./ui/galaxy-action-sheet";
 import {
   pressBuildMax,
   pressCargoFill,
@@ -275,6 +273,47 @@ export async function submitGalaxyPin(slot: number): Promise<void> {
   );
 }
 
+function focusGalaxyTestId(testId: string | null): void {
+  if (!testId || !/^[\w.:-]+$/.test(testId)) return;
+  root.querySelector<HTMLElement>(`[data-testid="${testId}"]`)?.focus();
+}
+
+function focusOpenGalaxySheet(): void {
+  root
+    .querySelector<HTMLElement>(
+      ".galaxy-action-sheet:not([hidden]) .galaxy-action-sheet-close",
+    )
+    ?.focus();
+}
+
+function trapGalaxySheetTab(ev: KeyboardEvent): boolean {
+  if (ev.key !== "Tab" || !galaxyActionSheet()) return false;
+  const sheet = root.querySelector<HTMLElement>(".galaxy-action-sheet:not([hidden])");
+  if (!sheet) return false;
+  const focusable = [
+    ...sheet.querySelectorAll<HTMLElement>(
+      "button:not([disabled]), input:not([disabled]), textarea:not([disabled]), a[href]",
+    ),
+  ];
+  if (focusable.length === 0) return false;
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (!first || !last) return false;
+  const active = document.activeElement;
+  const inside = active instanceof Node && sheet.contains(active);
+  if (ev.shiftKey && (active === first || !inside)) {
+    ev.preventDefault();
+    last.focus();
+    return true;
+  }
+  if (!ev.shiftKey && (active === last || !inside)) {
+    ev.preventDefault();
+    first.focus();
+    return true;
+  }
+  return false;
+}
+
 export function onShellKeydown(ev: { key: string; preventDefault(): void }): void {
   if (ev.key !== "Escape") return;
   if (commanderDossierOpenId()) {
@@ -289,6 +328,13 @@ export function onShellKeydown(ev: { key: string; preventDefault(): void }): voi
   }
   if (closeExactAmounts(root)) {
     ev.preventDefault();
+    return;
+  }
+  if (galaxyActionSheet()) {
+    ev.preventDefault();
+    const back = closeGalaxyActionSheet();
+    schedulePaint();
+    focusGalaxyTestId(back);
     return;
   }
   if (!session.phoneMoreOpen) return;
@@ -378,6 +424,10 @@ function handleQuickJumpKey(ev: KeyboardEvent): boolean {
   return true;
 }
 
+function loadCombatSim() {
+  return import("./ui/render-combat-sim");
+}
+
 export function bindClickHandlers(): void {
   setBeforeNavigate(() => {
     closeQuickJump();
@@ -394,6 +444,7 @@ export function bindClickHandlers(): void {
       }
     }
     if (handleQuickJumpKey(ev)) return;
+    if (trapGalaxySheetTab(ev)) return;
     onShellKeydown(ev);
   });
 
@@ -959,6 +1010,29 @@ export function bindClickHandlers(): void {
         ev.preventDefault();
         const dir = galaxyNav.getAttribute("data-galaxy-nav");
         if (dir === "prev" || dir === "next") void doGalaxyNav(dir);
+        return;
+      }
+
+      const galaxyViewBtn = closestActionEl(target, "[data-galaxy-view]");
+      if (galaxyViewBtn) {
+        ev.preventDefault();
+        const mode = galaxyViewBtn.getAttribute("data-galaxy-view");
+        if (mode === "map" || mode === "list") {
+          saveGalaxyView(browserFavoriteStorage(), mode);
+          closeGalaxyActionSheet();
+          schedulePaint();
+        }
+        return;
+      }
+
+      const nearby = closestActionEl(target, "[data-galaxy-nearby]");
+      if (nearby) {
+        ev.preventDefault();
+        const system = Number(nearby.getAttribute("data-galaxy-nearby"));
+        const galaxy = session.view?.galaxy?.galaxy;
+        if (galaxy && Number.isInteger(system) && system > 0) {
+          void doGalaxyJump(galaxy, system);
+        }
         return;
       }
 
@@ -1730,17 +1804,24 @@ export function bindClickHandlers(): void {
       if (simRun) {
         ev.preventDefault();
         const seedEl = root.querySelector<HTMLInputElement>("[data-testid='combat-sim-seed']");
-        if (seedEl) setCombatSimSeed(seedEl.value);
-        if (session.view) runCombatSim(session.view);
-        schedulePaint();
+        const seed = seedEl?.value;
+        const view = session.view;
+        void loadCombatSim().then((sim) => {
+          if (seed != null) sim.setCombatSimSeed(seed);
+          if (view) sim.runCombatSim(view);
+          schedulePaint();
+        });
         return;
       }
 
       const simReset = closestActionEl(target, "[data-sim-reset]");
       if (simReset) {
         ev.preventDefault();
-        if (session.view) resetCombatSimOrbit(session.view.planet);
-        schedulePaint();
+        const planet = session.view?.planet;
+        void loadCombatSim().then((sim) => {
+          if (planet) sim.resetCombatSimOrbit(planet);
+          schedulePaint();
+        });
         return;
       }
 
@@ -1748,8 +1829,11 @@ export function bindClickHandlers(): void {
       if (simPaste) {
         ev.preventDefault();
         const area = root.querySelector<HTMLTextAreaElement>("[data-testid='combat-sim-paste']");
-        applyCombatSimPaste(area?.value ?? "");
-        schedulePaint();
+        const text = area?.value ?? "";
+        void loadCombatSim().then((sim) => {
+          sim.applyCombatSimPaste(text);
+          schedulePaint();
+        });
         return;
       }
 
@@ -1971,6 +2055,50 @@ export function bindClickHandlers(): void {
         return;
       }
 
+      const sheetClose = closestActionEl(target, "[data-galaxy-sheet-close]");
+      if (sheetClose) {
+        ev.preventDefault();
+        const back = closeGalaxyActionSheet();
+        schedulePaint();
+        focusGalaxyTestId(back);
+        return;
+      }
+
+      if (!closestActionEl(target, ".galaxy-action-sheet")) {
+        const miniOpener = closestActionEl(target, "[data-galaxy-open-mini]");
+        const slotOpener = closestActionEl(target, "[data-galaxy-open-slot]");
+        const selection =
+          typeof window.getSelection === "function" ? window.getSelection() : null;
+        const selecting = Boolean(selection && selection.toString().length > 0);
+        if (!selecting && miniOpener) {
+          ev.preventDefault();
+          const planetId = miniOpener.getAttribute("data-galaxy-open-mini") ?? "";
+          if (planetId) {
+            const returnTestId =
+              miniOpener.getAttribute("data-testid") ??
+              `galaxy-mini-open-${planetId}`;
+            toggleGalaxyMiniSheet(planetId, returnTestId);
+            schedulePaint();
+            if (galaxyActionSheet()) focusOpenGalaxySheet();
+            else focusGalaxyTestId(returnTestId);
+          }
+          return;
+        }
+        if (!selecting && slotOpener) {
+          ev.preventDefault();
+          const slot = Number(slotOpener.getAttribute("data-galaxy-open-slot"));
+          if (Number.isInteger(slot) && slot > 0) {
+            const returnTestId =
+              slotOpener.getAttribute("data-testid") ?? `galaxy-slot-open-${slot}`;
+            toggleGalaxySlotSheet(slot, returnTestId);
+            schedulePaint();
+            if (galaxyActionSheet()) focusOpenGalaxySheet();
+            else focusGalaxyTestId(returnTestId);
+          }
+          return;
+        }
+      }
+
       if (closestActionEl(target, "[data-propose-strike]")) {
         ev.preventDefault();
         const picked = fleetStrikeTarget();
@@ -1996,8 +2124,10 @@ export function bindClickHandlers(): void {
     if (el instanceof HTMLSelectElement && el.matches("[data-sim-spy]")) {
       const report = session.view?.spyReports?.find((row) => row.id === el.value);
       if (report) {
-        loadCombatSimSpy(report);
-        schedulePaint();
+        void loadCombatSim().then((sim) => {
+          sim.loadCombatSimSpy(report);
+          schedulePaint();
+        });
       }
       return;
     }
@@ -2005,7 +2135,9 @@ export function bindClickHandlers(): void {
       (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) &&
       el.matches("[data-sim-attacker], [data-sim-defender-ship], [data-sim-defender-defense], [data-sim-seed], [data-sim-paste]")
     ) {
-      applyCombatSimField(el);
+      void loadCombatSim().then((sim) => {
+        sim.applyCombatSimField(el);
+      });
       return;
     }
     if (el instanceof HTMLElement && el.closest("[data-testid='resource-merchant']")) {
@@ -2104,7 +2236,9 @@ export function bindClickHandlers(): void {
       (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) &&
       el.matches("[data-sim-attacker], [data-sim-defender-ship], [data-sim-defender-defense], [data-sim-seed], [data-sim-paste]")
     ) {
-      applyCombatSimField(el);
+      void loadCombatSim().then((sim) => {
+        sim.applyCombatSimField(el);
+      });
       return;
     }
     if (!(el instanceof HTMLInputElement)) return;

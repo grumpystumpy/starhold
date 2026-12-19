@@ -1,45 +1,31 @@
 import {
-  assessResourceMerchant,
   PLAYER_TRADE_FEE_PERCENT,
   PLAYER_TRADE_MIN_AMOUNT,
-  type PlayerTradeList,
   quoteResourceMerchant,
   RESOURCE_MERCHANT_FEE_PERCENT,
   RESOURCE_MERCHANT_VALUE,
   type MerchantResource,
   type PlayerView,
-  type Resources,
 } from "@starhold/game";
 import { fmt } from "./format";
+import { registerLazy } from "./lazy-slots";
 import {
   marketBook,
   marketDraft,
-  type MarketDraft,
 } from "./market-panel";
 import { escapeAttr, escapeHtml } from "./render-escape";
+import {
+  currentMerchantDraft,
+  describeMarketPost,
+  isMerchantResource,
+  merchantFormState,
+  type MerchantDraft,
+} from "./shop-merchant";
 import {
   officersPanelHtml,
   skillsPanelHtml,
 } from "./render-officers-skills";
 import { SHOP_TABS, shopTabFromUrl, type ShopTab } from "./nav";
-
-export type MerchantDraft = {
-  give: MerchantResource;
-  get: MerchantResource;
-  amount: string;
-};
-
-const DEFAULT_MERCHANT_DRAFT: MerchantDraft = {
-  give: "metal",
-  get: "deuterium",
-  amount: "",
-};
-
-let merchantDraft: MerchantDraft = { ...DEFAULT_MERCHANT_DRAFT };
-
-function isMerchantResource(value: string | undefined): value is MerchantResource {
-  return value === "metal" || value === "crystal" || value === "deuterium";
-}
 
 function resourceWord(id: MerchantResource): string {
   switch (id) {
@@ -56,50 +42,6 @@ function resourceWord(id: MerchantResource): string {
   }
 }
 
-function parseMerchantAmount(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (!/^[0-9]+$/.test(trimmed)) return null;
-  const amount = Number(trimmed);
-  return Number.isSafeInteger(amount) ? amount : null;
-}
-
-export function merchantFormState(input: {
-  give: string;
-  get: string;
-  amount: string;
-  have: Resources;
-  storage: Resources;
-  busy: boolean;
-}): { preview: string; error: string; disabled: boolean } {
-  const parsed = parseMerchantAmount(input.amount);
-  if (parsed === null) {
-    return {
-      preview: "Enter an amount to see the exact output.",
-      error: input.amount.trim() === "" ? "" : "Enter a whole amount.",
-      disabled: true,
-    };
-  }
-  const assessment = assessResourceMerchant({
-    give: input.give,
-    get: input.get,
-    amount: parsed,
-    have: input.have,
-    storage: input.storage,
-  });
-  const receive = isMerchantResource(input.get) ? input.get : "resources";
-  let preview = "Enter an amount to see the exact output.";
-  if (assessment.output != null && assessment.output > 0) {
-    preview = `You receive ${assessment.output} ${receive}.`;
-  } else if (assessment.output === 0) {
-    preview = "This amount returns nothing after the fee.";
-  }
-  return {
-    preview,
-    error: assessment.ok ? "" : assessment.error,
-    disabled: input.busy || !assessment.ok,
-  };
-}
-
 function merchantExample(): string {
   const amount = RESOURCE_MERCHANT_VALUE.metal * 1000;
   const quote = quoteResourceMerchant("metal", "deuterium", amount);
@@ -114,7 +56,7 @@ function merchantOption(value: MerchantResource, selected: MerchantResource): st
 
 export function resourceMerchantSection(
   view: PlayerView,
-  draft: MerchantDraft = merchantDraft,
+  draft: MerchantDraft = currentMerchantDraft(),
   busy = false,
 ): string {
   const have = view.planet.resources;
@@ -149,51 +91,6 @@ export function resourceMerchantSection(
   </section>`;
 }
 
-export function captureMerchantDraft(scope: ParentNode): void {
-  const give = scope.querySelector<HTMLSelectElement>("[data-merchant-give]")?.value;
-  const get = scope.querySelector<HTMLSelectElement>("[data-merchant-get]")?.value;
-  const amount = scope.querySelector<HTMLInputElement>("[data-merchant-amount]")?.value;
-  if (!isMerchantResource(give) || !isMerchantResource(get) || amount === undefined) return;
-  merchantDraft = { give, get, amount };
-}
-
-export function syncResourceMerchant(scope: ParentNode): void {
-  const section = scope.querySelector<HTMLElement>('[data-testid="resource-merchant"]');
-  if (!section) return;
-  const giveEl = section.querySelector<HTMLSelectElement>("[data-merchant-give]");
-  const getEl = section.querySelector<HTMLSelectElement>("[data-merchant-get]");
-  const amountEl = section.querySelector<HTMLInputElement>("[data-merchant-amount]");
-  const preview = section.querySelector<HTMLElement>("[data-merchant-preview]");
-  const error = section.querySelector<HTMLElement>("[data-merchant-error]");
-  const button = section.querySelector<HTMLButtonElement>("[data-merchant-trade]");
-  if (!giveEl || !getEl || !amountEl || !preview || !error || !button) return;
-  if (isMerchantResource(giveEl.value) && isMerchantResource(getEl.value)) {
-    merchantDraft = { give: giveEl.value, get: getEl.value, amount: amountEl.value };
-  }
-  const state = merchantFormState({
-    give: giveEl.value,
-    get: getEl.value,
-    amount: amountEl.value,
-    have: {
-      metal: Number(section.dataset.haveMetal ?? 0),
-      crystal: Number(section.dataset.haveCrystal ?? 0),
-      deuterium: Number(section.dataset.haveDeuterium ?? 0),
-    },
-    storage: {
-      metal: Number(section.dataset.storageMetal ?? 0),
-      crystal: Number(section.dataset.storageCrystal ?? 0),
-      deuterium: Number(section.dataset.storageDeuterium ?? 0),
-    },
-    busy: section.dataset.busy === "true",
-  });
-  preview.textContent = state.preview;
-  error.textContent = state.error;
-  error.hidden = state.error === "";
-  button.disabled = state.disabled;
-  if (state.error) button.setAttribute("aria-describedby", error.id);
-  else button.removeAttribute("aria-describedby");
-}
-
 function resourcesPanel(view: PlayerView, busy: boolean): string {
   const balance = view.starshards ?? 0;
   const resources = view.planet.resources;
@@ -223,7 +120,7 @@ function resourcesPanel(view: PlayerView, busy: boolean): string {
       <button type="button" data-trade-resources="sell" data-testid="trade-sell-resources" ${busy || !canSell ? "disabled" : ""}>Sell resource bundle · +${fmt(1500)} ✦</button>
     </div>
   </section>
-  ${resourceMerchantSection(view, merchantDraft, busy)}`;
+  ${resourceMerchantSection(view, currentMerchantDraft(), busy)}`;
 }
 
 const TAB_LABELS: Record<ShopTab, string> = {
@@ -325,11 +222,6 @@ function itemsPanel(view: PlayerView, busy: boolean): string {
   return html;
 }
 
-function marketNet(amount: number): number {
-  if (!Number.isFinite(amount)) return 0;
-  return Math.floor((amount * (100 - PLAYER_TRADE_FEE_PERCENT)) / 100);
-}
-
 function marketSpan(ms: number): string {
   const sec = Math.max(0, Math.floor(ms / 1000));
   if (sec < 60) return `${sec}s`;
@@ -338,50 +230,6 @@ function marketSpan(ms: number): string {
   const hr = Math.floor(min / 60);
   if (hr < 72) return `${hr}h`;
   return `${Math.floor(hr / 24)}d`;
-}
-
-export function describeMarketPost(
-  view: PlayerView,
-  book: PlayerTradeList | null,
-  draft: MarketDraft,
-  busy: boolean,
-): { reason: string | null; preview: string } {
-  const buyerNet = marketNet(draft.offerAmount);
-  const sellerNet = marketNet(draft.requestAmount);
-  const preview = `Buyer receives ${fmt(buyerNet)} ${draft.offerResource}. You receive ${fmt(sellerNet)} ${draft.requestResource}.`;
-  if (busy) return { reason: "Busy.", preview };
-  if (!book || book.callerPlayerId !== view.player.id) {
-    return { reason: "Loading the market…", preview };
-  }
-  if (book.newbie) return { reason: "Newbie protection blocks market trades.", preview };
-  if (book.openOwn >= book.maxOpenPerPlayer) {
-    return {
-      reason: `You already have ${book.maxOpenPerPlayer} open offers.`,
-      preview,
-    };
-  }
-  if (
-    !Number.isInteger(draft.offerAmount) ||
-    !Number.isInteger(draft.requestAmount) ||
-    draft.offerAmount < PLAYER_TRADE_MIN_AMOUNT ||
-    draft.requestAmount < PLAYER_TRADE_MIN_AMOUNT
-  ) {
-    return {
-      reason: `Amounts must be integers of at least ${fmt(PLAYER_TRADE_MIN_AMOUNT)}.`,
-      preview,
-    };
-  }
-  if (draft.offerResource === draft.requestResource) {
-    return { reason: "Offer and request must be different resources.", preview };
-  }
-  if (buyerNet < 1 || sellerNet < 1) {
-    return { reason: "That trade would deliver nothing after the fee.", preview };
-  }
-  const stock = view.planet.resources[draft.offerResource] ?? 0;
-  if (stock < draft.offerAmount) {
-    return { reason: `Not enough ${draft.offerResource} on this planet.`, preview };
-  }
-  return { reason: null, preview };
 }
 
 function marketPanel(view: PlayerView, busy: boolean): string {
@@ -482,3 +330,5 @@ export function shopPageHtml(
     </div>
   </section>`;
 }
+
+registerLazy("shop", { shopPageHtml });

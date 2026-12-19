@@ -33,6 +33,28 @@ test("robots.txt allows the site, blocks the API, and names the sitemap", () => 
   assert.doesNotMatch(text, /Disallow:\s*\/\s*$/m);
 });
 
+test("index.html does not request Google Fonts and the self-hosted files are WOFF2", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.doesNotMatch(html, /fonts\.googleapis\.com/);
+  assert.doesNotMatch(html, /fonts\.gstatic\.com/);
+  assert.doesNotMatch(html, /<link\s+rel="stylesheet"\s*\/?>/);
+  const css = readFileSync(new URL("./ui/styles-fonts.css", import.meta.url), "utf8");
+  const fonts = [
+    "ibm-plex-sans-latin-400-normal.woff2",
+    "ibm-plex-sans-latin-500-normal.woff2",
+    "ibm-plex-sans-latin-600-normal.woff2",
+    "orbitron-latin-500-normal.woff2",
+    "orbitron-latin-700-normal.woff2",
+  ];
+  assert.equal((css.match(/@font-face/g) ?? []).length, fonts.length);
+  for (const name of fonts) {
+    const bytes = readFileSync(new URL(`../public/fonts/${name}`, import.meta.url));
+    assert.equal(bytes.subarray(0, 4).toString("ascii"), "wOF2", name);
+    assert.match(css, new RegExp(name.replace(/\./g, "\\.")));
+    assert.ok(bytes.length > 1000, name);
+  }
+});
+
 test("sitemap.xml lists the public pages", () => {
   const xml = readFileSync(new URL("../public/sitemap.xml", import.meta.url), "utf8");
   assert.match(xml, /<urlset\b[^>]*xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9"/);
