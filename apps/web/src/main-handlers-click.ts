@@ -95,6 +95,7 @@ import {
   doKickAllianceMember,
   doLaunchFleet,
   doLaunchMaxExpeditions,
+  doLaunchQuickExpeditions,
   doRecallFleet,
   doLeaveAlliance,
   doPostAllianceChat,
@@ -138,6 +139,14 @@ import {
   doUpgrade,
 } from "./main-actions";
 import { parseFleetCoords, parseGalaxyCoords } from "./galaxy-coords";
+import {
+  browserQuickShipStorage,
+  clearQuickExpeditionShipTypes,
+  quickExpeditionPickerOpen,
+  selectAllQuickExpeditionShipTypes,
+  setQuickExpeditionPickerOpen,
+  toggleQuickExpeditionShipType,
+} from "./quick-expedition-ships";
 import { fleetTargetValueForCoords } from "./ui/render-fleets-composer";
 import {
   browserFavoriteStorage,
@@ -1068,6 +1077,42 @@ export function bindClickHandlers(): void {
         const result = toggleGalaxyFavorite(browserFavoriteStorage(), parsed);
         if (result.notice) setFlash("notice", result.notice);
         schedulePaint();
+        return;
+      }
+
+      const quickShip = closestActionEl(target, "[data-galaxy-quick-ship]");
+      if (quickShip) {
+        ev.preventDefault();
+        const id = quickShip.getAttribute("data-galaxy-quick-ship");
+        if (id) toggleQuickExpeditionShipType(browserQuickShipStorage(), id);
+        schedulePaint();
+        return;
+      }
+
+      if (closestActionEl(target, "[data-galaxy-quick-ships-all]")) {
+        ev.preventDefault();
+        selectAllQuickExpeditionShipTypes(browserQuickShipStorage());
+        schedulePaint();
+        return;
+      }
+
+      if (closestActionEl(target, "[data-galaxy-quick-ships-clear]")) {
+        ev.preventDefault();
+        clearQuickExpeditionShipTypes(browserQuickShipStorage());
+        schedulePaint();
+        return;
+      }
+
+      if (closestActionEl(target, "[data-galaxy-quick-ships-toggle]")) {
+        ev.preventDefault();
+        setQuickExpeditionPickerOpen(!quickExpeditionPickerOpen());
+        schedulePaint();
+        return;
+      }
+
+      if (closestActionEl(target, "[data-galaxy-quick-expeditions]")) {
+        ev.preventDefault();
+        void doLaunchQuickExpeditions();
         return;
       }
 

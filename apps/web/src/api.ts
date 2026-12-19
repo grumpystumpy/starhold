@@ -879,7 +879,12 @@ export async function deleteFleetPresetRequest(
 
 export async function launchMaxExpeditionsRequest(
   playerId: string,
-  opts: { galaxy?: number; system?: number; originPlanetId?: string },
+  opts: {
+    galaxy?: number;
+    system?: number;
+    originPlanetId?: string;
+    shipTypes?: ShipId[];
+  },
 ): Promise<PlayerView> {
   const res = await credFetch("/api/launch-max-expeditions", {
     method: "POST",

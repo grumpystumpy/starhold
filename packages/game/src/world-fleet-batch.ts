@@ -14,7 +14,7 @@ import {
   maxFleetSlots,
   normalizeFleetShips,
 } from "./formulas.js";
-import type { FleetMission, FleetShips, UniverseState } from "./types.js";
+import type { FleetMission, FleetShips, ShipId, UniverseState } from "./types.js";
 import { playerBoosts } from "./world-boosts.js";
 import { emptyShips, ensureUniverseShape } from "./world-bootstrap.js";
 import { launchFleet } from "./world-launch.js";
@@ -38,9 +38,25 @@ function hangarHasComposition(
   return fleetShipCount(ships) >= 1;
 }
 
+const QUICK_EXPEDITION_EMPTY =
+  "Select at least one ship type for quick-send expeditions.";
+
+/** Movable hulls from `ids`, in `SHIP_ORDER`. Stationary and unknown ids drop out. */
+function selectedMovableShipIds(ids: readonly string[]): ShipId[] {
+  const wanted = new Set(ids);
+  const out: ShipId[] = [];
+  for (const id of SHIP_ORDER) {
+    if (!wanted.has(id) || isStationaryShip(id)) continue;
+    out.push(id);
+  }
+  return out;
+}
+
 /**
- * Fill free expedition slots (and fleet slots) using the Expedition preset
- * (or explicit ships). Targets deep space for the given / origin system.
+ * Fill free expedition slots.
+ * `ships` repeats one composition until the hangar or a slot limit stops it.
+ * With `ships` omitted, every movable hull in orbit is split across open slots.
+ * `shipTypes` limits that split to the chosen movable hulls.
  */
 export function launchMaxExpeditions(
   universe: UniverseState,
@@ -49,8 +65,13 @@ export function launchMaxExpeditions(
     originPlanetId?: string;
     galaxy?: number;
     system?: number;
-    /** Override Expedition preset composition. */
+    /** Repeat this composition. Takes precedence over `shipTypes`. */
     ships?: Partial<FleetShips>;
+    /**
+     * Movable hulls to split across open expedition slots.
+     * An empty list is rejected and does not send every ship.
+     */
+    shipTypes?: readonly ShipId[];
     presetId?: string;
     now?: number;
   },
@@ -121,8 +142,19 @@ export function launchMaxExpeditions(
     return { ok: true, launched, stoppedReason };
   }
 
-  // "Send max expeditions" (opts.ships is undefined):
-  // Split EVERY ship type on the origin planet evenly across open expedition slots.
+  // opts.ships is undefined: split hangar ships evenly across open expedition slots.
+  if (opts.shipTypes !== undefined && opts.shipTypes.length === 0) {
+    return { ok: false, error: QUICK_EXPEDITION_EMPTY };
+  }
+  const selectedTypes =
+    opts.shipTypes === undefined
+      ? null
+      : selectedMovableShipIds(opts.shipTypes);
+  if (selectedTypes && selectedTypes.length === 0) {
+    return { ok: false, error: QUICK_EXPEDITION_EMPTY };
+  }
+  const selectedSet = selectedTypes ? new Set(selectedTypes) : null;
+
   const activeExpeditions = Object.values(universe.fleets).filter(
     (f) => f.ownerPlayerId === player.id && f.mission === "expedition",
   ).length;
@@ -163,6 +195,7 @@ export function launchMaxExpeditions(
   let totalMovable = 0;
   for (const id of SHIP_ORDER) {
     if (isStationaryShip(id)) continue;
+    if (selectedSet && !selectedSet.has(id)) continue;
     const have = Math.max(0, Math.floor(origin.ships[id] ?? 0));
     if (have > 0) {
       availableShips[id] = have;
@@ -173,7 +206,9 @@ export function launchMaxExpeditions(
   if (totalMovable < 1) {
     return {
       ok: false,
-      error: "Not enough ships in orbit for the Expedition preset.",
+      error: selectedSet
+        ? "None of the selected ship types are in orbit on this planet."
+        : "Not enough ships in orbit for the Expedition preset.",
     };
   }
 

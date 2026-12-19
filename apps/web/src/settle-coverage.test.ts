@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import type { PlayerView } from "@starhold/game";
 import { OVERLOAD_MESSAGE } from "./api";
+import { QUICK_EXPEDITION_SHIP_TYPES_KEY } from "./quick-expedition-ships";
 
 const sourceDir = fileURLToPath(new URL(".", import.meta.url));
 
@@ -83,7 +84,13 @@ describe("settleMutation coverage for exported POST actions", () => {
     const originalLocalStorage = globalThis.localStorage;
     window.setTimeout = (() => 0) as typeof window.setTimeout;
     globalThis.localStorage = {
-      getItem: () => "p1", setItem() {}, removeItem() {}, clear() {}, key: () => null, length: 0,
+      getItem: (key: string) =>
+        key === QUICK_EXPEDITION_SHIP_TYPES_KEY ? '["scout"]' : "p1",
+      setItem() {},
+      removeItem() {},
+      clear() {},
+      key: () => null,
+      length: 0,
     } as Storage;
     root.querySelector = ((selector: string) => ({ value: selector === "#fleet-preset" ? "custom-1" : "test", checked: false, querySelector: () => null, querySelectorAll: () => [] })) as typeof root.querySelector;
     setPaintImpl(() => {});

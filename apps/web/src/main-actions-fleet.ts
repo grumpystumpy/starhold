@@ -22,6 +22,10 @@ import {
   scanSystemRequest,
 } from "./api";
 import {
+  browserQuickShipStorage,
+  loadQuickExpeditionShipTypes,
+} from "./quick-expedition-ships";
+import {
   clearFlash,
   root,
   schedulePaint,
@@ -67,14 +71,20 @@ function fleetNotice(view: NonNullable<typeof session.view>, mission: MissionTyp
     : `Fleet ${mission} launched.`;
 }
 
-function expeditionNotice(view: NonNullable<typeof session.view>, before: number): string {
+function expeditionNotice(
+  view: NonNullable<typeof session.view>,
+  before: number,
+  quick: boolean,
+): string {
   const launched = Math.max(
     0,
     view.fleets.filter((f) => f.mission === "expedition").length - before,
   );
-  return launched > 0
-    ? `Sent ${fmt(launched)} expedition${launched === 1 ? "" : "s"} (Expedition preset).`
-    : "No new expeditions launched.";
+  if (launched <= 0) return "No new expeditions launched.";
+  const noun = `expedition${launched === 1 ? "" : "s"}`;
+  return quick
+    ? `Sent ${fmt(launched)} ${noun}, splitting selected ships across open slots.`
+    : `Sent ${fmt(launched)} ${noun} (Expedition preset).`;
 }
 
 function scanNotice(view: NonNullable<typeof session.view>, before: number): string {
@@ -472,7 +482,7 @@ export async function doLaunchMaxExpeditions(): Promise<void> {
       system: session.view.galaxy.system,
       originPlanetId: session.view.planet.id,
     });
-    setFlash("notice", expeditionNotice(session.view, before));
+    setFlash("notice", expeditionNotice(session.view, before, false));
   } catch (err) {
     const before = session.view?.fleets.filter((f) => f.mission === "expedition").length ?? 0;
     await settleMutation({
@@ -480,7 +490,51 @@ export async function doLaunchMaxExpeditions(): Promise<void> {
       failureFallback: "Max expeditions failed.",
       applied: (view) =>
         view.fleets.filter((f) => f.mission === "expedition").length > before,
-      successNotice: (view) => expeditionNotice(view, before),
+      successNotice: (view) => expeditionNotice(view, before, false),
+    });
+  } finally {
+    session.busy = false;
+    schedulePaint();
+  }
+}
+
+export async function doLaunchQuickExpeditions(): Promise<void> {
+  if (!session.view) return;
+  if (session.busy) {
+    setFlash("error", "Still applying the last action — try again in a moment.");
+    schedulePaint();
+    return;
+  }
+  const shipTypes = loadQuickExpeditionShipTypes(browserQuickShipStorage());
+  if (shipTypes.length === 0) {
+    setFlash(
+      "error",
+      "Select at least one ship type for quick-send expeditions.",
+    );
+    schedulePaint();
+    return;
+  }
+  session.busy = true;
+  clearFlash();
+  schedulePaint();
+  try {
+    const before = session.view.fleets.filter((f) => f.mission === "expedition")
+      .length;
+    session.view = await launchMaxExpeditionsRequest(session.view.player.id, {
+      galaxy: session.view.galaxy.galaxy,
+      system: session.view.galaxy.system,
+      originPlanetId: session.view.planet.id,
+      shipTypes,
+    });
+    setFlash("notice", expeditionNotice(session.view, before, true));
+  } catch (err) {
+    const before = session.view?.fleets.filter((f) => f.mission === "expedition").length ?? 0;
+    await settleMutation({
+      err,
+      failureFallback: "Quick send expeditions failed.",
+      applied: (view) =>
+        view.fleets.filter((f) => f.mission === "expedition").length > before,
+      successNotice: (view) => expeditionNotice(view, before, true),
     });
   } finally {
     session.busy = false;
