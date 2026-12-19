@@ -166,12 +166,16 @@ button.event-recall {
   gap: 0.35rem;
   margin: 0.25rem 0 0;
   align-items: center;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .galaxy-action {
   display: inline-flex;
   align-items: center;
   gap: 0.2rem;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .galaxy-action > button {
@@ -181,6 +185,83 @@ button.event-recall {
   padding: 0.15rem 0.25rem;
   font-size: 0.72rem;
   line-height: 1.1;
+}
+
+.galaxy-expedition-scan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.galaxy-scan-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.galaxy-quick-slots {
+  font-size: 0.68rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.galaxy-quick-ships-tools button,
+.galaxy-quick-ship {
+  box-sizing: border-box;
+  width: auto;
+  height: auto;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0.35rem 0.7rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.galaxy-quick-ships-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.galaxy-quick-ships-panel[hidden] {
+  display: none;
+}
+
+.galaxy-quick-ships-tools,
+.galaxy-quick-ships-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.galaxy-quick-ship:not(.is-in-orbit) {
+  color: var(--muted);
+}
+
+.galaxy-quick-ship.is-in-orbit {
+  font-weight: 700;
+}
+
+.galaxy-quick-ship.is-selected {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.galaxy-quick-ship-count {
+  font-variant-numeric: tabular-nums;
 }
 
 .galaxy-nav {

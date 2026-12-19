@@ -950,11 +950,20 @@ export function createApp(): Hono {
       galaxy?: number;
       system?: number;
       ships?: Partial<FleetShips>;
+      shipTypes?: unknown;
       presetId?: string;
     };
     if (!body.playerId) {
       return c.json({ error: "playerId required." }, 400);
     }
+    if (
+      body.shipTypes !== undefined &&
+      (!Array.isArray(body.shipTypes) ||
+        body.shipTypes.some((id) => typeof id !== "string"))
+    ) {
+      return c.json({ error: "shipTypes must be an array of ship ids." }, 400);
+    }
+    const shipTypes = body.shipTypes as ShipId[] | undefined;
     return withUniverse((universe) => {
       const result = launchMaxExpeditions(universe, {
         playerId: body.playerId!,
@@ -962,6 +971,7 @@ export function createApp(): Hono {
         galaxy: body.galaxy,
         system: body.system,
         ships: body.ships,
+        shipTypes,
         presetId: body.presetId,
       });
       if (!result.ok) return c.json({ error: result.error }, 400);

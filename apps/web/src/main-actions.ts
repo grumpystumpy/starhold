@@ -54,6 +54,7 @@ export {
   doDismissFleetSave,
   doLaunchFleet,
   doLaunchMaxExpeditions,
+  doLaunchQuickExpeditions,
   doRecallFleet,
   doSaveFleetPreset,
   doScanSystem,

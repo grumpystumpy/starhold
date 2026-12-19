@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { EXPEDITION_SLOT } from "./catalog.js";
+import type { ShipId } from "./types.js";
 import { normalizeFleetShips } from "./formulas.js";
 import {
   advanceUniverse,
@@ -159,6 +160,161 @@ describe("fleet presets + batch galaxy actions", () => {
     );
     assert.equal(universe.planets[a.planet.id].ships.scout, 14);
     assert.equal(universe.planets[a.planet.id].ships.hauler, 7);
+  });
+
+  it("launchMaxExpeditions shipTypes splits only those hulls and leaves the rest in orbit", () => {
+    const universe = createUniverse("Quick Exp Drift", 8);
+    const a = joinUniverse(universe, "QuickExp", 150_260_000);
+    const player = universe.players[a.player.id];
+    player.research.astrophysics = 2;
+    player.research.computerTech = 5;
+    const origin = universe.planets[a.planet.id];
+    origin.ships.hauler = 10;
+    origin.ships.interceptor = 3;
+    origin.ships.scout = 7;
+    origin.ships.helioBuoy = 4;
+    origin.resources.deuterium = 50_000;
+
+    const batch = launchMaxExpeditions(universe, {
+      playerId: a.player.id,
+      shipTypes: ["hauler", "interceptor", "helioBuoy", "not-a-ship" as ShipId],
+      now: 150_260_100,
+    });
+    assert.equal(batch.ok, true);
+    if (!batch.ok) return;
+    assert.equal(batch.launched.length, 3);
+    assert.equal(
+      batch.launched.every((f) => f.targetCoords.slot === EXPEDITION_SLOT),
+      true,
+    );
+    assert.deepEqual(
+      batch.launched[0].ships,
+      normalizeFleetShips({ hauler: 4, interceptor: 1 }),
+    );
+    assert.deepEqual(
+      batch.launched[1].ships,
+      normalizeFleetShips({ hauler: 3, interceptor: 1 }),
+    );
+    assert.deepEqual(
+      batch.launched[2].ships,
+      normalizeFleetShips({ hauler: 3, interceptor: 1 }),
+    );
+    const left = universe.planets[a.planet.id]!;
+    assert.equal(left.ships.hauler, 0);
+    assert.equal(left.ships.interceptor, 0);
+    assert.equal(left.ships.scout, 7);
+    assert.equal(left.ships.helioBuoy, 4);
+  });
+
+  it("launchMaxExpeditions rejects an empty shipTypes list instead of sending every ship", () => {
+    const universe = createUniverse("Quick Exp Empty", 8);
+    const a = joinUniverse(universe, "QuickEmpty", 150_270_000);
+    const player = universe.players[a.player.id];
+    player.research.astrophysics = 2;
+    player.research.computerTech = 5;
+    const origin = universe.planets[a.planet.id];
+    origin.ships.hauler = 6;
+    origin.resources.deuterium = 50_000;
+
+    const empty = launchMaxExpeditions(universe, {
+      playerId: a.player.id,
+      shipTypes: [],
+      now: 150_270_100,
+    });
+    assert.equal(empty.ok, false);
+    if (empty.ok) return;
+    assert.equal(
+      empty.error,
+      "Select at least one ship type for quick-send expeditions.",
+    );
+    assert.equal(universe.planets[a.planet.id]!.ships.hauler, 6);
+    assert.equal(Object.keys(universe.fleets).length, 0);
+
+    const stationaryOnly = launchMaxExpeditions(universe, {
+      playerId: a.player.id,
+      shipTypes: ["helioBuoy"],
+      now: 150_270_200,
+    });
+    assert.equal(stationaryOnly.ok, false);
+    if (stationaryOnly.ok) return;
+    assert.equal(
+      stationaryOnly.error,
+      "Select at least one ship type for quick-send expeditions.",
+    );
+    assert.equal(universe.planets[a.planet.id]!.ships.hauler, 6);
+  });
+
+  it("launchMaxExpeditions shipTypes errors when none of the selection is in orbit or no slot is free", () => {
+    const universe = createUniverse("Quick Exp Miss", 8);
+    const a = joinUniverse(universe, "QuickMiss", 150_280_000);
+    const player = universe.players[a.player.id];
+    player.research.astrophysics = 0;
+    player.research.computerTech = 0;
+    const origin = universe.planets[a.planet.id];
+    origin.ships.hauler = 4;
+    origin.ships.scout = 2;
+    origin.resources.deuterium = 50_000;
+
+    const missing = launchMaxExpeditions(universe, {
+      playerId: a.player.id,
+      shipTypes: ["interceptor"],
+      now: 150_280_100,
+    });
+    assert.equal(missing.ok, false);
+    if (missing.ok) return;
+    assert.equal(
+      missing.error,
+      "None of the selected ship types are in orbit on this planet.",
+    );
+    assert.equal(universe.planets[a.planet.id]!.ships.hauler, 4);
+    assert.equal(universe.planets[a.planet.id]!.ships.scout, 2);
+
+    const sent = launchMaxExpeditions(universe, {
+      playerId: a.player.id,
+      shipTypes: ["scout"],
+      now: 150_280_200,
+    });
+    assert.equal(sent.ok, true);
+    if (!sent.ok) return;
+    assert.equal(sent.launched.length, 1);
+    assert.equal(universe.planets[a.planet.id]!.ships.scout, 0);
+    assert.equal(universe.planets[a.planet.id]!.ships.hauler, 4);
+
+    const full = launchMaxExpeditions(universe, {
+      playerId: a.player.id,
+      shipTypes: ["hauler"],
+      now: 150_280_300,
+    });
+    assert.equal(full.ok, false);
+    if (full.ok) return;
+    assert.match(full.error, /limit reached/);
+    assert.equal(universe.planets[a.planet.id]!.ships.hauler, 4);
+  });
+
+  it("launchMaxExpeditions keeps explicit ships when shipTypes is also set", () => {
+    const universe = createUniverse("Quick Exp Ships Win", 8);
+    const a = joinUniverse(universe, "QuickShips", 150_290_000);
+    const player = universe.players[a.player.id];
+    player.research.astrophysics = 1;
+    player.research.computerTech = 5;
+    const origin = universe.planets[a.planet.id];
+    origin.ships.scout = 6;
+    origin.ships.hauler = 9;
+    origin.resources.deuterium = 50_000;
+
+    const batch = launchMaxExpeditions(universe, {
+      playerId: a.player.id,
+      ships: { scout: 2 },
+      shipTypes: ["hauler"],
+      now: 150_290_100,
+    });
+    assert.equal(batch.ok, true);
+    if (!batch.ok) return;
+    assert.equal(batch.launched.length, 2);
+    assert.equal(batch.launched[0].ships.scout, 2);
+    assert.equal(batch.launched[0].ships.hauler ?? 0, 0);
+    assert.equal(universe.planets[a.planet.id]!.ships.scout, 2);
+    assert.equal(universe.planets[a.planet.id]!.ships.hauler, 9);
   });
 
   it("batchScanSystem probes every foreign-owned body in the system", () => {

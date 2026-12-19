@@ -40,6 +40,13 @@ import {
 } from "../galaxy-orbit";
 import { loadGalaxyView, type GalaxyViewMode } from "../galaxy-view";
 import {
+  browserQuickShipStorage,
+  loadQuickExpeditionShipTypes,
+  movableQuickShipIds,
+  openExpeditionLaunchSlots,
+  quickExpeditionPickerOpen,
+} from "../quick-expedition-ships";
+import {
   galaxySheetOpenForMini,
   galaxySheetOpenForSlot,
 } from "./galaxy-action-sheet";
@@ -649,6 +656,68 @@ function galaxyPinPopover(
   return `<div class="galaxy-pin-popover" id="galaxy-pin-popover-${slot}" data-testid="galaxy-pin-popover-${slot}" role="note">${bits.join("")}</div>`;
 }
 
+function quickExpeditionClusterHtml(
+  busy: boolean,
+  openSlots: number,
+  quickTip: { title: string; html: string },
+  scanTip: { title: string; html: string },
+): string {
+  const open = quickExpeditionPickerOpen();
+  const disabled = busy ? "disabled" : "";
+  return `
+    <div class="galaxy-expedition-scan" data-testid="galaxy-expedition-scan">
+      <span class="galaxy-action">
+        <button type="button" class="galaxy-quick-ships-toggle" data-galaxy-quick-ships-toggle data-testid="galaxy-quick-ships-toggle" aria-expanded="${open ? "true" : "false"}" aria-controls="galaxy-quick-ships-panel" ${disabled}>Ship types</button>
+      </span>
+      <span class="galaxy-scan-pair" data-testid="galaxy-scan-pair">
+        <span class="galaxy-action">
+          <button type="button" data-galaxy-quick-expeditions data-testid="galaxy-quick-expeditions" ${disabled} title="${quickTip.title}">Quick send expeditions</button>
+          <span class="galaxy-quick-slots" data-testid="galaxy-quick-expeditions-slots">${fmt(openSlots)} open</span>
+          ${quickTip.html}
+        </span>
+        <span class="galaxy-action">
+          <button type="button" data-galaxy-scan-system data-testid="galaxy-scan-system" ${disabled} title="${scanTip.title}">Scan system (probes)</button>
+          ${scanTip.html}
+        </span>
+      </span>
+    </div>`;
+}
+
+function quickExpeditionPickerHtml(view: PlayerView, busy: boolean): string {
+  const selected = new Set(
+    loadQuickExpeditionShipTypes(browserQuickShipStorage()),
+  );
+  const open = quickExpeditionPickerOpen();
+  const hangar = view.planet?.ships ?? {};
+  const disabled = busy ? "disabled" : "";
+  const pills = movableQuickShipIds()
+    .map((id) => {
+      const count = Math.max(0, Math.floor(hangar[id] ?? 0));
+      const inOrbit = count > 0;
+      const on = selected.has(id);
+      const classes = [
+        "galaxy-quick-ship",
+        on ? "is-selected" : "",
+        inOrbit ? "is-in-orbit" : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      const countHtml = inOrbit
+        ? ` <span class="galaxy-quick-ship-count">${fmt(count)}</span>`
+        : "";
+      return `<button type="button" class="${classes}" data-galaxy-quick-ship="${escapeAttr(id)}" data-testid="galaxy-quick-ship-${escapeAttr(id)}" aria-pressed="${on ? "true" : "false"}" ${disabled}>${escapeHtml(SHIPS[id].name)}${countHtml}</button>`;
+    })
+    .join("");
+  return `
+    <div id="galaxy-quick-ships-panel" class="galaxy-quick-ships-panel" data-testid="galaxy-quick-ships-panel" ${open ? "" : "hidden"}>
+      <div class="galaxy-quick-ships-tools">
+        <button type="button" data-galaxy-quick-ships-all data-testid="galaxy-quick-ships-all" ${disabled}>Select all</button>
+        <button type="button" data-galaxy-quick-ships-clear data-testid="galaxy-quick-ships-clear" ${disabled}>Clear</button>
+      </div>
+      <div class="galaxy-quick-ships-pills" data-testid="galaxy-quick-ships-pills">${pills}</div>
+    </div>`;
+}
+
 export function galaxyPanel(
   view: PlayerView,
   busy: boolean,
@@ -859,15 +928,25 @@ export function galaxyPanel(
   const maxTip = infoTooltip({
     title: "Send max expeditions",
     lines: [
-      "Launches as many expeditions as free slots allow.",
-      "Uses the Expedition fleet preset and ships in orbit on the selected colony.",
+      "Splits every movable ship in orbit evenly across open expedition slots.",
+      "Stationary hulls stay on this planet.",
+    ],
+    requires: ["Free expedition slots", "Ships in orbit"],
+    testId: "galaxy-max-expeditions-tip",
+  });
+
+  const openSlots = openExpeditionLaunchSlots(view);
+  const quickTip = infoTooltip({
+    title: "Quick send expeditions",
+    lines: [
+      "Divides each selected ship type in orbit evenly across open expedition slots.",
+      "Unselected ship types stay on this planet.",
     ],
     requires: [
-      "Expedition preset",
-      "Free expedition slots",
-      "Ships in orbit",
+      "At least one selected ship type in orbit",
+      "A free expedition slot",
     ],
-    testId: "galaxy-max-expeditions-tip",
+    testId: "galaxy-quick-expeditions-tip",
   });
 
   const scanTip = infoTooltip({
@@ -935,17 +1014,15 @@ export function galaxyPanel(
               ? `<span class="galaxy-action"><button type="button" data-galaxy-attack-aliens="${galaxy.alienBase.coords.galaxy}:${galaxy.alienBase.coords.system}:${galaxy.alienBase.coords.slot}" data-galaxy-alien-base="${escapeAttr(galaxy.alienBase.id)}" data-testid="galaxy-attack-aliens" ${busy ? "disabled" : ""}>Attack aliens</button></span>`
               : ""
           }
-          <span class="galaxy-action">
-            <button type="button" data-galaxy-scan-system data-testid="galaxy-scan-system" ${busy ? "disabled" : ""} title="${scanTip.title}">Scan system (probes)</button>
-            ${scanTip.html}
-          </span>
+          ${quickExpeditionClusterHtml(busy, openSlots, quickTip, scanTip)}
         </div>
+        ${quickExpeditionPickerHtml(view, busy)}
       </div>
-      <p class="hint">${
+      <p class="hint" data-testid="galaxy-actions-hint">${
         view.hasResolvedExpedition === false
           ? ""
-          : "Send max uses the Expedition preset and fills free expedition slots from ships in orbit on the selected colony. "
-      }Scan probes every foreign-owned planet and mini planet in this system.</p>
+          : "Send max divides every movable ship in orbit evenly across open expedition slots. "
+      }Quick send divides each selected ship type in orbit evenly across open expedition slots. Scan probes every foreign-owned planet and mini planet in this system.</p>
       ${markerTools}
       ${galaxyFavoritesListHtml(favorites, busy)}
       <p class="hint galaxy-inactive-legend" data-testid="galaxy-inactive-legend">${galaxyInactivityBadge("i", "galaxy-inactive-legend-i")} inactive 7+ days · ${galaxyInactivityBadge("I", "galaxy-inactive-legend-I")} inactive 28+ days</p>

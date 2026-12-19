@@ -12,6 +12,14 @@ import {
   type PlayerView,
 } from "@starhold/game";
 import "../test-dom";
+import {
+  clearQuickExpeditionShipTypes,
+  loadQuickExpeditionShipTypes,
+  saveQuickExpeditionShipTypes,
+  selectAllQuickExpeditionShipTypes,
+  setQuickExpeditionPickerOpen,
+  toggleQuickExpeditionShipType,
+} from "../quick-expedition-ships";
 import { galaxyPanel } from "./render-fleets-panels";
 
 const mainSource = readFileSync(
@@ -54,6 +62,7 @@ describe("galaxy jump controls", () => {
       "galaxy-max-expeditions",
       "galaxy-attack-pirates",
       "galaxy-attack-aliens",
+      "galaxy-quick-expeditions",
       "galaxy-scan-system",
     ];
     const buttonIndexes = buttonOrder.map((testId) =>
@@ -74,6 +83,12 @@ describe("galaxy jump controls", () => {
       html,
       /data-galaxy-attack-aliens="2:9:18"[^>]*data-galaxy-alien-base="alien-1"[^>]*data-testid="galaxy-attack-aliens"/,
     );
+    const quickAt = html.indexOf('data-testid="galaxy-quick-expeditions"');
+    const scanAt = html.indexOf('data-testid="galaxy-scan-system"');
+    assert.ok(quickAt >= 0 && scanAt > quickAt);
+    const betweenQuickAndScan = html.slice(quickAt, scanAt);
+    assert.doesNotMatch(betweenQuickAndScan, /data-testid="galaxy-attack-/);
+    assert.doesNotMatch(betweenQuickAndScan, /data-testid="galaxy-max-expeditions"/);
 
     const missingBases = galaxyPanel(
       {
@@ -86,6 +101,14 @@ describe("galaxy jump controls", () => {
       false,
     );
     assert.doesNotMatch(missingBases, /data-testid="galaxy-attack-(?:pirates|aliens)"/);
+    assert.match(missingBases, /data-testid="galaxy-quick-expeditions"/);
+    const missingQuick = missingBases.indexOf('data-testid="galaxy-quick-expeditions"');
+    const missingScan = missingBases.indexOf('data-testid="galaxy-scan-system"');
+    assert.ok(missingQuick >= 0 && missingScan > missingQuick);
+    assert.doesNotMatch(
+      missingBases.slice(missingQuick, missingScan),
+      /data-testid="galaxy-attack-/,
+    );
 
     const busyHtml = galaxyPanel(view, true);
     assert.match(busyHtml, /data-testid="galaxy-attack-pirates"[^>]*disabled/);
@@ -553,14 +576,119 @@ describe("galaxy jump controls", () => {
     const hidden = galaxyPanel({ ...base, hasResolvedExpedition: false }, false);
     assert.doesNotMatch(hidden, /data-testid="galaxy-max-expeditions"/);
     assert.doesNotMatch(hidden, /Send max uses the Expedition preset/);
+    assert.doesNotMatch(hidden, /Send max divides every movable ship/);
     assert.match(hidden, /data-testid="galaxy-scan-system"/);
+    assert.match(hidden, /data-testid="galaxy-quick-expeditions"/);
     assert.match(hidden, /Scan probes every foreign-owned planet/);
+    assert.match(hidden, /Quick send divides each selected ship type in orbit evenly across open expedition slots/);
+    const hiddenQuick = hidden.indexOf('data-testid="galaxy-quick-expeditions"');
+    const hiddenScan = hidden.indexOf('data-testid="galaxy-scan-system"');
+    assert.ok(hiddenQuick >= 0 && hiddenScan > hiddenQuick);
+    assert.doesNotMatch(hidden.slice(hiddenQuick, hiddenScan), /data-testid="galaxy-attack-/);
     const shown = galaxyPanel({ ...base, hasResolvedExpedition: true }, false);
     assert.match(shown, /data-testid="galaxy-max-expeditions"/);
     assert.match(shown, /Send max expeditions/);
-    assert.match(shown, /Send max uses the Expedition preset and fills free expedition slots/);
+    assert.match(shown, /Send max divides every movable ship in orbit evenly across open expedition slots/);
+    assert.doesNotMatch(shown, /Expedition preset/);
     const legacy = galaxyPanel(base, false);
     assert.match(legacy, /data-testid="galaxy-max-expeditions"/);
-    assert.match(legacy, /Send max uses the Expedition preset/);
+    assert.match(legacy, /Send max divides every movable ship in orbit evenly across open expedition slots/);
+    assert.doesNotMatch(legacy, /uses the Expedition preset/);
+  });
+
+  it("shows open expedition slots and the selected-ship picker beside scan", () => {
+    const view = {
+      hasResolvedExpedition: false,
+      fleetSlotCap: 5,
+      expeditionSlotCap: 3,
+      fleets: [{ mission: "expedition" }, { mission: "transport" }],
+      planet: {
+        id: "pl1",
+        ships: { hauler: 8, scout: 0, helioBuoy: 4 },
+      },
+      galaxy: {
+        galaxy: 1,
+        system: 1,
+        slots: [],
+        asteroids: [],
+        pirateBase: {
+          id: "pirate-1",
+          name: "Pirate base",
+          coords: { galaxy: 1, system: 1, slot: 17 },
+          level: 1,
+          tier: 1,
+          threatHint: "low",
+          active: true,
+        },
+        alienBase: null,
+        minis: [],
+        deepSpace: { coords: { galaxy: 1, system: 1, slot: 16 } },
+      },
+    } as unknown as PlayerView;
+    setQuickExpeditionPickerOpen(false);
+    const closed = galaxyPanel(view, false);
+    assert.match(closed, /data-testid="galaxy-quick-expeditions-slots"[^>]*>2 open</);
+    assert.match(closed, /data-testid="galaxy-quick-ships-panel"[^>]*hidden/);
+    assert.match(closed, /Divides each selected ship type in orbit evenly across open expedition slots/);
+    assert.doesNotMatch(closed, /uses the Expedition preset/);
+    const quickAt = closed.indexOf('data-testid="galaxy-quick-expeditions"');
+    const scanAt = closed.indexOf('data-testid="galaxy-scan-system"');
+    const pirateAt = closed.indexOf('data-testid="galaxy-attack-pirates"');
+    assert.ok(pirateAt >= 0 && pirateAt < quickAt && quickAt < scanAt);
+
+    const memory = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => memory.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        memory.set(key, value);
+      },
+    };
+    assert.deepEqual(loadQuickExpeditionShipTypes(storage), []);
+    saveQuickExpeditionShipTypes(storage, ["hauler", "helioBuoy", "not-a-ship"]);
+    assert.deepEqual(loadQuickExpeditionShipTypes(storage), ["hauler"]);
+    assert.deepEqual(JSON.parse(memory.get("starhold:quick-expedition-ship-types") ?? "[]"), ["hauler"]);
+    toggleQuickExpeditionShipType(storage, "scout");
+    assert.deepEqual(loadQuickExpeditionShipTypes(storage), ["scout", "hauler"]);
+    toggleQuickExpeditionShipType(storage, "hauler");
+    assert.deepEqual(loadQuickExpeditionShipTypes(storage), ["scout"]);
+    selectAllQuickExpeditionShipTypes(storage);
+    const all = loadQuickExpeditionShipTypes(storage);
+    assert.equal(all.includes("hauler"), true);
+    assert.equal(all.includes("helioBuoy"), false);
+    clearQuickExpeditionShipTypes(storage);
+    assert.deepEqual(loadQuickExpeditionShipTypes(storage), []);
+    memory.set("starhold:quick-expedition-ship-types", "{");
+    assert.deepEqual(loadQuickExpeditionShipTypes(storage), []);
+
+    const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: storage,
+    });
+    try {
+      saveQuickExpeditionShipTypes(storage, ["hauler"]);
+      setQuickExpeditionPickerOpen(true);
+      const open = galaxyPanel(view, false);
+      assert.match(
+        open,
+        /class="galaxy-quick-ship is-selected is-in-orbit"[^>]*data-testid="galaxy-quick-ship-hauler"[^>]*aria-pressed="true"/,
+      );
+      assert.match(
+        open,
+        /data-testid="galaxy-quick-ship-hauler"[^>]*>Mining Freighter <span class="galaxy-quick-ship-count">8<\/span>/,
+      );
+      assert.match(
+        open,
+        /class="galaxy-quick-ship" data-galaxy-quick-ship="scout"[^>]*aria-pressed="false"/,
+      );
+      assert.doesNotMatch(open, /data-testid="galaxy-quick-ship-helioBuoy"/);
+      assert.match(open, /data-testid="galaxy-quick-ships-all"/);
+      assert.match(open, /data-testid="galaxy-quick-ships-clear"/);
+      assert.doesNotMatch(open, /data-testid="galaxy-quick-ships-panel"[^>]*hidden/);
+    } finally {
+      setQuickExpeditionPickerOpen(false);
+      if (previous) Object.defineProperty(globalThis, "localStorage", previous);
+      else Reflect.deleteProperty(globalThis, "localStorage");
+    }
   });
 });

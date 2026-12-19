@@ -73,8 +73,15 @@ describe("galaxy page morph", () => {
     await Promise.resolve();
     assert.equal(countOf(host, "galaxy-max-expeditions"), 0);
     assert.equal(countOf(host, "galaxy-scan-system"), 1);
+    assert.equal(countOf(host, "galaxy-quick-expeditions"), 1);
     assert.equal(host.querySelector("[data-galaxy-max-expeditions]"), null);
     const scan = host.querySelector('[data-testid="galaxy-scan-system"]');
+    const quick = host.querySelector('[data-testid="galaxy-quick-expeditions"]');
+    assert.equal(quick?.getAttribute("data-galaxy-quick-expeditions"), "");
+    assert.equal(quick?.firstChild?.textContent, "Quick send expeditions");
+    const pair = host.querySelector('[data-testid="galaxy-scan-pair"]');
+    assert.equal(pair?.contains(scan ?? null), true);
+    assert.equal(pair?.contains(quick ?? null), true);
     assert.equal(scan?.getAttribute("data-galaxy-scan-system"), "");
     assert.equal(scan?.firstChild?.textContent, "Scan system (probes)");
     const midActive = document.activeElement?.getAttribute("data-testid") ?? "";
