@@ -338,14 +338,16 @@ async function main() {
     { timeout: 15_000 },
   );
   await pageA.getByTestId("nav-galaxy").click();
-  await pageA.getByTestId("galaxy-propose-1").waitFor({ timeout: 10_000 });
+  await pageA.getByTestId("galaxy-slot-open-1").click();
+  const propose = pageA.getByTestId("galaxy-propose-1");
+  await propose.waitFor({ state: "visible", timeout: 10_000 });
 
   await Promise.all([
     pageA.waitForResponse(
       (r) => r.url().includes("/api/alliance/plan-strike") && r.ok(),
       { timeout: 15_000 },
     ),
-    pageA.getByTestId("galaxy-propose-1").click(),
+    propose.click(),
   ]);
   await pageA.getByText("Joint Strike armed").waitFor({ timeout: 10_000 });
   const flash = await pageA.getByTestId("flash-ok").innerText();
