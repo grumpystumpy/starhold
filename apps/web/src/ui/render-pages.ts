@@ -37,6 +37,7 @@ import {
 
 export { WEAKEST_FIRST_DEFENSES, WEAKEST_FIRST_SHIPS };
 import { SHIP_ART, UI_ART } from "./assets";
+import { iconFrame } from "./icon-frame";
 import { fmt, fmtCompact, fmtCoords, fmtCoordsLink, fmtExact } from "./format";
 import { livingPlanetHtml, livingPlanetState, orbitalDebrisFor, planetDiscHtml } from "./planet-disc";
 import type { NavPage } from "./nav";
@@ -459,7 +460,7 @@ export function shipyardPage(view: PlayerView, busy: boolean): string {
             ],
             testId: `hangar-tip-${id}`,
           });
-          return `<li data-testid="hangar-${id}"><span class="row-with-thumb"><img class="thumb" src="${SHIP_ART[id]}" alt="${escapeAttr(def.name)}" width="36" height="36" />${escapeHtml(def.name)} ${tip.html}</span><span data-testid="hangar-count-${id}">${fmt(count)}</span></li>`;
+          return `<li data-testid="hangar-${id}"><span class="row-with-thumb">${iconFrame("ship", `<img class="thumb" src="${SHIP_ART[id]}" alt="${escapeAttr(def.name)}" width="36" height="36" />`, "xs")}${escapeHtml(def.name)} ${tip.html}</span><span data-testid="hangar-count-${id}">${fmt(count)}</span></li>`;
         }).join("")}
       </ul>`
       }

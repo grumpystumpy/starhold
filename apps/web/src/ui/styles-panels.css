@@ -43,16 +43,67 @@
   font-weight: 700;
 }
 
-.event-outgoing .event-kind {
-  color: var(--ok);
+.events-group-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.45rem;
+  margin: 0 0 0.3rem;
+  max-width: 100%;
 }
 
-.event-returning .event-kind {
-  color: #77baff;
+.events-group-count,
+.events-group-head {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
-.event-hostile .event-kind {
-  color: var(--bad);
+.events-group-head {
+  list-style: none;
+  padding: 0.35rem 0 0.05rem;
+}
+
+.event-outgoing .event-kind,
+.event-trail-outbound {
+  color: #7ec8e3;
+}
+
+.event-returning .event-kind,
+.event-trail-returning {
+  color: #5cb88a;
+}
+
+.event-trail-expedition,
+.event-trail-expedition .event-kind {
+  color: #e0a45a;
+}
+
+.event-hostile .event-kind,
+.event-trail-hostile {
+  color: #e15d5d;
+}
+
+.event-progress {
+  flex: 1 0 100%;
+  height: 3px;
+  margin-top: 0.1rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--line) 80%, transparent);
+  overflow: hidden;
+}
+
+.event-progress-fill {
+  display: block;
+  height: 100%;
+  width: var(--event-progress, 0%);
+  background: currentColor;
+  transition: width 1s linear;
+}
+
+.event-arrival-clock {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
 
 .event-fleet-save {
@@ -1917,6 +1968,121 @@ button.galaxy-debris-badge:hover:not(:disabled) {
   height: 26px;
 }
 
+.galaxy-thumb {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  overflow: hidden;
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, #7ec8e3 55%, var(--line));
+  box-shadow:
+    inset 0 0 0 1px #0f1a24,
+    0 0 8px color-mix(in srgb, #7ec8e3 32%, transparent);
+  background: var(--bg0);
+}
+
+.galaxy-thumb-empty {
+  border-style: dashed;
+  box-shadow: none;
+}
+
+.galaxy-slots .galaxy-thumb .planet-disc {
+  width: 40px;
+  height: 40px;
+}
+
+.galaxy-mini-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 0.22rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.galaxy-kind-icon,
+.galaxy-mini-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  max-width: 100%;
+  min-height: 1.15rem;
+  padding: 0.02rem 0.28rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg0) 72%, transparent);
+  color: var(--text);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+  white-space: normal;
+}
+
+.galaxy-kind-icon {
+  padding: 0.08rem;
+}
+
+.galaxy-kind-own {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 60%, transparent);
+}
+
+.galaxy-kind-foreign {
+  color: #7ec8e3;
+  border-color: color-mix(in srgb, #7ec8e3 60%, transparent);
+}
+
+.galaxy-kind-marked {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 65%, transparent);
+}
+
+.galaxy-badge-glyph {
+  display: inline-flex;
+  flex: none;
+  color: currentColor;
+}
+
+.galaxy-badge-moon,
+.galaxy-badge-moon-chance {
+  color: #d5deea;
+  border-color: color-mix(in srgb, #d5deea 45%, var(--line));
+}
+
+.galaxy-badge-debris {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+}
+
+.galaxy-badge-pirate {
+  color: var(--bad);
+  border-color: color-mix(in srgb, var(--bad) 55%, var(--line));
+}
+
+.galaxy-badge-alien {
+  color: #b9a6e8;
+  border-color: color-mix(in srgb, #b9a6e8 55%, var(--line));
+}
+
+.galaxy-badge-inactive {
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 55%, var(--line));
+}
+
+.galaxy-badge-long-inactive {
+  color: var(--bad);
+  border-color: color-mix(in srgb, var(--bad) 55%, var(--line));
+}
+
+.galaxy-badge-favorite {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
+}
+
 .row-with-thumb .planet-disc {
   width: 32px;
   height: 32px;
@@ -2940,6 +3106,20 @@ code {
   flex-shrink: 0;
 }
 
+.tree-node-header .icon-frame {
+  width: 28px;
+  height: 28px;
+  padding: 2px;
+}
+
+.fleet-ship .icon-frame > .thumb,
+.row-with-thumb .icon-frame > .thumb,
+.tree-node-header .icon-frame > .thumb,
+.item-thumb > .icon-frame > .thumb {
+  width: 100%;
+  height: 100%;
+}
+
 .tree-node-title-group {
   display: flex;
   flex-direction: column;
@@ -3684,7 +3864,8 @@ code {
     max-width: 100%;
   }
 
-  .catalog-row.item-thumb > .thumb {
+  .catalog-row.item-thumb > .thumb,
+  .catalog-row.item-thumb > .icon-frame {
     width: 32px;
     height: 32px;
     grid-row: 1;
@@ -3791,4 +3972,27 @@ code {
 .colony-relocate button {
   min-height: 44px;
   font-size: 16px;
+}
+
+@media (max-width: 360px) {
+  .galaxy-slot,
+  .galaxy-mini-badges,
+  .events-banner,
+  .events-group-counts,
+  .event-row {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .galaxy-mini-badge,
+  .galaxy-kind-icon,
+  .events-group-count {
+    white-space: normal;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .event-progress-fill {
+    transition: none;
+  }
 }

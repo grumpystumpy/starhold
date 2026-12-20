@@ -498,7 +498,8 @@ button.ghost {
   align-items: start;
 }
 
-.item-thumb > .thumb {
+.item-thumb > .thumb,
+.item-thumb > .icon-frame {
   grid-row: 1 / span 2;
 }
 
@@ -536,7 +537,8 @@ button.ghost {
     grid-template-columns: auto minmax(0, 1fr);
   }
 
-  .item-thumb > .thumb {
+  .item-thumb > .thumb,
+  .item-thumb > .icon-frame {
     grid-row: auto;
   }
 
@@ -766,5 +768,66 @@ button.ghost {
   min-width: 0;
   box-sizing: border-box;
   min-height: 44px;
+}
+
+.icon-frame {
+  --frame: var(--accent);
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  padding: 3px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--frame) 62%, var(--line));
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--frame) 16%, var(--bg2)),
+    var(--bg0)
+  );
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--frame) 30%, transparent),
+    0 0 10px color-mix(in srgb, var(--frame) 24%, transparent);
+}
+
+.icon-frame-building { --frame: var(--accent); }
+.icon-frame-ship { --frame: var(--crystal); }
+.icon-frame-defense { --frame: var(--bad); }
+.icon-frame-research { --frame: var(--ok); }
+
+.icon-frame-sm {
+  width: 36px;
+  height: 36px;
+  padding: 2px;
+  border-radius: 7px;
+}
+
+.icon-frame-xs {
+  width: 32px;
+  height: 32px;
+  padding: 2px;
+  border-radius: 6px;
+}
+
+.icon-frame > .thumb {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  object-fit: contain;
+}
+
+.row-with-thumb .icon-frame {
+  width: 32px;
+  height: 32px;
+}
+
+@media (max-width: 639px) {
+  .item-thumb > .icon-frame {
+    width: 32px;
+    height: 32px;
+    padding: 2px;
+  }
 }
 

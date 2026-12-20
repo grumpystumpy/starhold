@@ -15,6 +15,7 @@ import {
   type PlayerView,
 } from "@starhold/game";
 import { BUILDING_ART, PLANET_ART } from "./assets";
+import { iconFrame } from "./icon-frame";
 import { exactResourceLine, fmt, fmtCost, fmtEta } from "./format";
 import { escapeAttr, escapeHtml } from "./render-escape";
 import { blockedActionNote, costTooltip } from "./render-tooltips";
@@ -695,7 +696,7 @@ export function buildingRow(
     : "";
   return `
     <article class="item item-thumb catalog-row" data-building-id="${id}" data-testid="building-${id}">
-      <img class="thumb" src="${BUILDING_ART[id]}" alt="${escapeAttr(def.name)}" width="48" height="48" />
+      ${iconFrame("building", `<img class="thumb" src="${BUILDING_ART[id]}" alt="${escapeAttr(def.name)}" width="48" height="48" />`)}
       <div>
         <h3>${escapeHtml(def.name)} <span class="meta" data-testid="building-level-${id}">L${fmt(level)}</span> ${tip.html}</h3>
         <p>${escapeHtml(def.description)}</p>

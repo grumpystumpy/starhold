@@ -126,6 +126,43 @@ export function orbitalDebrisFor(view: {
   return slot.debris;
 }
 
+const STARFIELD_FAR: ReadonlyArray<readonly [number, number]> = [
+  [8, 14],
+  [24, 8],
+  [41, 18],
+  [63, 11],
+  [82, 22],
+  [14, 46],
+  [33, 62],
+  [57, 48],
+  [76, 58],
+  [91, 44],
+  [18, 84],
+  [48, 78],
+  [71, 88],
+];
+
+const STARFIELD_NEAR: ReadonlyArray<readonly [number, number]> = [
+  [16, 28],
+  [38, 36],
+  [68, 26],
+  [88, 34],
+  [27, 72],
+  [54, 66],
+  [79, 74],
+];
+
+function starDots(points: ReadonlyArray<readonly [number, number]>, radius: number): string {
+  return points
+    .map(([cx, cy]) => `<circle cx="${cx}" cy="${cy}" r="${radius}" />`)
+    .join("");
+}
+
+/** Two-layer original starfield. Depth is CSS motion, not a copied sky image. */
+function livingPlanetStarfield(): string {
+  return `<svg class="living-planet-starfield" data-testid="living-planet-starfield" viewBox="0 0 100 100" aria-hidden="true"><g class="living-planet-stars living-planet-stars-far" data-testid="living-planet-stars-far">${starDots(STARFIELD_FAR, 0.55)}</g><g class="living-planet-stars living-planet-stars-near" data-testid="living-planet-stars-near">${starDots(STARFIELD_NEAR, 0.95)}</g></svg>`;
+}
+
 /** Atmosphere, city lights, construction, energy, moon, and debris around the overview disc. */
 export function livingPlanetHtml(disc: string, state: LivingPlanetState, size: number): string {
   const lights = CITY_LIGHTS.slice(0, cityLightCount(state.tier))
@@ -141,12 +178,12 @@ export function livingPlanetHtml(disc: string, state: LivingPlanetState, size: n
     ? `<span class="living-planet-energy" data-testid="living-planet-energy" aria-hidden="true"></span>`
     : "";
   const moon = state.hasMoon
-    ? `<span class="living-planet-moon" data-testid="living-planet-moon" aria-hidden="true"></span>`
+    ? `<span class="living-planet-orbit living-planet-orbit-moon" aria-hidden="true"><span class="living-planet-moon" data-testid="living-planet-moon"></span></span>`
     : "";
   const debris = state.hasDebris
-    ? `<span class="living-planet-debris" data-testid="living-planet-debris" aria-hidden="true"></span>`
+    ? `<span class="living-planet-orbit living-planet-orbit-debris" aria-hidden="true"><span class="living-planet-debris" data-testid="living-planet-debris"></span></span>`
     : "";
-  return `<div class="${state.classes}" data-testid="living-planet" data-city-tier="${state.tier}" style="width:${size}px;height:${size}px"><span class="living-planet-atmosphere" aria-hidden="true"></span>${disc}<span class="living-planet-lights" aria-hidden="true">${lights}</span>${ring}${energy}${moon}${debris}</div>`;
+  return `<div class="${state.classes}" data-testid="living-planet" data-city-tier="${state.tier}" style="width:${size}px;height:${size}px">${livingPlanetStarfield()}<span class="living-planet-rim" data-testid="living-planet-rim" aria-hidden="true"></span><span class="living-planet-atmosphere" aria-hidden="true"></span>${disc}<span class="living-planet-lights" aria-hidden="true">${lights}</span>${ring}${energy}${moon}${debris}</div>`;
 }
 
 /** Circular planet disc. Lists lazy-load; the overview hero does not. */
