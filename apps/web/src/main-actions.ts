@@ -24,6 +24,9 @@ export {
   adoptAccountForPlayer,
   openSaveProgress,
   backToGuestGame,
+  confirmAccountSwitch,
+  keepGuestCommander,
+  resumeParkedGuest,
   doClaimAnonymous,
   loadSecurity,
   doChangePassword,
@@ -62,7 +65,9 @@ export {
   GALAXY_SPY_PROBES,
 } from "./main-actions-fleet.js";
 export {
+  doClaimAllRewards,
   doClaimDaily,
+  doClaimDailyChest,
   doClaimGoal,
   doClaimAllianceChallenge,
   doClaimBounty,

@@ -1,3 +1,4 @@
+import { storageFillState, storageSubHtml, storageTileClasses } from "./storage-fill";
 import {
   BUILDINGS,
   CHRONO_LATHE_RIG_FOUNDRY_REQ,
@@ -39,6 +40,12 @@ export type JoinScreenState = {
   inviteCode?: string | null;
   /** Guest opened Save your progress. Sign-up stays; a new commander name does not. */
   returnToGame?: boolean;
+  /** Commander name shown on Save your progress. */
+  savingName?: string | null;
+  /** Sign-in owns a different commander than the guest on this browser. */
+  accountSwitch?: { accountName: string; guestName: string } | null;
+  /** Guest id parked after switching to an account that already had a commander. */
+  parkedGuestId?: string | null;
 };
 
 /** Join / sign-in markup. Auth fields stay off once an account exists. */
@@ -272,7 +279,7 @@ export function joinScreenHtml(state: JoinScreenState): string {
     ? `<p class="hint" data-testid="account-email">Signed in as <strong>${escapeHtml(state.accountEmail)}</strong> — pick a commander name to enter.</p>`
     : "";
   const claimBlock =
-    state.accountEmail && state.claimablePlayerId
+    state.accountEmail && state.claimablePlayerId && !state.accountSwitch
       ? `<div class="join-row" style="margin-top:0.75rem">
           <button type="button" id="claim-btn" data-testid="claim-btn" data-claim-anonymous ${state.busy ? "disabled" : ""}>Claim guest save</button>
         </div>
@@ -289,9 +296,23 @@ export function joinScreenHtml(state: JoinScreenState): string {
     ? `<p class="hint" data-testid="invite-join-hint">A friend invited you. If that code is still good, your new home starts near theirs. Otherwise you join as usual.</p>`
     : "";
   const backBlock = state.returnToGame
-    ? `<p class="hint" data-testid="save-progress-note">Guest play stays on this browser only.</p>
+    ? `<p class="hint" data-testid="save-progress-note">${state.savingName ? `Saving <strong>${escapeHtml(state.savingName)}</strong>. ` : ""}Guest play stays on this browser only.</p>
       <p class="join-row"><button type="button" data-back-to-game data-testid="back-to-game" ${state.busy ? "disabled" : ""}>Back to game</button></p>`
     : "";
+  const switchBlock = state.accountSwitch
+    ? `<div data-testid="account-switch">
+        <p>This account already has commander <strong>${escapeHtml(state.accountSwitch.accountName)}</strong>. It cannot also claim guest <strong>${escapeHtml(state.accountSwitch.guestName)}</strong>.</p>
+        <p class="join-row" style="flex-wrap:wrap;gap:0.5rem">
+          <button type="button" data-switch-account data-testid="switch-to-account" ${state.busy ? "disabled" : ""}>Play as ${escapeHtml(state.accountSwitch.accountName)}</button>
+          <button type="button" data-keep-guest data-testid="keep-guest" ${state.busy ? "disabled" : ""}>Keep playing as ${escapeHtml(state.accountSwitch.guestName)}</button>
+        </p>
+      </div>`
+    : "";
+  const parkedBlock =
+    !signedIn && !state.returnToGame && !state.accountSwitch && state.parkedGuestId
+      ? `<p class="hint" data-testid="parked-guest-note">A guest commander is still on this browser.</p>
+      <p class="join-row"><button type="button" data-resume-parked-guest data-testid="resume-parked-guest" ${state.busy ? "disabled" : ""}>Resume guest commander</button></p>`
+      : "";
   const authBlock = signedIn
     ? ""
     : `<hr style="margin:1.25rem 0;border:none;border-top:1px solid rgba(255,255,255,0.12)" />
@@ -325,10 +346,12 @@ export function joinScreenHtml(state: JoinScreenState): string {
     <div data-flash-slot>${flashHtml(state.error, state.notice, !signedIn)}</div>
     <section class="join-panel">
       ${accountLine}
+      ${switchBlock}
       ${backBlock}
+      ${parkedBlock}
       ${inviteHint}
       ${resetBlock}
-      ${state.returnToGame ? "" : `<form id="join-form" data-testid="join-form">
+      ${state.returnToGame || state.accountSwitch ? "" : `<form id="join-form" data-testid="join-form">
         <label for="commander">${joinLabel}</label>
         <div class="join-row" style="margin-top:0.5rem">
           <input id="commander" name="commander" type="text" maxlength="24" placeholder="e.g. Mira Vale" autocomplete="nickname" data-testid="commander-input" value="${escapeAttr(state.joinDraft)}" />
@@ -374,7 +397,7 @@ export function renderJoin(root: HTMLElement, state: JoinScreenState): void {
     root.querySelector("[data-testid='account-email']"),
   );
   const hasClaimBtn = Boolean(root.querySelector("#claim-btn"));
-  const wantClaim = Boolean(state.accountEmail && state.claimablePlayerId);
+  const wantClaim = Boolean(state.accountEmail && state.claimablePlayerId && !state.accountSwitch);
   const wantAuth = !state.accountEmail;
   const hasReset = Boolean(root.querySelector("#password-reset-form"));
   const wantReset = Boolean(state.passwordResetToken);
@@ -384,14 +407,22 @@ export function renderJoin(root: HTMLElement, state: JoinScreenState): void {
   const wantInviteHint = Boolean(state.inviteCode);
   const hasBack = Boolean(root.querySelector("[data-testid='back-to-game']"));
   const wantBack = Boolean(state.returnToGame);
+  const hasSwitch = Boolean(root.querySelector("[data-testid='account-switch']"));
+  const wantSwitch = Boolean(state.accountSwitch);
+  const hasParked = Boolean(root.querySelector("[data-testid='resume-parked-guest']"));
+  const wantParked = Boolean(
+    !state.accountEmail && !state.returnToGame && !state.accountSwitch && state.parkedGuestId,
+  );
   const structureOk =
-    Boolean(existingForm && existingInput) === !wantBack &&
+    Boolean(existingForm && existingInput) === (!wantBack && !wantSwitch) &&
     hasAuthForm === wantAuth &&
     Boolean(state.accountEmail) === hasAccountLine &&
     wantClaim === hasClaimBtn &&
     hasReset === wantReset &&
     hasInviteHint === wantInviteHint &&
-    hasBack === wantBack;
+    hasBack === wantBack &&
+    hasSwitch === wantSwitch &&
+    hasParked === wantParked;
 
   if (structureOk) {
     patchFlash(root, state.error, state.notice, !state.accountEmail);
@@ -408,6 +439,12 @@ export function renderJoin(root: HTMLElement, state: JoinScreenState): void {
     if (claimBtn) claimBtn.disabled = state.busy;
     const backBtn = root.querySelector<HTMLButtonElement>("[data-testid='back-to-game']");
     if (backBtn) backBtn.disabled = state.busy;
+    const switchBtn = root.querySelector<HTMLButtonElement>("[data-testid='switch-to-account']");
+    if (switchBtn) switchBtn.disabled = state.busy;
+    const keepBtn = root.querySelector<HTMLButtonElement>("[data-testid='keep-guest']");
+    if (keepBtn) keepBtn.disabled = state.busy;
+    const parkedBtn = root.querySelector<HTMLButtonElement>("[data-testid='resume-parked-guest']");
+    if (parkedBtn) parkedBtn.disabled = state.busy;
     if (
       existingInput &&
       document.activeElement !== existingInput &&
@@ -515,11 +552,14 @@ export function resBlock(
   const exactHtml = exact
     ? `<span class="res-exact" id="res-exact-${cls}" data-testid="res-exact-${cls}" role="note" hidden><span class="res-exact-name">${exactName}</span> <span class="res-exact-figures">${escapeHtml(exactResourceLine(amount, cap, perHour))}</span></span>`
     : "";
+  const state = storageFillState(amount, cap, perHour);
+  const tileClass = storageTileClasses(`res ${cls}`, state);
+  const sub = storageSubHtml(cls, perHour, cap, state);
   return `
-    <div class="res ${cls}" data-testid="res-${cls}"${exactAttrs}>
+    <div class="${tileClass}" data-testid="res-${cls}"${exactAttrs}>
       <span class="res-head"><img class="icon" src="${icon}" alt="" width="28" height="28" /><span class="label">${label}</span></span>
       <span class="value">${fmt(amount)}</span>
-      <span class="sub">+${fmt(perHour)}/h · cap ${fmt(cap)}</span>
+      <span class="sub">${sub}</span>
       ${exactHtml}
     </div>
   `;
@@ -654,12 +694,12 @@ export function buildingRow(
     ? ` · <span class="building-energy-preview${energyPreview.deficit ? " deficit" : ""}" data-testid="building-energy-preview-${id}">${escapeHtml(energyPreview.text)}</span>`
     : "";
   return `
-    <article class="item item-thumb" data-building-id="${id}" data-testid="building-${id}">
+    <article class="item item-thumb catalog-row" data-building-id="${id}" data-testid="building-${id}">
       <img class="thumb" src="${BUILDING_ART[id]}" alt="${escapeAttr(def.name)}" width="48" height="48" />
       <div>
         <h3>${escapeHtml(def.name)} <span class="meta" data-testid="building-level-${id}">L${fmt(level)}</span> ${tip.html}</h3>
         <p>${escapeHtml(def.description)}</p>
-        <div class="meta">Next: ${fmtCost(cost)} · ${fmtEta(secs)}${energyHtml}${storageLine ? ` · ${escapeHtml(storageLine)}` : ""}</div>
+        <div class="meta">Next: ${fmtCost(cost)} · ${fmtEta(secs)}${energyHtml}${storageLine ? `<span class="catalog-phone-extra"> · ${escapeHtml(storageLine)}</span>` : ""}</div>
       </div>
       <div class="actions">
         <button type="button" data-upgrade="${id}" data-building-id="${id}" data-locked="${blocked ? "1" : "0"}" data-testid="upgrade-${id}" ${blocked ? "disabled" : ""} ${blocked ? `aria-describedby="blocked-upgrade-${id}"` : ""} title="${tip.title}">${label}</button>

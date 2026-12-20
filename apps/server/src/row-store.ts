@@ -58,7 +58,7 @@ import type { D1Like, D1RunResult, D1Stmt } from "./d1-store.js";
 import { chunkKey, splitChunkText } from "./d1-codec.js";
 import type { KvStore } from "./kv.js";
 import { addCpu, currentScope } from "./request-context.js";
-import { commitPush, dropPush, watchPush } from "./push-bridge.js";
+import { commitPush, drainPush, dropPush, watchPush } from "./push-bridge.js";
 import { sliceStamps, splitUniverse, withoutNpcBases, type SliceStamps } from "./universe-docs.js";
 
 export const HIGHSCORE_TTL_MS = HIGHSCORE_CACHE_MS;
@@ -4554,6 +4554,7 @@ export async function withRowUniverse<T>(
               commitPush(played.loaded.universe);
             } else {
               dropPush(played.loaded.universe);
+              if (job?.npc || job?.maintenance) drainPush(db);
             }
             return played.result;
           } catch (err) {

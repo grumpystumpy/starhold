@@ -4,6 +4,7 @@ import { readSessionId } from "./cookies.js";
 import { currentScope } from "./request-context.js";
 import { readVapidMaterial } from "./push-vapid.js";
 import {
+  checkPushEndpoint,
   deletePushSubscription,
   listPendingPush,
   savePushSubscription,
@@ -37,14 +38,21 @@ export function mountPushRoutes(app: Hono): void {
   app.post("/api/push/subscribe", async (c) => {
     const playerId = await sessionPlayerId(c);
     if (isResponse(playerId)) return playerId;
+    if (!readVapidMaterial()) {
+      return c.json({ error: "Push alerts are off until this universe has push keys." }, 503);
+    }
     const body = (await c.req.json().catch(() => ({}))) as {
       endpoint?: string;
       keys?: { p256dh?: string; auth?: string };
     };
-    const endpoint = validatePushEndpoint(body.endpoint ?? "");
+    const checked = checkPushEndpoint(body.endpoint ?? "");
+    const endpoint = "endpoint" in checked ? checked.endpoint : null;
     const p256dh = validatePushKey(body.keys?.p256dh);
     const auth = validatePushKey(body.keys?.auth);
     if (!endpoint || !p256dh || !auth) {
+      if (checked && "error" in checked && checked.error === "host" && p256dh && auth) {
+        return c.json({ error: "Push endpoint is not a known browser push service." }, 400);
+      }
       return c.json({ error: "A https push subscription is required." }, 400);
     }
     const saved = await savePushSubscription(currentScope()?.db, {

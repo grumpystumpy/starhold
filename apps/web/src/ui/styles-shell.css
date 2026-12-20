@@ -1448,3 +1448,57 @@ button.planet-rename-pencil:focus-visible {
     box-shadow: none;
   }
 }
+
+
+@media (max-width: 639px) {
+  .shell-top.topbar {
+    gap: 0.15rem 0.35rem;
+    padding: 0.15rem 0;
+  }
+  .topbar-brand {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .brand {
+    font-size: 0.95rem;
+    letter-spacing: 0.06em;
+  }
+  .nav-dropdown {
+    min-height: 44px;
+    padding: 0.15rem 0.35rem;
+    font-size: 0.78rem;
+  }
+  .topbar-newbie-badge {
+    font-size: 0.62rem;
+    padding: 0.05rem 0.3rem;
+    display: inline-block;
+  }
+  .topbar-progress {
+    gap: 0.2rem;
+  }
+  .topbar-progress .level-label {
+    font-size: 0.75rem;
+  }
+  .xp-bar {
+    height: 0.5rem;
+  }
+  .resource-bar {
+    gap: 0.15rem;
+  }
+  .resource-bar .res {
+    padding: 0.15rem 0.25rem;
+  }
+  .resource-bar .res .value {
+    font-size: 0.85rem;
+  }
+  .resource-bar .res .sub {
+    font-size: 0.6rem;
+  }
+  .flash {
+    padding: 0.2rem 0.35rem;
+    font-size: 0.75rem;
+  }
+  .game-shell {
+    gap: 0.2rem;
+  }
+}

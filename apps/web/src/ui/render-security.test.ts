@@ -54,6 +54,8 @@ describe("security page", () => {
     assert.match(html, /data-testid="security-password-form"/);
     assert.match(html, /data-testid="security-revoke-others"/);
     assert.match(html, /Sign out other devices/);
+    assert.match(html, /data-testid="security-logout"/);
+    assert.match(html, />Log out</);
     assert.match(html, /data-testid="security-recovery-generate"/);
     assert.match(html, /data-testid="security-recovery-remaining"/);
     assert.match(html, /Recovery codes left: 3/);

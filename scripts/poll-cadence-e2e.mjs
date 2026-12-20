@@ -380,13 +380,29 @@ async function runIdlePause(browser, viewport) {
   await page.click('[data-testid="upgrade-shipyard"]');
   await upgradeResponse;
   await page.waitForSelector('[data-testid="eta"]', { timeout: 10_000 });
-  const etaBefore = await page.textContent('[data-testid="eta"]');
+  const marked = await page.evaluate(() => Date.now());
+  let etaBefore = (await page.textContent('[data-testid="eta"]'))?.trim() ?? "";
+  // The resource check above moves the frozen clock 10s ahead of the server.
+  // A fast phone run then reads a shipyard ETA that is already 0s.
+  if (etaBefore === "0s") {
+    const until = Number(
+      await page.getAttribute('[data-testid="eta"]', "data-eta-until"),
+    );
+    if (Number.isFinite(until)) {
+      await page.clock.setSystemTime(until - 4_000);
+      await page.clock.fastForward(300);
+      etaBefore = (await page.textContent('[data-testid="eta"]'))?.trim() ?? "";
+    }
+  }
   const callsAtEta = (await readLog(page)).length;
   await page.clock.fastForward(2_000);
-  const etaAfter = await page.textContent('[data-testid="eta"]');
-  if (!etaBefore || etaAfter === etaBefore) {
-    throw new Error(`${viewport.name} eta did not tick locally (${etaBefore})`);
+  const etaAfter = (await page.textContent('[data-testid="eta"]'))?.trim() ?? "";
+  if (!etaBefore || etaBefore === "0s" || etaAfter === etaBefore) {
+    throw new Error(
+      `${viewport.name} eta did not tick locally (${etaBefore} -> ${etaAfter})`,
+    );
   }
+  await page.clock.setSystemTime(marked + 2_000);
   if ((await readLog(page)).length !== callsAtEta) {
     throw new Error(`${viewport.name} eta tick called the network`);
   }

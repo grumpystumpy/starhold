@@ -380,6 +380,18 @@ export {
   type GoalActionResult,
 } from "./world-goals.js";
 export {
+  claimDailyChest,
+  dailyChestClaimId,
+  dailyChestPoints,
+  dailyChestView,
+  type DailyChestActionResult,
+} from "./world-daily-chest.js";
+export {
+  claimAllReadyRewards,
+  type ClaimAllResult,
+  type ClaimAllSkipped,
+} from "./world-claim-all.js";
+export {
   achievementsView,
   evaluatePlayerAchievements,
   noteAchievementCount,

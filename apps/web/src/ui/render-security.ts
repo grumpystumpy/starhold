@@ -56,7 +56,10 @@ function vacationModeHtml(on: boolean, busy: boolean): string {
     </div>`;
 }
 
-/** Account-menu link. Omitted unless the player is signed in. */
+function logoutThisDeviceHtml(busy: boolean): string {
+  return `<p style="margin-top:1rem"><button type="button" data-logout data-testid="security-logout" ${busy ? "disabled" : ""}>Log out</button></p>
+      <p class="hint">Logs this device out and returns to the sign-in screen.</p>`;
+}
 export function accountNavHtml(signedIn: boolean, active: boolean, href: string): string {
   if (!signedIn) return "";
   return `<li><a href="${escapeHtml(href)}" class="nav-link${active ? " active" : ""}" data-account-nav="security" data-testid="nav-security">${ACCOUNT_MENU_LABELS.security}</a></li>`;
@@ -71,7 +74,7 @@ export function securityPageHtml(
 ): string {
   const vacation = vacationModeHtml(vacationOn, busy);
   if (!status) {
-    return `<section class="panel" data-testid="security-panel"><h2>Security</h2><p>Loading security…</p>${vacation}</section>`;
+    return `<section class="panel" data-testid="security-panel"><h2>Security</h2><p>Loading security…</p>${vacation}${logoutThisDeviceHtml(busy)}</section>`;
   }
   const codeBlock =
     codes && codes.length > 0
@@ -108,6 +111,7 @@ export function securityPageHtml(
       </form>
       ${codeBlock}
       ${vacation}
+      ${logoutThisDeviceHtml(busy)}
     </section>`;
 }
 

@@ -1,3 +1,4 @@
+import { setBossBannerExpanded } from "./ui/render-events";
 import {
   fortressRelocateDeutCost,
   fortressRelocateLandingWindow,
@@ -46,7 +47,9 @@ import {
   doCancelQueue,
   doChangeClass,
   doChooseClass,
+  doClaimAllRewards,
   doClaimDaily,
+  doClaimDailyChest,
   doClaimGoal,
   doClaimAllianceChallenge,
   doClaimBounty,
@@ -110,6 +113,9 @@ import {
   doLogout,
   openSaveProgress,
   backToGuestGame,
+  confirmAccountSwitch,
+  keepGuestCommander,
+  resumeParkedGuest,
   doSignup,
   doResearch,
   doSaveFleetPreset,
@@ -567,6 +573,21 @@ export function bindClickHandlers(): void {
         syncQuickJump(root, session.view);
       }
 
+      const bossToggle = closestActionEl(target, "[data-boss-banner-toggle]");
+      if (bossToggle) {
+        ev.preventDefault();
+        const card = bossToggle.closest("[data-testid='pirate-boss-event-card']");
+        const details = card?.querySelector(".pirate-boss-details") as HTMLElement | null;
+        const expanded = bossToggle.getAttribute("aria-expanded") === "true";
+        const next = !expanded;
+        bossToggle.setAttribute("aria-expanded", next ? "true" : "false");
+        const text = bossToggle.textContent ?? "";
+        bossToggle.textContent = text.replace(/[▾▴]\s*$/, next ? "▴" : "▾");
+        if (details) details.hidden = !next;
+        card?.classList.toggle("is-expanded", next);
+        setBossBannerExpanded(next);
+        return;
+      }
       const donateMax = closestActionEl(
         target,
         "[data-testid^='alliance-donate-max-']",
@@ -942,6 +963,27 @@ export function bindClickHandlers(): void {
       if (backToGame) {
         ev.preventDefault();
         backToGuestGame();
+        return;
+      }
+
+      const switchAccount = closestActionEl(target, "[data-switch-account]");
+      if (switchAccount) {
+        ev.preventDefault();
+        confirmAccountSwitch();
+        return;
+      }
+
+      const keepGuest = closestActionEl(target, "[data-keep-guest]");
+      if (keepGuest) {
+        ev.preventDefault();
+        void keepGuestCommander();
+        return;
+      }
+
+      const resumeParked = closestActionEl(target, "[data-resume-parked-guest]");
+      if (resumeParked) {
+        ev.preventDefault();
+        void resumeParkedGuest();
         return;
       }
 
@@ -1672,6 +1714,22 @@ export function bindClickHandlers(): void {
         ev.preventDefault();
         const fleetId = recallFleet.getAttribute("data-recall-fleet");
         if (fleetId) void doRecallFleet(fleetId);
+        return;
+      }
+
+      const claimAllBtn = closestActionEl(target, "[data-claim-all-rewards]");
+      if (claimAllBtn) {
+        ev.preventDefault();
+        void doClaimAllRewards();
+        return;
+      }
+
+      const chestBtn = closestActionEl(target, "[data-claim-chest]");
+      if (chestBtn) {
+        ev.preventDefault();
+        const raw = chestBtn.getAttribute("data-claim-chest");
+        const milestone = Number(raw);
+        if (raw && Number.isInteger(milestone)) void doClaimDailyChest(milestone);
         return;
       }
 

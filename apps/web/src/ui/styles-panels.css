@@ -1613,6 +1613,24 @@ button.galaxy-debris-badge:hover:not(:disabled) {
   display: none;
 }
 
+
+.res.is-full {
+  border-color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 12%, transparent);
+}
+.res.is-full .storage-state {
+  color: var(--bad);
+  font-weight: 600;
+}
+.res.is-near-full {
+  border-color: var(--warn);
+}
+.res.is-near-full .storage-state {
+  color: var(--warn);
+}
+.storage-state {
+  font-variant-numeric: tabular-nums;
+}
 .planet-rename {
   margin: 0.35rem 0 0.75rem;
   max-width: 22rem;
@@ -2386,6 +2404,68 @@ code {
   background: var(--accent);
 }
 
+.claim-all-rewards {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 0 0.75rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.claim-all-rewards button {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+}
+
+.daily-chest {
+  min-width: 0;
+  max-width: 100%;
+  margin: 0.35rem 0 0.75rem;
+}
+
+.daily-chest h3,
+.daily-chest .hint,
+.daily-chest strong {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.daily-chest-meter {
+  max-width: 100%;
+}
+
+.daily-chest-markers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0.55rem 0 0;
+  padding: 0;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.daily-chest-marker {
+  flex: 1 1 9rem;
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+}
+
+.daily-chest-marker button {
+  min-height: 44px;
+  max-width: 100%;
+}
+
+.daily-chest-locked {
+  opacity: 0.72;
+}
+
 .achievement-locked {
   opacity: 0.55;
 }
@@ -2685,6 +2765,39 @@ code {
   padding: 0.55rem 0.75rem;
   margin: 0 0 0.75rem;
   min-width: 0;
+}
+
+.pirate-boss-toggle {
+  display: none; /* only on phone */
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+  padding: 0.4rem 0.5rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+.pirate-boss-details {
+  width: 100%;
+}
+@media (max-width: 639px) {
+  .pirate-boss-card {
+    padding: 0;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .pirate-boss-toggle {
+    display: block;
+  }
+  .pirate-boss-card:not(.is-expanded) .pirate-boss-details {
+    display: none;
+  }
+  .pirate-boss-card.is-expanded .pirate-boss-details {
+    display: block;
+    padding: 0 0.5rem 0.5rem;
+  }
 }
 
 .pirate-boss-banner p,
@@ -3496,4 +3609,167 @@ code {
 }
 @media (prefers-reduced-motion: reduce) {
   .battle-replay-svg .volley { display: none; }
+}
+
+/* Empire overview table */
+.empire-table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.empire-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.empire-table th, .empire-table td {
+  padding: 0.4rem 0.5rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border, #333);
+  min-height: 44px;
+}
+.empire-row-btn {
+  background: none;
+  border: none;
+  color: inherit;
+  text-align: left;
+  width: 100%;
+  padding: 0.3rem 0;
+  cursor: pointer;
+  min-height: 44px;
+}
+.idle-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--muted, #aaa);
+}
+.idle-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #4caf50;
+}
+.emp-storage.full {
+  color: #f44336;
+}
+@media (max-width: 640px) {
+  .empire-table th:nth-child(n+6),
+  .empire-table td:nth-child(n+6) {
+    display: none;
+  }
+  .empire-table-wrap {
+    overflow-x: visible;
+  }
+}
+
+
+/* Phone catalog rows: hide the description (it stays in the DOM and the ? tip)
+   and pull the upgrade button onto the text row. Ships and defenses keep a
+   compact control line. Desktop is unchanged. Research rows are not .catalog-row. */
+@media (max-width: 639px) {
+  .catalog-row.item-thumb {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.1rem 0.4rem;
+    padding: 0.28rem 0;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .catalog-row.item-thumb > .thumb {
+    width: 32px;
+    height: 32px;
+    grid-row: 1;
+    align-self: center;
+  }
+
+  .catalog-row.item-thumb > div:not(.actions) {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  .catalog-row.item-thumb > div:not(.actions) > p {
+    display: none;
+  }
+
+  .catalog-row .catalog-phone-extra {
+    display: none;
+  }
+
+  .catalog-row h3 {
+    font-size: 0.92rem;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .catalog-row h3 .meta {
+    font-size: 0.78rem;
+  }
+
+  .catalog-row > div > .meta {
+    margin-top: 0.06rem;
+    font-size: 0.75rem;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .catalog-row[data-testid^="ship-"] .actions,
+  .catalog-row[data-testid^="defense-"] .actions {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 0.3rem;
+    margin-top: 0.1rem;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .catalog-row[data-testid^="building-"] {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .catalog-row[data-testid^="building-"] .actions {
+    display: contents;
+  }
+
+  .catalog-row[data-testid^="building-"] .actions > button {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: center;
+    justify-self: end;
+    max-width: 11rem;
+    min-height: 44px;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.78rem;
+    line-height: 1.15;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .catalog-row[data-testid^="building-"] .actions > .blocked-reason:not([hidden]) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-top: 0.12rem;
+  }
+
+  .catalog-row[data-testid^="ship-"] .actions button,
+  .catalog-row[data-testid^="defense-"] .actions button,
+  .catalog-row[data-testid^="ship-"] .build-max,
+  .catalog-row[data-testid^="defense-"] .build-max {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.8rem;
+  }
+
+  .catalog-row[data-testid^="ship-"] .actions input,
+  .catalog-row[data-testid^="defense-"] .actions input {
+    min-height: 44px;
+    box-sizing: border-box;
+    font-size: 16px;
+    padding: 0.2rem 0.35rem;
+  }
 }
