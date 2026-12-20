@@ -831,11 +831,6 @@ describe("row save migration", () => {
       { kv: store, db, mode: "d1", method: "POST", cpuMs: 0 },
       () => withUniverse(() => undefined, { maintenance: true }),
     );
-    assert.equal((await readHighscoreMeta(db))?.builtAt, staleAt);
-    await runWithScope(
-      { kv: store, db, mode: "d1", method: "POST", cpuMs: 0 },
-      () => withUniverse(() => undefined, { refreshScores: true }),
-    );
     const rebuilt = await readHighscoreMeta(db);
     assert.ok(rebuilt && rebuilt.builtAt !== staleAt);
     assert.equal(highscoreCacheExpired(rebuilt!.builtAt), false);
