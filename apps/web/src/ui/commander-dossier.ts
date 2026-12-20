@@ -1,6 +1,7 @@
 import type { HallOfFameEntry, HighscoreEntry, PlayerView } from "@starhold/game";
 import { fmt, fmtCompact, fmtCoordsLink } from "./format";
 import { escapeAttr, escapeHtml } from "./render-escape";
+import { isBlockedCommander, isFriendCommander } from "./social-client";
 
 /**
  * Public card for one commander. Hall of Fame rows have names only, so a
@@ -114,9 +115,25 @@ export function commanderDossierHtml(
           })
           .join("")}</ol>`
       : `<p data-testid="commander-dossier-fights-empty">No public Hall of Fame fights.</p>`;
+  const self = view.player?.id === row.playerId;
+  const blocked = isBlockedCommander(row.playerId);
+  const friend = isFriendCommander(row.playerId);
+  const friendAction = self
+    ? ""
+    : friend
+      ? `<button type="button" data-friend-remove="${escapeAttr(row.playerId)}" data-testid="commander-dossier-unfriend">Remove friend</button>`
+      : `<button type="button" data-friend-request-name="${escapeAttr(row.name)}" data-testid="commander-dossier-add-friend">Add friend</button>`;
+  const blockAction = self
+    ? ""
+    : `<button type="button" data-block-commander="${escapeAttr(row.playerId)}" data-blocked="${blocked ? "1" : "0"}" data-testid="commander-dossier-block">${blocked ? "Unblock mail" : "Block mail"}</button>`;
   return dossierShell(
     `${escapeHtml(row.name)}${you}`,
-    `<dl class="commander-dossier-stats">
+    `<div class="friend-actions" data-testid="commander-dossier-actions">
+      <button type="button" data-open-friends data-testid="commander-dossier-friends">Friends</button>
+      ${friendAction}
+      ${blockAction}
+    </div>
+    <dl class="commander-dossier-stats">
       <dt>Rank</dt><dd data-testid="commander-dossier-rank">#${fmt(row.rank)}</dd>
       <dt>Points</dt><dd data-testid="commander-dossier-points">${fmtCompact(row.points)}</dd>
       <dt>Level</dt><dd data-testid="commander-dossier-level">${fmt(row.level ?? 1)}</dd>

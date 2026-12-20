@@ -13,6 +13,7 @@ import {
   type AllianceIntelStamp,
   type AllianceJoinMode,
   type AllianceListEntry,
+  type AllianceNoticeView,
   type AllianceRecruitingEntry,
   type AllianceResearchView,
   type AllianceRole,
@@ -517,10 +518,18 @@ function rosterHtml(view: PlayerView, busy: boolean): string {
               `<button type="button" data-alliance-transfer="${escapeAttr(m.playerId)}" data-testid="alliance-transfer-${escapeAttr(m.playerId)}" ${busy ? "disabled" : ""}>Transfer Leader</button>`,
             );
           }
+          const title = m.title
+            ? ` <span class="meta" data-testid="alliance-title-${escapeAttr(m.playerId)}">${escapeHtml(m.title)}</span>`
+            : "";
+          const titleEditor =
+            canPromote
+              ? `<label class="meta">Title <input type="text" maxlength="24" data-alliance-title-for="${escapeAttr(m.playerId)}" data-testid="alliance-title-input-${escapeAttr(m.playerId)}" value="${escapeAttr(m.title ?? "")}" ${busy ? "disabled" : ""} /></label>
+                 <button type="button" data-alliance-title-save="${escapeAttr(m.playerId)}" data-testid="alliance-title-save-${escapeAttr(m.playerId)}" ${busy ? "disabled" : ""}>Set title</button>`
+              : "";
           return `<li class="alliance-member" data-testid="alliance-member-${escapeAttr(m.playerId)}">
-            <span><strong>${escapeHtml(m.name)}</strong>${isSelf ? " (you)" : ""} · ${escapeHtml(roleLabel(m.role))}</span>
+            <span><strong>${escapeHtml(m.name)}</strong>${title}${isSelf ? " (you)" : ""} · ${escapeHtml(roleLabel(m.role))}</span>
             <span class="meta">${fmtCompact(m.pointsHint)} pts</span>
-            ${actions.length ? `<span class="alliance-member-actions">${actions.join(" ")}</span>` : ""}
+            ${titleEditor || actions.length ? `<span class="alliance-member-actions">${titleEditor}${actions.join(" ")}</span>` : ""}
           </li>`;
         })
         .join("")}
@@ -757,6 +766,53 @@ function challengeRewardText(reward: {
   return parts.join(" · ") || "none";
 }
 
+function noticesHtml(
+  view: PlayerView,
+  busy: boolean,
+  page?: AlliancePageExtras | null,
+): string {
+  const alliance = view.alliance;
+  if (!alliance) return "";
+  const loaded = page?.directory != null;
+  const row = (page?.directory ?? []).find((entry) => entry.id === alliance.id);
+  const notices: AllianceNoticeView[] = row?.notices ?? [];
+  const canEdit = canModerate(alliance.myRole);
+  const items = !loaded
+    ? `<p class="hint" data-testid="alliance-notices-loading">Loading notices…</p>`
+    : notices.length
+    ? `<ul class="alliance-roster" data-testid="alliance-notices">${notices
+        .map((notice) => {
+          const editor = canEdit
+            ? `<label class="meta">Edit
+                <textarea maxlength="280" data-alliance-notice-input="${escapeAttr(notice.id)}" data-testid="alliance-notice-input-${escapeAttr(notice.id)}" ${busy ? "disabled" : ""}>${escapeHtml(notice.body)}</textarea>
+              </label>
+              <span class="alliance-member-actions">
+                <button type="button" data-alliance-notice-save="${escapeAttr(notice.id)}" data-testid="alliance-notice-save-${escapeAttr(notice.id)}" ${busy ? "disabled" : ""}>Save</button>
+                <button type="button" class="ghost" data-alliance-notice-delete="${escapeAttr(notice.id)}" data-testid="alliance-notice-delete-${escapeAttr(notice.id)}" ${busy ? "disabled" : ""}>Delete</button>
+              </span>`
+            : `<p data-testid="alliance-notice-body-${escapeAttr(notice.id)}">${escapeHtml(notice.body)}</p>`;
+          return `<li class="alliance-member" data-testid="alliance-notice-${escapeAttr(notice.id)}">
+            <span class="meta">${escapeHtml(notice.authorName)}</span>
+            ${editor}
+          </li>`;
+        })
+        .join("")}</ul>`
+    : `<p class="hint" data-testid="alliance-notices-empty">No notices pinned.</p>`;
+  const form = canEdit
+    ? `<form class="alliance-form" data-testid="alliance-notice-form">
+        <label>New notice
+          <textarea maxlength="280" data-alliance-notice-draft data-testid="alliance-notice-draft" ${busy ? "disabled" : ""}></textarea>
+        </label>
+        <button type="button" data-alliance-notice-pin data-testid="alliance-notice-pin" ${busy ? "disabled" : ""}>Pin notice</button>
+      </form>`
+    : "";
+  return `<section class="alliance-section" data-testid="alliance-notice-board">
+    <h3>Notice board</h3>
+    ${items}
+    ${form}
+  </section>`;
+}
+
 function challengeSection(view: PlayerView, busy: boolean): string {
   const challenge = view.alliance?.weeklyChallenge;
   if (!challenge) return "";
@@ -857,6 +913,7 @@ export function alliancesPageHtml(
         ${escapeHtml(alliance.name)} · ${escapeHtml(joinModeLabel(alliance.joinMode))} ·
         ${fmt(alliance.memberCount)}/${fmt(alliance.maxMembers)} · you are ${escapeHtml(roleLabel(alliance.myRole))}
       </p>
+      ${noticesHtml(view, busy, page)}
       ${challengeSection(view, busy)}
       ${recruitmentSummary(alliance.id, page)}
       ${rosterHtml(view, busy)}

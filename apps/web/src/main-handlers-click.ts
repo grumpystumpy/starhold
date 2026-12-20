@@ -126,16 +126,29 @@ import {
   doClaimSeason,
   doSelectPlanet,
   doDeleteMessages,
+  doAcceptFriend,
+  doCancelFriendRequest,
+  doDeclineFriend,
+  doDeleteAllianceNotice,
   doDeleteCommanderMail,
+  doEditAllianceNotice,
+  doFriendTransport,
   doMarkEventsRead,
   doDismissFleetSave,
+  doPinAllianceNotice,
+  doRemoveFriend,
+  doRequestFriend,
   doSendCommanderMail,
+  doSetAllianceMemberTitle,
+  doSetCommanderBlock,
   doGalaxyFleetAction,
   doGalaxyFleetPreset,
   doGalaxyHarvest,
   doGalaxySpy,
   doRivalFleetAction,
   doSpyAgain,
+  ensureBlockedCommanders,
+  loadFriendsList,
   doSetVacationMode,
   doOpenFleetSave,
   doSetAllianceJoinMode,
@@ -685,6 +698,7 @@ export function bindClickHandlers(): void {
         const id = openCommander.getAttribute("data-open-commander");
         if (id) {
           openCommanderDossier(id);
+          ensureBlockedCommanders();
           schedulePaint();
         }
         return;
@@ -868,9 +882,11 @@ export function bindClickHandlers(): void {
       if (messagesTab) {
         ev.preventDefault();
         const tab = messagesTab.getAttribute("data-messages-tab");
-        if (tab === "inbox" || tab === "mail" || tab === "rivals") {
+        if (tab === "inbox" || tab === "mail" || tab === "rivals" || tab === "friends") {
           setMessagesTab(tab);
           schedulePaint();
+          if (tab === "friends") void loadFriendsList();
+          if (tab === "mail") ensureBlockedCommanders();
         }
         return;
       }
@@ -898,6 +914,96 @@ export function bindClickHandlers(): void {
         const to = root.querySelector<HTMLInputElement>("[data-mail-to]")?.value ?? "";
         const body = root.querySelector<HTMLTextAreaElement>("[data-mail-body]")?.value ?? "";
         void doSendCommanderMail(to, body);
+        return;
+      }
+
+      const openFriends = closestActionEl(target, "[data-open-friends]");
+      if (openFriends) {
+        ev.preventDefault();
+        closeCommanderDossier();
+        setMessagesTab("friends");
+        navigateTo("messages");
+        void loadFriendsList();
+        return;
+      }
+
+      const friendRequest = closestActionEl(target, "[data-friend-request], [data-friend-request-name]");
+      if (friendRequest && !friendRequest.hasAttribute("data-friend-name")) {
+        ev.preventDefault();
+        const named = friendRequest.getAttribute("data-friend-request-name");
+        const typed = root.querySelector<HTMLInputElement>("[data-friend-name]")?.value ?? "";
+        const name = named || typed;
+        if (name) void doRequestFriend(name);
+        return;
+      }
+
+      const friendAccept = closestActionEl(target, "[data-friend-accept]");
+      if (friendAccept) {
+        ev.preventDefault();
+        const id = friendAccept.getAttribute("data-friend-accept");
+        if (id) void doAcceptFriend(id);
+        return;
+      }
+
+      const friendDecline = closestActionEl(target, "[data-friend-decline]");
+      if (friendDecline) {
+        ev.preventDefault();
+        const id = friendDecline.getAttribute("data-friend-decline");
+        if (id) void doDeclineFriend(id);
+        return;
+      }
+
+      const friendCancel = closestActionEl(target, "[data-friend-cancel]");
+      if (friendCancel) {
+        ev.preventDefault();
+        const id = friendCancel.getAttribute("data-friend-cancel");
+        if (id) void doCancelFriendRequest(id);
+        return;
+      }
+
+      const friendRemove = closestActionEl(target, "[data-friend-remove]");
+      if (friendRemove) {
+        ev.preventDefault();
+        const id = friendRemove.getAttribute("data-friend-remove");
+        if (id) void doRemoveFriend(id);
+        return;
+      }
+
+      const friendMail = closestActionEl(target, "[data-friend-mail]");
+      if (friendMail) {
+        ev.preventDefault();
+        const name = friendMail.getAttribute("data-friend-mail") ?? "";
+        if (name) {
+          setMailReplyTo(name);
+          navigateTo("messages");
+        }
+        return;
+      }
+
+      const friendSpy = closestActionEl(target, "[data-friend-spy]");
+      if (friendSpy) {
+        ev.preventDefault();
+        if (!friendSpy.hasAttribute("disabled")) {
+          doRivalFleetAction(friendSpy.getAttribute("data-friend-spy"), "espionage");
+        }
+        return;
+      }
+
+      const friendTransport = closestActionEl(target, "[data-friend-transport]");
+      if (friendTransport) {
+        ev.preventDefault();
+        if (!friendTransport.hasAttribute("disabled")) {
+          doFriendTransport(friendTransport.getAttribute("data-friend-transport"));
+        }
+        return;
+      }
+
+      const blockCommander = closestActionEl(target, "[data-block-commander]");
+      if (blockCommander) {
+        ev.preventDefault();
+        const id = blockCommander.getAttribute("data-block-commander");
+        const blocked = blockCommander.getAttribute("data-blocked") === "1";
+        if (id) void doSetCommanderBlock(id, !blocked);
         return;
       }
 
@@ -2173,6 +2279,44 @@ export function bindClickHandlers(): void {
         ev.preventDefault();
         const id = diplomacyCancel.getAttribute("data-diplomacy-cancel");
         if (id) void doCancelAllianceRelation(id);
+        return;
+      }
+
+      const noticePin = closestActionEl(target, "[data-alliance-notice-pin]");
+      if (noticePin) {
+        ev.preventDefault();
+        const text = root.querySelector<HTMLTextAreaElement>("[data-alliance-notice-draft]")?.value ?? "";
+        void doPinAllianceNotice(text);
+        return;
+      }
+
+      const noticeSave = closestActionEl(target, "[data-alliance-notice-save]");
+      if (noticeSave) {
+        ev.preventDefault();
+        const id = noticeSave.getAttribute("data-alliance-notice-save");
+        const text = id
+          ? root.querySelector<HTMLTextAreaElement>(`[data-alliance-notice-input="${CSS.escape(id)}"]`)?.value ?? ""
+          : "";
+        if (id) void doEditAllianceNotice(id, text);
+        return;
+      }
+
+      const noticeDelete = closestActionEl(target, "[data-alliance-notice-delete]");
+      if (noticeDelete) {
+        ev.preventDefault();
+        const id = noticeDelete.getAttribute("data-alliance-notice-delete");
+        if (id) void doDeleteAllianceNotice(id);
+        return;
+      }
+
+      const titleSave = closestActionEl(target, "[data-alliance-title-save]");
+      if (titleSave) {
+        ev.preventDefault();
+        const id = titleSave.getAttribute("data-alliance-title-save");
+        const text = id
+          ? root.querySelector<HTMLInputElement>(`[data-alliance-title-for="${CSS.escape(id)}"]`)?.value ?? ""
+          : "";
+        if (id) void doSetAllianceMemberTitle(id, text);
         return;
       }
 

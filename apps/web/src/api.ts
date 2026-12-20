@@ -2,6 +2,8 @@ import type {
   AcsPrefill,
   AllianceChatMessage,
   AllianceRecruitingEntry,
+  BlockedCommanderCard,
+  FriendsSnapshot,
   BuildingId,
   CategoryHighscores,
   Coordinates,
@@ -1663,6 +1665,100 @@ export async function deleteAllianceMarkerRequest(
     { method: "DELETE" },
   );
   return parse<PlayerView>(res);
+}
+
+export async function fetchFriends(): Promise<FriendsSnapshot> {
+  const res = await credFetch("/api/friends");
+  return parse(res);
+}
+
+export async function postFriendRequest(name: string): Promise<FriendsSnapshot> {
+  const res = await credFetch("/api/friends/request", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
+  return parse(res);
+}
+
+export async function postFriendAction(
+  action: "accept" | "decline" | "cancel" | "remove",
+  playerId: string,
+): Promise<FriendsSnapshot> {
+  const res = await credFetch(`/api/friends/${action}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ playerId }),
+  });
+  return parse(res);
+}
+
+export async function fetchBlocks(): Promise<{ blocked: BlockedCommanderCard[] }> {
+  const res = await credFetch("/api/blocks");
+  return parse(res);
+}
+
+export async function postCommanderBlock(input: {
+  playerId?: string;
+  name?: string;
+  blocked: boolean;
+}): Promise<{ blocked: BlockedCommanderCard[] }> {
+  const res = await credFetch("/api/blocks", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  return parse(res);
+}
+
+export async function pinAllianceNoticeRequest(
+  playerId: string,
+  body: string,
+): Promise<PlayerView> {
+  const res = await credFetch("/api/alliance/notices", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ playerId, body }),
+  });
+  return parse(res);
+}
+
+export async function editAllianceNoticeRequest(
+  playerId: string,
+  noticeId: string,
+  body: string,
+): Promise<PlayerView> {
+  const res = await credFetch("/api/alliance/notices/edit", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ playerId, noticeId, body }),
+  });
+  return parse(res);
+}
+
+export async function deleteAllianceNoticeRequest(
+  playerId: string,
+  noticeId: string,
+): Promise<PlayerView> {
+  const res = await credFetch("/api/alliance/notices/delete", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ playerId, noticeId }),
+  });
+  return parse(res);
+}
+
+export async function setAllianceMemberTitleRequest(
+  playerId: string,
+  targetPlayerId: string,
+  title: string,
+): Promise<PlayerView> {
+  const res = await credFetch("/api/alliance/title", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ playerId, targetPlayerId, title }),
+  });
+  return parse(res);
 }
 
 export async function proposeAllianceStrikeRequest(opts: {

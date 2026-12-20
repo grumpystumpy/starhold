@@ -238,6 +238,16 @@ export function doSpyAgain(coords: Coordinates): void {
   navigateTo("fleet");
 }
 
+/** Prefill a transport to a friend's home. The commander still presses Send. */
+export function doFriendTransport(raw: string | null): void {
+  if (!raw || !session.view) return;
+  const parsed = parseFleetCoords(raw);
+  if ("error" in parsed) return;
+  const next = fleetDraftAfterPreset(null, "transport", {});
+  session.pendingGalaxyFleetDraft = { ...next, targetCoords: parsed };
+  navigateTo("fleet");
+}
+
 export function doDismissFleetSave(attackId: string): void {
   dismissFleetSave(attackId);
   schedulePaint();

@@ -13,8 +13,16 @@ import {
   type EventLogEntry,
   type PlayerView,
 } from "@starhold/game";
+import type { FriendActivity } from "@starhold/game";
 import { fmt, fmtCompact, fmtCoords, fmtCoordsLink } from "./format";
 import { escapeAttr, escapeHtml } from "./render-escape";
+import {
+  friendCards,
+  incomingFriendRequests,
+  isBlockedCommander,
+  outgoingFriendRequests,
+  socialFriendsReady,
+} from "./social-client";
 import { battleReplayRound, combatBattleExtrasHtml } from "./render-fleets-panels";
 import { rivalsLedgerHtml } from "./render-events";
 
@@ -88,13 +96,14 @@ export interface InboxItem {
 
 let inboxFilter: InboxFilter = "all";
 let confirmDelete: InboxFilter | null = null;
-export type MessagesTab = "inbox" | "mail" | "rivals";
+export type MessagesTab = "inbox" | "mail" | "rivals" | "friends";
 
 let messagesTab: MessagesTab = "inbox";
 let mailReplyTo = "";
 
 export interface CommanderMailView {
   id: string;
+  fromPlayerId?: string;
   fromName: string;
   body: string;
   createdAt: number;
@@ -1014,6 +1023,91 @@ function deleteControl(
   return `<button type="button" class="ghost" data-delete-messages="${id}" data-testid="delete-all-${id}" ${disabled ? "disabled" : ""}>Delete all</button>`;
 }
 
+function activityLabel(activity: FriendActivity): string {
+  switch (activity) {
+    case "active":
+      return "Active";
+    case "unknown":
+      return "No recent visit";
+    case "inactive":
+      return "Inactive (i)";
+    case "longInactive":
+      return "Long inactive (I)";
+    default: {
+      const unexpected: never = activity;
+      return unexpected;
+    }
+  }
+}
+
+function friendsPanel(busy: boolean): string {
+  if (!socialFriendsReady()) {
+    return `<p class="hint" data-testid="friends-loading">Loading friends…</p>`;
+  }
+  const requestForm = `<form class="commander-mail-compose" data-testid="friends-request-form">
+      <label>Commander <input type="text" maxlength="24" data-friend-name data-testid="friends-request-name" ${busy ? "disabled" : ""} autocomplete="off" /></label>
+      <button type="button" data-friend-request data-testid="friends-request-send" ${busy ? "disabled" : ""}>Send request</button>
+    </form>`;
+  const incoming = incomingFriendRequests();
+  const outgoing = outgoingFriendRequests();
+  const incomingHtml = incoming.length
+    ? `<ul class="reports" data-testid="friends-incoming">${incoming
+        .map(
+          (row) => `<li class="message-row" data-testid="friend-incoming-${escapeAttr(row.playerId)}">
+            <strong>${escapeHtml(row.name)}</strong>
+            <span class="friend-actions">
+              <button type="button" data-friend-accept="${escapeAttr(row.playerId)}" data-testid="friend-accept-${escapeAttr(row.playerId)}" ${busy ? "disabled" : ""}>Accept</button>
+              <button type="button" class="ghost" data-friend-decline="${escapeAttr(row.playerId)}" data-testid="friend-decline-${escapeAttr(row.playerId)}" ${busy ? "disabled" : ""}>Decline</button>
+            </span>
+          </li>`,
+        )
+        .join("")}</ul>`
+    : `<p class="hint" data-testid="friends-incoming-empty">No incoming requests.</p>`;
+  const outgoingHtml = outgoing.length
+    ? `<ul class="reports" data-testid="friends-outgoing">${outgoing
+        .map(
+          (row) => `<li class="message-row" data-testid="friend-outgoing-${escapeAttr(row.playerId)}">
+            <strong>${escapeHtml(row.name)}</strong>
+            <span class="friend-actions">
+              <button type="button" class="ghost" data-friend-cancel="${escapeAttr(row.playerId)}" data-testid="friend-cancel-${escapeAttr(row.playerId)}" ${busy ? "disabled" : ""}>Cancel</button>
+            </span>
+          </li>`,
+        )
+        .join("")}</ul>`
+    : `<p class="hint" data-testid="friends-outgoing-empty">No outgoing requests.</p>`;
+  const rows = friendCards();
+  const list = rows.length
+    ? `<ul class="reports" data-testid="friends-list">${rows
+        .map((row) => {
+          const coords = row.coords ? fmtCoords(row.coords) : "";
+          const tag = row.allianceTag ? `[${row.allianceTag}] ` : "";
+          const home = coords || "Unknown";
+          const actions = coords
+            ? `<button type="button" data-friend-spy="${escapeAttr(coords)}" data-testid="friend-spy-${escapeAttr(row.playerId)}" ${busy ? "disabled" : ""}>Spy</button>
+               <button type="button" data-friend-transport="${escapeAttr(coords)}" data-testid="friend-transport-${escapeAttr(row.playerId)}" ${busy ? "disabled" : ""}>Transport</button>`
+            : `<button type="button" disabled data-testid="friend-spy-${escapeAttr(row.playerId)}">Spy</button>
+               <button type="button" disabled data-testid="friend-transport-${escapeAttr(row.playerId)}">Transport</button>`;
+          return `<li class="message-row" data-testid="friend-row-${escapeAttr(row.playerId)}">
+            <div class="message-head"><strong>${escapeHtml(row.name)}</strong> <span class="meta">${escapeHtml(tag.trim())}</span></div>
+            <span class="meta" data-testid="friend-home-${escapeAttr(row.playerId)}">${escapeHtml(home)}</span>
+            <span class="meta" data-testid="friend-activity-${escapeAttr(row.playerId)}">${escapeHtml(activityLabel(row.activity))}</span>
+            <span class="friend-actions">
+              <button type="button" data-friend-mail="${escapeAttr(row.name)}" data-testid="friend-mail-${escapeAttr(row.playerId)}" ${busy ? "disabled" : ""}>Mail</button>
+              ${actions}
+              <button type="button" class="ghost" data-friend-remove="${escapeAttr(row.playerId)}" data-testid="friend-remove-${escapeAttr(row.playerId)}" ${busy ? "disabled" : ""}>Remove</button>
+            </span>
+          </li>`;
+        })
+        .join("")}</ul>`
+    : `<p class="hint" data-testid="friends-empty">No friends yet.</p>`;
+  return `${requestForm}
+    <h3>Requests</h3>
+    ${incomingHtml}
+    ${outgoingHtml}
+    <h3>Friends</h3>
+    ${list}`;
+}
+
 function commanderMailPanel(view: PlayerView, busy: boolean): string {
   const rows = [...commanderMailRows].sort((a, b) => a.createdAt - b.createdAt);
   const list = rows.length
@@ -1023,6 +1117,7 @@ function commanderMailPanel(view: PlayerView, busy: boolean): string {
             <div class="message-head"><strong>${escapeHtml(row.fromName)}</strong><time class="meta">${escapeHtml(fmtWhen(row.createdAt))}</time></div>
             <span class="meta message-body">${escapeHtml(row.body)}</span>
             <button type="button" class="ghost" data-mail-reply="${escapeAttr(row.fromName)}" data-testid="commander-mail-reply">Reply</button>
+            ${row.fromPlayerId ? `<button type="button" class="ghost" data-block-commander="${escapeAttr(row.fromPlayerId)}" data-blocked="${isBlockedCommander(row.fromPlayerId) ? "1" : "0"}" data-testid="commander-mail-block-${escapeAttr(row.id)}" ${busy ? "disabled" : ""}>${isBlockedCommander(row.fromPlayerId) ? "Unblock" : "Block"}</button>` : ""}
             <button type="button" class="ghost" data-mail-delete="${escapeAttr(row.id)}" data-testid="commander-mail-delete">Delete</button>
           </li>`,
         )
@@ -1156,11 +1251,14 @@ export function messagesPageHtml(
         <button type="button" class="ghost inbox-filter${messagesTab === "inbox" ? " active" : ""}" data-messages-tab="inbox" data-testid="messages-tab-inbox" aria-pressed="${messagesTab === "inbox" ? "true" : "false"}">Inbox</button>
         <button type="button" class="ghost inbox-filter${messagesTab === "mail" ? " active" : ""}" data-messages-tab="mail" data-testid="messages-tab-mail" aria-pressed="${messagesTab === "mail" ? "true" : "false"}">Mail</button>
         <button type="button" class="ghost inbox-filter${messagesTab === "rivals" ? " active" : ""}" data-messages-tab="rivals" data-testid="messages-tab-rivals" aria-pressed="${messagesTab === "rivals" ? "true" : "false"}">Rivals</button>
+        <button type="button" class="ghost inbox-filter${messagesTab === "friends" ? " active" : ""}" data-messages-tab="friends" data-testid="messages-tab-friends" aria-pressed="${messagesTab === "friends" ? "true" : "false"}">Friends</button>
       </div>
       ${messagesTab === "mail"
         ? commanderMailPanel(view, busy)
         : messagesTab === "rivals"
           ? rivalsLedgerHtml(view, busy)
+          : messagesTab === "friends"
+            ? friendsPanel(busy)
           : `<p class="hint" data-testid="messages-summary">All · Combat · Spy · Alerts — ${fmt(items.length)} item${items.length === 1 ? "" : "s"} (${fmt(combatCount)} combat · ${fmt(spyCount)} spy · ${fmt(alertCount)} alerts${unread > 0 ? ` · ${fmt(unread)} unread` : ""}).</p>
       <div class="inbox-filters" role="tablist" aria-label="Message filters">
         ${filterButton("all", "All", filter)}
