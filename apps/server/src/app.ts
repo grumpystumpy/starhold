@@ -505,7 +505,12 @@ export function createApp(): Hono {
           );
           return respondWithPlayerView(c, view, revision);
         },
-        { playerIds: [playerId], galaxy, system },
+        {
+          playerIds: [playerId],
+          galaxy,
+          system,
+          ...(page === "highscore" ? { refreshScores: true } : {}),
+        },
       );
     } catch (err) {
       const message = err instanceof Error ? err.message : "State failed.";

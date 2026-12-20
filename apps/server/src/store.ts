@@ -1,4 +1,3 @@
-import { Redis } from "@upstash/redis";
 import {
   archiveUniverseKey,
   bindAllianceRankSource,
@@ -11,7 +10,7 @@ import {
   type HighscoreCache,
   type UniverseState,
 } from "@starhold/game";
-import type { KvGetOptions, KvSetOptions, KvStore, StorageMode } from "./kv.js";
+import type { KvStore, StorageMode } from "./kv.js";
 import { addCpu, currentMethod, currentScope } from "./request-context.js";
 import { commitPush, dropPush, watchPush } from "./push-bridge.js";
 import {
@@ -62,7 +61,6 @@ bindTickBudget(() => currentScope()?.budget);
 /**
  * Universe persistence.
  * - Local / CI: in-memory (process lifetime).
- * - Vercel: Upstash Redis / Vercel KV REST.
  * - Workers: D1 injected per request (see worker/index.ts). Not Workers KV.
  *
  * Schema: one JSON document at STARHOLD_UNIVERSE_KEY
@@ -88,9 +86,6 @@ interface UniverseCache {
 
 let memoryUniverse: UniverseState | null = null;
 let universeCache: UniverseCache | null = null;
-let redis: Redis | null | undefined;
-let redisKvStore: KvStore | null = null;
-let resolvedMode: StorageMode | undefined;
 
 /** Distributed lock TTL. Short enough that a stuck request stops blocking logins. */
 export const UNIVERSE_LOCK_MS = 2_500;
@@ -144,91 +139,13 @@ function workersRuntime(): boolean {
   return process.env.STARHOLD_RUNTIME === "workers";
 }
 
-/** Pure env resolver — prefer UPSTASH_*, else Vercel integration KV_*. */
-export function redisCredentials(
-  env: NodeJS.ProcessEnv = process.env,
-): {
-  url: string;
-  token: string;
-  mode: "upstash" | "kv";
-} | null {
-  const upstashUrl = env.UPSTASH_REDIS_REST_URL?.trim();
-  const upstashToken = env.UPSTASH_REDIS_REST_TOKEN?.trim();
-  if (upstashUrl && upstashToken) {
-    return { url: upstashUrl, token: upstashToken, mode: "upstash" };
-  }
-
-  const kvUrl = env.KV_REST_API_URL?.trim();
-  const kvToken = env.KV_REST_API_TOKEN?.trim();
-  if (kvUrl && kvToken) {
-    return { url: kvUrl, token: kvToken, mode: "kv" };
-  }
-
-  return null;
-}
-
-function redisAsKv(client: Redis): KvStore {
-  return {
-    async get<T>(key: string, _opts?: KvGetOptions): Promise<T | null> {
-      const data = await client.get<T>(key);
-      return data ?? null;
-    },
-    async set(
-      key: string,
-      value: unknown,
-      opts?: KvSetOptions,
-    ): Promise<"OK" | null> {
-      let result: unknown;
-      if (opts?.nx && opts.px != null) {
-        result = await client.set(key, value, { nx: true, px: opts.px });
-      } else if (opts?.nx && opts.exSec != null) {
-        result = await client.set(key, value, { nx: true, ex: opts.exSec });
-      } else if (opts?.nx) {
-        result = await client.set(key, value, { nx: true });
-      } else if (opts?.px != null) {
-        result = await client.set(key, value, { px: opts.px });
-      } else if (opts?.exSec != null) {
-        result = await client.set(key, value, { ex: opts.exSec });
-      } else {
-        result = await client.set(key, value);
-      }
-      return result === "OK" ? "OK" : null;
-    },
-    async del(key: string): Promise<void> {
-      await client.del(key);
-    },
-  };
-}
-
-function getRedis(): Redis | null {
-  if (redis !== undefined) return redis;
-  const creds = redisCredentials(process.env);
-  if (!creds) {
-    redis = null;
-    redisKvStore = null;
-    resolvedMode = "memory";
-    return null;
-  }
-  resolvedMode = creds.mode;
-  redis = new Redis({ url: creds.url, token: creds.token });
-  redisKvStore = redisAsKv(redis);
-  return redis;
-}
-
 /** Shared client for accounts + universe. Null means the in-memory tables. */
 export function getKvClient(): KvStore | null {
-  const scope = currentScope();
-  if (scope) return scope.kv;
-  getRedis();
-  return redisKvStore;
+  return currentScope()?.kv ?? null;
 }
 
 export function storageMode(): StorageMode {
-  const scope = currentScope();
-  if (scope?.mode) return scope.mode;
-  if (resolvedMode) return resolvedMode;
-  const creds = redisCredentials(process.env);
-  return creds?.mode ?? "memory";
+  return currentScope()?.mode ?? "memory";
 }
 
 function freshUniverse(): UniverseState {

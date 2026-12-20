@@ -11,6 +11,13 @@ export interface SeedSliceLimits {
   systems: number;
   minis: number;
   pirates: number;
+  /** When set, stop this slice before the elapsed time reaches the cap. */
+  budgetMs?: number;
+}
+
+function timedOut(started: number, budgetMs: number | undefined): boolean {
+  if (budgetMs == null || budgetMs <= 0) return false;
+  return performance.now() - started >= budgetMs;
 }
 
 function cursorOf(universe: UniverseState): UniverseSeedCursor | null {
@@ -32,6 +39,7 @@ export function continueUniverseSeed(
 ): boolean {
   const cursor = cursorOf(universe);
   if (!cursor) return false;
+  const started = performance.now();
   const total = MAP_GALAXIES * MAP_SYSTEMS;
   const seed = universe.seed ?? universe.id;
   if (!cursor.ranks) cursor.ranks = [];
@@ -39,7 +47,12 @@ export function continueUniverseSeed(
   let systems = 0;
   let minis = 0;
   let finishedScan = false;
-  while (cursor.at < total && systems < limits.systems && minis < limits.minis) {
+  while (
+    cursor.at < total &&
+    systems < limits.systems &&
+    minis < limits.minis &&
+    !timedOut(started, limits.budgetMs)
+  ) {
     const galaxy = Math.floor(cursor.at / MAP_SYSTEMS) + 1;
     const system = (cursor.at % MAP_SYSTEMS) + 1;
     const key = `${galaxy}:${system}`;
@@ -60,10 +73,14 @@ export function continueUniverseSeed(
     if (cursor.at >= total) finishedScan = true;
   }
 
-  if (cursor.at < total) return false;
+  if (cursor.at < total) {
+    // A slice that already used its time budget must not also run the tick.
+    return systems > 0 && timedOut(started, limits.budgetMs);
+  }
   // The request that finishes the scan stops here. Sorting and placing
   // pirates on that same call blows the Workers CPU budget.
   if (finishedScan) return true;
+  if (timedOut(started, limits.budgetMs)) return true;
 
   // CI-02: rank keys changed. Re-rank every unplaced row once with the
   // current key, whether or not the cursor was sorted under the old one.
@@ -94,15 +111,18 @@ export function continueUniverseSeed(
   const living = Object.values(universe.pirateBases ?? {}).filter(
     (base) => base.destroyedAt == null,
   ).length;
-  // A zero pirate budget must not finish the cursor; the next request places them.
+  const stoppedEarly = timedOut(started, limits.budgetMs);
+  // A zero pirate budget, or a slice that stopped on the clock, must not
+  // finish the cursor. The next request places the rest.
   if (
-    living >= PIRATE_TARGET_BASE_COUNT ||
-    (limits.pirates > 0 && placed === 0)
+    !stoppedEarly &&
+    (living >= PIRATE_TARGET_BASE_COUNT ||
+      (limits.pirates > 0 && placed === 0))
   ) {
     cursor.done = true;
     delete cursor.ranks;
   }
-  return false;
+  return placed > 0 && stoppedEarly;
 }
 
 /**
