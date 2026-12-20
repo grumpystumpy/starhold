@@ -85,6 +85,7 @@ import {
   PIRATE_MAX_OVERDUE_RAIDS_PER_PLANET,
 } from "./data/tuning.js";
 import { recordCombatReport } from "./combat-share.js";
+import { notePirateBossKilled } from "./galaxy-news.js";
 import {
   galaxyEventDebrisMult,
   galaxyEventShieldMods,
@@ -3083,6 +3084,7 @@ function resolveNpcRaidArrival(
     if (kind === "pirate") {
       markPirateDestroyed(base as PirateBase, now);
       finishSeasonalPirateBoss(universe, base as PirateBase, now);
+      if (bossStrike) notePirateBossKilled(universe, now);
     }
     else markAlienDestroyed(base as AlienBase, now);
     if (owner) {

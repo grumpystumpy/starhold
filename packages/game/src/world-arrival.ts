@@ -243,6 +243,7 @@ export function resolveFleetArrival(
       delete universe.fleets[fleet.id];
       return;
     } else if (fleet.mission === "colonize") {
+      // Colony founding is private. It must not write a galaxy news row.
       const occupied = planetAtCoords(universe, fleet.targetCoords);
       const hasCradle = (fleet.ships.colonyShip ?? 0) >= 1;
       const hasArk = (fleet.ships.foundationArk ?? 0) >= 1;

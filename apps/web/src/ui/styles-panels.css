@@ -526,6 +526,69 @@ input[type="text"].galaxy-favorite-label {
   font-size: 0.82rem;
 }
 
+.galaxy-news,
+.rivals-ledger {
+  max-width: 100%;
+}
+
+.galaxy-news {
+  margin: 0 0 0.85rem;
+}
+
+.galaxy-news-summary {
+  display: block;
+  cursor: pointer;
+}
+
+.galaxy-news-heading {
+  display: block;
+  margin: 0 0 0.25rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.galaxy-news-list,
+.rivals-list {
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  max-width: 100%;
+}
+
+.galaxy-news-row,
+.rival-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.65rem;
+  max-width: 100%;
+  padding: 0.35rem 0;
+  border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+}
+
+.galaxy-news-headline,
+.galaxy-news-when,
+.rival-row .hint {
+  overflow-wrap: anywhere;
+}
+
+.rival-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.rival-actions button {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.rival-revenge {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
 .commander-mail-compose {
   display: flex;
   flex-direction: column;

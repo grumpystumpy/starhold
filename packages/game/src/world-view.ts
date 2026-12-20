@@ -93,6 +93,8 @@ import { inactivityMark } from "./player-activity.js";
 import { whatsNewViewFor } from "./release-notes.js";
 import { pirateBossSummary } from "./world-pirate-boss.js";
 import { galaxyEventView } from "./world-galaxy-events.js";
+import { galaxyNewsView } from "./galaxy-news.js";
+import { rivalLedgerView } from "./rivals.js";
 import { occupationForPlanet } from "./world-occupation.js";
 import { empireDriftBeaconCount, empireRelicResearchTimeFactor, playerKnowsMini } from "./world-mini.js";
 import { seasonLeaderboardView } from "./world-seasons.js";
@@ -881,6 +883,10 @@ export function playerView(
     seasonLeaderboard: seasonView,
     pirateBoss: bossView,
     galaxyEvent: galaxyEventView(universe, now),
+    ...(wantMessages ? { rivals: rivalLedgerView(player) } : {}),
+    ...(wantMessages || wantGalaxy
+      ? { galaxyNews: galaxyNewsView(universe) }
+      : {}),
     activeItemBuffs,
     shopCatalog,
     ...(universe.seedCursor && !universe.seedCursor.done

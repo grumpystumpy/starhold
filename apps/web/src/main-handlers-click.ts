@@ -123,6 +123,7 @@ import {
   doGalaxyFleetPreset,
   doGalaxyHarvest,
   doGalaxySpy,
+  doRivalFleetAction,
   doSpyAgain,
   doSetVacationMode,
   doOpenFleetSave,
@@ -798,7 +799,7 @@ export function bindClickHandlers(): void {
       if (messagesTab) {
         ev.preventDefault();
         const tab = messagesTab.getAttribute("data-messages-tab");
-        if (tab === "inbox" || tab === "mail") {
+        if (tab === "inbox" || tab === "mail" || tab === "rivals") {
           setMessagesTab(tab);
           schedulePaint();
         }
@@ -1459,6 +1460,20 @@ export function bindClickHandlers(): void {
         ev.preventDefault();
         ev.stopPropagation();
         pressCargoFill(cargoFillBtn);
+        return;
+      }
+
+      const rivalMission = closestActionEl(target, "[data-rival-mission]");
+      if (rivalMission) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (!rivalMission.hasAttribute("disabled")) {
+          const mission = rivalMission.getAttribute("data-rival-mission");
+          const coords = rivalMission.getAttribute("data-rival-coords");
+          if (mission === "raid" || mission === "espionage") {
+            doRivalFleetAction(coords, mission);
+          }
+        }
         return;
       }
 
