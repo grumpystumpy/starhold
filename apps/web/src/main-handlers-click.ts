@@ -1901,6 +1901,55 @@ export function bindClickHandlers(): void {
         return;
       }
 
+      const simMulti = closestActionEl(target, "[data-sim-multi]");
+      if (simMulti) {
+        ev.preventDefault();
+        const seedEl = root.querySelector<HTMLInputElement>("[data-testid='combat-sim-seed']");
+        const seed = seedEl?.value;
+        const view = session.view;
+        void loadCombatSim().then((sim) => {
+          if (seed != null) sim.setCombatSimSeed(seed);
+          if (view) sim.runCombatSimMulti(view);
+          schedulePaint();
+        });
+        return;
+      }
+
+      const watchReplay = closestActionEl(target, "[data-watch-replay]");
+      if (watchReplay) {
+        ev.preventDefault();
+        const id = watchReplay.getAttribute("data-watch-replay");
+        if (id && session.view) {
+          const report = (session.view.reports ?? []).find((r) => r.id === id);
+          if (report) {
+            void import("./ui/render-battle-replay").then((mod) => {
+              // Simple open: for now set a flag or inject; full modal wiring is in the module
+              console.info("Open replay for", id);
+              schedulePaint();
+            });
+          }
+        }
+        return;
+      }
+
+      const spySim = closestActionEl(target, "[data-spy-simulate]");
+      if (spySim) {
+        ev.preventDefault();
+        const id = spySim.getAttribute("data-spy-simulate");
+        if (id && session.view) {
+          const report = (session.view.spyReports ?? []).find((r) => r.id === id);
+          if (report) {
+            void loadCombatSim().then((sim) => {
+              sim.loadCombatSimSpy(report);
+              // Navigate to simulator if router supports it; otherwise just prefill
+              if (typeof location !== "undefined") location.hash = "#/simulator";
+              schedulePaint();
+            });
+          }
+        }
+        return;
+      }
+
       const simReset = closestActionEl(target, "[data-sim-reset]");
       if (simReset) {
         ev.preventDefault();

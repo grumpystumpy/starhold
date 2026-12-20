@@ -10,6 +10,8 @@ import {
   normalizeFleetShips,
   parseCombatSimPaste,
   runCombatSandbox,
+  runMultiCombatSim,
+  type MultiCombatSimResult,
   simDefenseId,
   simShipId,
   type CombatReport,
@@ -46,6 +48,7 @@ interface SimState {
   touchedDefender: boolean;
   ownedOnly: boolean;
   result: CombatResolution | null;
+  multi: MultiCombatSimResult | null;
   debris: Resources | null;
   error: string | null;
 }
@@ -65,6 +68,7 @@ function freshState(): SimState {
     touchedDefender: false,
     ownedOnly: false,
     result: null,
+    multi: null,
     debris: null,
     error: null,
   };
@@ -197,6 +201,20 @@ export function runCombatSim(view: PlayerView): CombatResolution {
   return result;
 }
 
+export function runCombatSimMulti(view: PlayerView): void {
+  state.multi = runMultiCombatSim({
+    attacker: state.attacker,
+    defender: state.defenderShips,
+    defenses: state.defenderDefenses,
+    attackerResearch: view.player.research,
+    attackerLevel: view.player.level,
+    attackerClassId: view.player.playerClass?.classId ?? null,
+    defenderResearch: state.defenderResearch,
+    seed: state.seed,
+  }, 20);
+  state.error = null;
+}
+
 function countOf(raw: string): number {
   const n = Number(raw);
   if (!Number.isFinite(n) || n < 0) return 0;
@@ -315,6 +333,19 @@ function resultHtml(view: PlayerView): string {
   </div>`;
 }
 
+
+function multiHtml(): string {
+  if (!state.multi) return "";
+  const m = state.multi;
+  return `<div class="sim-multi" data-testid="combat-sim-multi-result">
+    <h3>Multi-run odds (${m.runs} runs)</h3>
+    <p data-testid="combat-sim-odds">Win ${m.winPct}% · Draw ${m.drawPct}% · Loss ${m.lossPct}%</p>
+    <p class="hint">Expected debris: ${m.expectedDebris.metal} metal, ${m.expectedDebris.crystal} crystal</p>
+    <p class="hint">Expected net profit (rough): ${m.expectedNetProfit}</p>
+    <button type="button" data-watch-sample data-testid="watch-sample-battle">Watch Sample Battle</button>
+  </div>`;
+}
+
 export function combatSimHtml(view: PlayerView): string {
   ensureEventListener();
   syncCombatSimPlanet(view.planet);
@@ -370,7 +401,9 @@ export function combatSimHtml(view: PlayerView): string {
       ${error}
       <div class="fleet-actions" data-testid="combat-sim-actions">
         <button type="button" data-sim-run data-testid="combat-sim-run">Run simulation</button>
+        <button type="button" data-sim-multi data-testid="combat-sim-multi">20-run odds</button>
       </div>
+      ${multiHtml()}
       ${resultHtml(view)}
     </section>`;
 }

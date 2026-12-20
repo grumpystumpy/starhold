@@ -278,3 +278,90 @@ export function simDefenseId(value: string | null | undefined): DefenseId | null
   for (const id of DEFENSE_ORDER) if (id === value) return id;
   return null;
 }
+
+export interface MultiCombatSimResult {
+  runs: number;
+  winPct: number;
+  drawPct: number;
+  lossPct: number;
+  avgAttackerLosses: Partial<FleetShips>;
+  avgDefenderLosses: Partial<FleetShips>;
+  avgDefenderDefensesLost: Partial<DefenseStock>;
+  expectedDebris: { metal: number; crystal: number; deuterium: number };
+  expectedNetProfit: number; // rough: loot value - attacker loss value
+  sampleResolution: CombatResolution | null;
+}
+
+/** Deterministic multi-run odds. Seeds are `${baseSeed}-${i}`. Bounded to 20 by default. */
+export function runMultiCombatSim(
+  input: CombatSandboxInput,
+  runs = 20,
+): MultiCombatSimResult {
+  const n = Math.max(1, Math.min(50, Math.floor(runs)));
+  const baseSeed = input.seed?.trim() || "starhold-sim";
+  let wins = 0;
+  let draws = 0;
+  let losses = 0;
+  const atkLoss: Partial<FleetShips> = {};
+  const defLoss: Partial<FleetShips> = {};
+  const defDefLoss: Partial<DefenseStock> = {};
+  let debrisMetal = 0;
+  let debrisCrystal = 0;
+  let sample: CombatResolution | null = null;
+
+  for (let i = 0; i < n; i++) {
+    const res = runCombatSandbox({ ...input, seed: `${baseSeed}-${i}` });
+    if (i === 0) sample = res;
+    if (res.outcome === "attacker_win") wins++;
+    else if (res.outcome === "draw") draws++;
+    else losses++;
+
+    for (const id of SHIP_ORDER) {
+      const lost = Math.max(0, (input.attacker[id] ?? 0) - (res.attackerAfter[id] ?? 0));
+      atkLoss[id] = (atkLoss[id] ?? 0) + lost;
+      const defLost = Math.max(0, (input.defender[id] ?? 0) - (res.defenderAfter[id] ?? 0));
+      defLoss[id] = (defLoss[id] ?? 0) + defLost;
+    }
+    if (input.defenses) {
+      for (const id of DEFENSE_ORDER) {
+        const lost = Math.max(0, (input.defenses[id] ?? 0) - (res.defensesAfter[id] ?? 0));
+        defDefLoss[id] = (defDefLoss[id] ?? 0) + lost;
+      }
+    }
+    debrisMetal += res.roundLog?.reduce((s, r) => s + (r.debrisThisRound?.metal ?? 0), 0) ?? 0;
+    debrisCrystal += res.roundLog?.reduce((s, r) => s + (r.debrisThisRound?.crystal ?? 0), 0) ?? 0;
+  }
+
+  const avg = (bag: Partial<Record<string, number>>) => {
+    const out: Partial<Record<string, number>> = {};
+    for (const [k, v] of Object.entries(bag)) {
+      if (v && v > 0) out[k] = Math.round(v / n);
+    }
+    return out;
+  };
+
+  // Rough profit: assume loot ~ 0 for pure odds; net is negative of attacker ship value lost.
+  let attackerLossValue = 0;
+  for (const id of SHIP_ORDER) {
+    const lost = avg(atkLoss)[id] ?? 0;
+    const cost = SHIPS[id].cost;
+    attackerLossValue += lost * (cost.metal + cost.crystal + cost.deuterium);
+  }
+
+  return {
+    runs: n,
+    winPct: Math.round((wins / n) * 100),
+    drawPct: Math.round((draws / n) * 100),
+    lossPct: Math.round((losses / n) * 100),
+    avgAttackerLosses: avg(atkLoss) as Partial<FleetShips>,
+    avgDefenderLosses: avg(defLoss) as Partial<FleetShips>,
+    avgDefenderDefensesLost: avg(defDefLoss) as Partial<DefenseStock>,
+    expectedDebris: {
+      metal: Math.round(debrisMetal / n),
+      crystal: Math.round(debrisCrystal / n),
+      deuterium: 0,
+    },
+    expectedNetProfit: -attackerLossValue,
+    sampleResolution: sample,
+  };
+}

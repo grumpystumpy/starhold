@@ -443,7 +443,8 @@ export function spyReportActionsHtml(
     ? ""
     : `<button type="button" data-spy-attack="${escapeAttr(report.id)}" data-testid="spy-attack-${escapeAttr(report.id)}" ${busy ? "disabled" : ""}>Attack</button>`;
   const message = `<button type="button" data-spy-message="${escapeAttr(report.id)}" data-testid="spy-message-${escapeAttr(report.id)}" ${busy ? "disabled" : ""}>Message</button>`;
-  return `<div class="spy-actions" data-testid="spy-actions-${escapeAttr(report.id)}">${attack}<button type="button" data-spy-again="${escapeAttr(report.id)}" data-testid="spy-again-${escapeAttr(report.id)}" ${busy ? "disabled" : ""}>Spy again</button>${message}<span class="spy-galaxy">View in Galaxy ${fmtCoordsLink(report.targetCoords)}</span></div>`;
+  const simulate = `<button type="button" data-spy-simulate="${escapeAttr(report.id)}" data-testid="spy-simulate-${escapeAttr(report.id)}" ${busy ? "disabled" : ""}>Simulate</button>`;
+  return `<div class="spy-actions" data-testid="spy-actions-${escapeAttr(report.id)}">${attack}${simulate}<button type="button" data-spy-again="${escapeAttr(report.id)}" data-testid="spy-again-${escapeAttr(report.id)}" ${busy ? "disabled" : ""}>Spy again</button>${message}<span class="spy-galaxy">View in Galaxy ${fmtCoordsLink(report.targetCoords)}</span></div>`;
 }
 
 function renderReportSubwindow(view: PlayerView, busy = false): string {
@@ -483,6 +484,9 @@ function renderReportSubwindow(view: PlayerView, busy = false): string {
           <div class="report-section">
             <p class="meta"><strong>Result:</strong> ${pres.label} (${escapeHtml(report.outcome.replace("_", " "))})</p>
             ${combatReadoutHtml(report, view.player.id)}
+            <div class="battle-report-actions">
+              <button type="button" data-watch-replay="${escapeAttr(report.id)}" data-testid="watch-replay-${escapeAttr(report.id)}">Watch Replay</button>
+            </div>
           </div>
           <div class="report-section">
             <h4>Ships</h4>

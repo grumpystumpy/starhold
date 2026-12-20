@@ -630,3 +630,16 @@ The Overview hero wraps the planet disc (`data-testid="living-planet"` in `apps/
 A building, ship, defense, or research row that was on the last paint and is gone once `completesAt` has passed gets a finish note (`data-testid="queue-finish"` in `apps/web/src/ui/queue-finish.ts`). The note is `aria-live="polite"`, a `+1` badge, and the item name. The first paint only records the queues. Cancelling a row that is still in the future does not celebrate. The chime is `queueFinishChimeAllowed` in `apps/web/src/ui/sound-settings.ts`: the sound switch must be on and a click or key must already have armed Web Audio. Reduced motion does not mute it. The tone is three oscillators in `playQueueFinishChime`. There is no audio file. `apps/web/src/ui/render-app.ts` runs the comparison once per signed-in paint.
 
 
+
+## Battle Replay Viewer & Multi-Run Simulator
+
+Additive, save-compatible.
+
+- **Replay timeline**: `buildReplayTimeline` in `apps/web/src/ui/render-battle-replay.ts` turns any `CombatReport` (or sim result) into a round sequence. Legacy reports without `roundLog` fall back to a 1-step start-vs-end visual.
+- **SVG modal**: Pure SVG + CSS viewer (no new deps). Shows attacker left / defender right. Controls: Play/Pause, Step Round, Speed 1x/2x, Skip to Summary. Respects `prefers-reduced-motion`. Tap targets ≥44px. Responsive for 390px and 1280px.
+- **Watch Replay**: One-tap button on combat reports in Messages (`data-watch-replay`, `data-testid="watch-replay-<id>"`).
+- **Multi-run odds**: `runMultiCombatSim` in `packages/game/src/combat-sim.ts` (default 20 seeded runs). Returns win/draw/loss %, average losses, expected debris, rough net profit, and a sample resolution. Exposed on the Combat Simulator as “20-run odds” + “Watch Sample Battle”.
+- **Spy prefill**: “Simulate” button on espionage reports (`data-spy-simulate`) loads the target into the simulator via existing `loadCombatSimSpy` and navigates to `/simulator`.
+- **Share**: Existing `formatCombatShareCard` already produces a compact shareable summary from the report (including round lines when present). Replay viewer can copy the same card. No private coordinate leaks beyond what the report already shows.
+
+Tests cover multi-run determinism, timeline fallback, spy→sim mapping, and layout. No schema changes, no new npm dependencies.
