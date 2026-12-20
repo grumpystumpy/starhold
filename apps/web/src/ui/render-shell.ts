@@ -20,6 +20,7 @@ import { phonePushSettingsHtml, pushSettingsHtml } from "../push-alerts";
 import { readSoundEnabled } from "../settings";
 import { flashHtml, resBlock } from "./render-chrome";
 import { escapeAttr, escapeHtml } from "./render-escape";
+import { colonyQueueClocks } from "./queue-progress";
 import { planetChipNameHtml, planetOptionText, planetStatusInnerHtml } from "./planet-status";
 import { hrefForPage } from "./router";
 import { session } from "../session";
@@ -355,6 +356,7 @@ function planetSwitcher(
 ): string {
   const bodies = view.ownedPlanets;
   if (bodies.length === 0) return "";
+  const clocks = colonyQueueClocks(view);
   return `
     <aside class="planet-rail" aria-label="Planets and moons" data-testid="planet-switch">
       <h2 class="rail-title">Empire</h2>
@@ -368,7 +370,7 @@ function planetSwitcher(
               size: p.isMoon ? 28 : 36,
               className: p.isMoon ? "planet-disc-moon" : undefined,
             });
-            const status = planetStatusInnerHtml(p, view.hostileInbound ?? [], view.now);
+            const status = planetStatusInnerHtml(p, view.hostileInbound ?? [], view.now, clocks);
             return `<li>
               <button type="button" data-select-planet="${escapeAttr(p.id)}" data-testid="select-planet-${p.id}" class="planet-chip${p.isActive ? " active" : ""}" ${busy ? "disabled" : ""} title="${escapeAttr(fmtCoords(p.coords))}">
                 ${disc}

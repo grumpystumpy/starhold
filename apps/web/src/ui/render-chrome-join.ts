@@ -1,4 +1,4 @@
-import { storageFillState, storageSubHtml, storageTileClasses } from "./storage-fill";
+import { storageFillBarHtml, storageFillState, storageSubHtml, storageTileClasses } from "./storage-fill";
 import {
   BUILDINGS,
   CHRONO_LATHE_RIG_FOUNDRY_REQ,
@@ -562,11 +562,13 @@ export function resBlock(
   const state = storageFillState(amount, cap, perHour);
   const tileClass = storageTileClasses(`res ${cls}`, state);
   const sub = storageSubHtml(cls, perHour, cap, state);
+  const fill = storageFillBarHtml(cls, amount, cap);
   return `
     <div class="${tileClass}" data-testid="res-${cls}"${exactAttrs}>
       <span class="res-head"><img class="icon" src="${icon}" alt="" width="28" height="28" /><span class="label">${label}</span></span>
       <span class="value">${fmt(amount)}</span>
       <span class="sub">${sub}</span>
+      ${fill}
       ${exactHtml}
     </div>
   `;

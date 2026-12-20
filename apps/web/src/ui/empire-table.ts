@@ -1,14 +1,21 @@
 import type { PlayerView } from "@starhold/game";
 import { BUILDINGS, DEFENSES, SHIPS } from "@starhold/game";
 import { fmt, fmtCoords, fmtEta, remainingSeconds } from "./format";
+import { colonyQueueClocks, queueProgressHtml, researchQueueClock, type QueueClock } from "./queue-progress";
 import { escapeAttr, escapeHtml } from "./render-escape";
 import { idleMarkerHtml, isBuildIdle } from "./idle-marker";
 
 type Body = PlayerView["ownedPlanets"][number];
 
-function etaSpan(completesAt: number | undefined, now: number): string {
+function etaSpan(
+  completesAt: number | undefined,
+  now: number,
+  clock: QueueClock | null,
+): string {
   if (typeof completesAt !== "number") return "";
-  return `<span data-eta-until="${completesAt}">${escapeHtml(fmtEta(remainingSeconds(completesAt, now)))}</span>`;
+  const eta = `<span data-eta-until="${completesAt}">${escapeHtml(fmtEta(remainingSeconds(completesAt, now)))}</span>`;
+  if (!clock) return eta;
+  return `${eta}${queueProgressHtml(now, { ...clock, completesAt })}`;
 }
 
 function fillPct(amount: number, cap: number): number {
@@ -26,8 +33,10 @@ export function empireTableHtml(view: PlayerView, busy: boolean): string {
   const bodies = view.ownedPlanets ?? [];
   if (bodies.length < 2) return "";
   const now = view.now;
+  const clocks = colonyQueueClocks(view);
   const research = view.player.researchQueue?.[0];
-  const researchEta = research ? etaSpan(research.completesAt, now) : "";
+  const researchClock = researchQueueClock(research);
+  const researchEta = research ? etaSpan(research.completesAt, now, researchClock) : "";
   const researchLabel = research
     ? `Research ${BUILDINGS[research.researchId as keyof typeof BUILDINGS]?.name ?? research.researchId} → L${fmt(research.targetLevel)} ${researchEta}`
     : "";
@@ -62,15 +71,15 @@ export function empireTableHtml(view: PlayerView, busy: boolean): string {
       const queues: string[] = [];
       if (body.buildQueueHead) {
         const name = BUILDINGS[body.buildQueueHead.buildingId]?.name ?? body.buildQueueHead.buildingId;
-        queues.push(`Building ${name} → L${fmt(body.buildQueueHead.targetLevel)} ${etaSpan(body.buildQueueHead.completesAt, now)}`);
+        queues.push(`Building ${name} → L${fmt(body.buildQueueHead.targetLevel)} ${etaSpan(body.buildQueueHead.completesAt, now, clocks.get(`${body.id}:${body.buildQueueHead.completesAt}`) ?? null)}`);
       }
       if (body.shipQueueHead) {
         const name = SHIPS[body.shipQueueHead.shipId]?.name ?? body.shipQueueHead.shipId;
-        queues.push(`Ships ${fmt(body.shipQueueHead.count)}× ${name} ${etaSpan(body.shipQueueHead.completesAt, now)}`);
+        queues.push(`Ships ${fmt(body.shipQueueHead.count)}× ${name} ${etaSpan(body.shipQueueHead.completesAt, now, clocks.get(`${body.id}:${body.shipQueueHead.completesAt}`) ?? null)}`);
       }
       if (body.defenseQueueHead) {
         const name = DEFENSES[body.defenseQueueHead.defenseId]?.name ?? body.defenseQueueHead.defenseId;
-        queues.push(`Defense ${fmt(body.defenseQueueHead.count)}× ${name} ${etaSpan(body.defenseQueueHead.completesAt, now)}`);
+        queues.push(`Defense ${fmt(body.defenseQueueHead.count)}× ${name} ${etaSpan(body.defenseQueueHead.completesAt, now, clocks.get(`${body.id}:${body.defenseQueueHead.completesAt}`) ?? null)}`);
       }
       if (research && research.paidFromPlanetId === body.id) {
         queues.push(researchLabel);

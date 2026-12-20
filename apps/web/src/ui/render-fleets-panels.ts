@@ -24,7 +24,8 @@ import {
 import { fmt, fmtCompact, fmtCoords, fmtCoordsLink, fmtEta, remainingSeconds } from "./format";
 import { planetDiscHtml } from "./planet-disc";
 import { escapeAttr, escapeHtml } from "./render-escape";
-import { commanderNameButton, uniqueCommanderId } from "./commander-dossier";
+import { commanderNameButton, commanderNoteMarkHtml, uniqueCommanderId } from "./commander-dossier";
+import { browserCommanderNotesStorage, commanderNotesById } from "../commander-notes";
 import { formatBossCountdown } from "./season-boss";
 import { infoTooltip } from "./render-tooltips";
 import {
@@ -924,6 +925,7 @@ export function galaxyPanel(
   const favoriteStorage = browserFavoriteStorage();
   const galaxyViewMode = loadGalaxyView(favoriteStorage);
   const favorites = loadGalaxyFavorites(favoriteStorage);
+  const commanderNotes = commanderNotesById(browserCommanderNotesStorage());
   const savedFavorites = new Set(favorites.map((row) => favoriteId(row)));
   const starOn = (slot: number | null) =>
     savedFavorites.has(
@@ -962,8 +964,13 @@ export function galaxyPanel(
           : s.playerName
             ? escapeHtml(s.playerName)
             : "";
+      const privateNote = s.playerId ? commanderNotes.get(s.playerId) ?? "" : "";
+      const noteMark = commanderNoteMarkHtml(
+        privateNote,
+        `galaxy-commander-note-${s.coords.slot}`,
+      );
       const who = s.playerName
-        ? `${nameHtml}${inactive}${tag}${stance}${s.isOwn ? " (you)" : ""}${s.isMini ? " · Mini" : ""}${points}${moon}`
+        ? `${nameHtml}${noteMark}${inactive}${tag}${stance}${s.isOwn ? " (you)" : ""}${s.isMini ? " · Mini" : ""}${points}${moon}`
         : "Empty";
       const marker = view.alliance ? s.allianceMarker : null;
       const pinned = hasMarkerPin(marker);
@@ -1094,10 +1101,11 @@ export function galaxyPanel(
           ? `${disc}${moonDisc}`
           : `<span class="galaxy-orbit-empty" data-testid="galaxy-orbit-empty-${s.coords.slot}"></span>`;
         const orbitLabel = s.playerName
-          ? `Slot ${fmt(s.coords.slot)}, ${s.playerName}`
+          ? `Slot ${fmt(s.coords.slot)}, ${s.playerName}${privateNote ? ", private note" : ""}`
           : `Slot ${fmt(s.coords.slot)}, empty`;
+        const orbitTitle = privateNote ? ` title="${escapeAttr(privateNote)}"` : "";
         orbitBodies.push(
-          `<button type="button" class="galaxy-orbit-body ${slotClass}" style="left:${point.left.toFixed(2)}%;top:${point.top.toFixed(2)}%" data-testid="galaxy-slot-${s.coords.slot}" data-galaxy-open-slot="${s.coords.slot}" data-art-id="${escapeAttr(s.artId)}" aria-haspopup="dialog" aria-expanded="${sheetOpen ? "true" : "false"}" aria-controls="galaxy-action-sheet-${s.coords.slot}" aria-label="${escapeAttr(orbitLabel)}">${orbitBody}<span class="galaxy-orbit-num">${fmt(s.coords.slot)}</span></button>`,
+          `<button type="button" class="galaxy-orbit-body ${slotClass}" style="left:${point.left.toFixed(2)}%;top:${point.top.toFixed(2)}%" data-testid="galaxy-slot-${s.coords.slot}" data-galaxy-open-slot="${s.coords.slot}" data-art-id="${escapeAttr(s.artId)}" aria-haspopup="dialog" aria-expanded="${sheetOpen ? "true" : "false"}" aria-controls="galaxy-action-sheet-${s.coords.slot}" aria-label="${escapeAttr(orbitLabel)}"${orbitTitle}>${orbitBody}<span class="galaxy-orbit-num">${fmt(s.coords.slot)}</span></button>`,
         );
       }
       slotSheets.push(sheet);
@@ -1261,8 +1269,13 @@ export function galaxyPanel(
             view.highscores,
             mini.playerName,
           );
+          const miniNote = miniCommanderId ? commanderNotes.get(miniCommanderId) ?? "" : "";
+          const miniMark = commanderNoteMarkHtml(
+            miniNote,
+            `galaxy-mini-note-${mini.planetId}`,
+          );
           const who = mini.playerName
-            ? `${miniCommanderId ? commanderNameButton(miniCommanderId, mini.playerName, `galaxy-mini-commander-${mini.planetId}`) : escapeHtml(mini.playerName)}${inactive}${miniStance}${mini.isOwn ? " (you)" : ""}`
+            ? `${miniCommanderId ? commanderNameButton(miniCommanderId, mini.playerName, `galaxy-mini-commander-${mini.planetId}`) : escapeHtml(mini.playerName)}${miniMark}${inactive}${miniStance}${mini.isOwn ? " (you)" : ""}`
             : escapeHtml(mini.name);
           const slotNum = `<span class="galaxy-slot-num" data-testid="galaxy-mini-slot-num-${mini.coords.slot}">${fmt(mini.coords.slot)}</span>`;
           let miniActions = "";
