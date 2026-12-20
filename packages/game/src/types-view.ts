@@ -774,6 +774,32 @@ export interface VacationModeState {
   startedAt: number;
 }
 
+/** One other commander on this player's private revenge ledger. */
+export interface RivalLedgerEntry {
+  playerId: string;
+  name: string;
+  wins: number;
+  losses: number;
+  lootTaken: Resources;
+  lootLost: Resources;
+  lastAt: number;
+  /** Target coordinates of the latest encounter. */
+  lastCoords: Coordinates;
+  /** They were the attacker on that latest encounter. */
+  theyAttackedLast: boolean;
+}
+
+/** Public galaxy headline. Colonies are never a category. */
+export type GalaxyNewsCategory = "battle" | "boss" | "moon" | "war";
+
+/** One public headline. Newest first on `UniverseState.galaxyNews`. */
+export interface GalaxyNewsEntry {
+  id: string;
+  at: number;
+  category: GalaxyNewsCategory;
+  headline: string;
+}
+
 export interface PlayerState {
   id: string;
   name: string;
@@ -885,6 +911,11 @@ export interface PlayerState {
   lastActiveAt?: number;
   /** Synthetic empire alerts. Missing on old saves — migrate to []. */
   eventLog?: EventLogEntry[];
+  /**
+   * Private head-to-head PvP ledger. Newest first, capped at `RIVALS_CAP`.
+   * Missing on older saves. A read does not invent it.
+   */
+  rivals?: RivalLedgerEntry[];
   /** Open monthly season counters. Missing on older saves until the next read. */
   season?: SeasonPlayerCounters;
   /** Owned titles and planet skins. */
@@ -1174,6 +1205,11 @@ export interface UniverseState {
    * Not the seasonal pirate mothership.
    */
   galaxyEvent?: GalaxyEventState;
+  /**
+   * Public galaxy headlines, newest first, capped at `GALAXY_NEWS_CAP`.
+   * Missing on older saves. Colony founding is never written here.
+   */
+  galaxyNews?: GalaxyNewsEntry[];
   /**
    * Set on a player-scoped request. NPC raids and growth run on the
    * maintenance pass instead of the page-load tick. Not persisted.
@@ -1518,6 +1554,16 @@ export interface PlayerView {
   pirateBoss?: PirateBossView;
   /** Active galaxy event, if its 24h window covers `now`. */
   galaxyEvent?: GalaxyEventView;
+  /**
+   * This commander's rival ledger. Present on a messages read and a full
+   * read. Omitted from the overview poll.
+   */
+  rivals?: RivalLedgerEntry[];
+  /**
+   * Public galaxy headlines. Present on messages, galaxy, and a full read.
+   * Omitted from the overview poll. Never includes a new colony.
+   */
+  galaxyNews?: GalaxyNewsEntry[];
   /** Active 24h item buffs. */
   activeItemBuffs: ActiveItemBuffView[];
   /** Shop items catalog for UI. */

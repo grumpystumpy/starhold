@@ -50,6 +50,7 @@ export {
   doGalaxyFleetPreset,
   doGalaxyHarvest,
   doGalaxySpy,
+  doRivalFleetAction,
   doSpyAgain,
   doDismissFleetSave,
   doLaunchFleet,

@@ -21,6 +21,7 @@ import {
   saveFleetPresetRequest,
   scanSystemRequest,
 } from "./api";
+import { parseFleetCoords } from "./galaxy-coords";
 import {
   browserQuickShipStorage,
   loadQuickExpeditionShipTypes,
@@ -174,6 +175,28 @@ export async function doGalaxySpy(coords: Coordinates): Promise<void> {
     ships: { probe: GALAXY_SPY_PROBES },
     targetCoords: coords,
   });
+}
+
+/** One-tap rival Spy or Attack. Prefills the fleet composer and does not launch. */
+export function doRivalFleetAction(
+  raw: string | null,
+  mission: "raid" | "espionage",
+): void {
+  if (!raw) return;
+  const parsed = parseFleetCoords(raw);
+  if ("error" in parsed) return;
+  switch (mission) {
+    case "raid":
+      doGalaxyFleetPreset(parsed, "raid");
+      return;
+    case "espionage":
+      doSpyAgain(parsed);
+      return;
+    default: {
+      const unexpected: never = mission;
+      throw new Error(unexpected);
+    }
+  }
 }
 
 /** Prefill a spy launch. The commander still presses Send. Never launches. */

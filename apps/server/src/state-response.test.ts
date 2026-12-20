@@ -324,6 +324,10 @@ describe("player state payload", () => {
     );
     const inbox = (await messages.json()) as PlayerView;
     assert.equal(inbox.messagesOmitted, false);
+    assert.equal(slim.rivals, undefined);
+    assert.equal(slim.galaxyNews, undefined);
+    assert.ok(Array.isArray(inbox.rivals));
+    assert.ok(Array.isArray(inbox.galaxyNews));
     assert.equal(inbox.player.eventLog?.length, 1);
     assert.equal(inbox.player.eventLog?.[0]?.title, "Ore Mine");
     assert.ok(inbox.omitted?.includes("galaxy"));
@@ -332,11 +336,70 @@ describe("player state payload", () => {
       `/api/state?playerId=${encodeURIComponent(joined.player.id)}&page=galaxy`,
     );
     const map = (await galaxy.json()) as PlayerView;
+    assert.equal(map.rivals, undefined);
+    assert.ok(Array.isArray(map.galaxyNews));
     assert.ok(map.galaxy.slots.length > 0);
     assert.equal(
       map.galaxy.slots.some((slot) => slot.planetId === joined.planet.id),
       true,
     );
+  });
+
+  it("returns seeded rivals on messages and galaxy news without colony headlines", async () => {
+    const app = createApp();
+    const join = await app.request("/api/join", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Rival Reader" }),
+    });
+    const joined = (await join.json()) as PlayerView;
+    await withUniverse((universe) => {
+      universe.galaxyNews = [
+        {
+          id: "news-moon",
+          at: 10,
+          category: "moon",
+          headline: "A moon formed from battle debris",
+        },
+      ];
+      universe.players[joined.player.id]!.rivals = [
+        {
+          playerId: "other",
+          name: "Bravo",
+          wins: 1,
+          losses: 2,
+          lootTaken: { metal: 10, crystal: 0, deuterium: 0 },
+          lootLost: { metal: 4, crystal: 0, deuterium: 0 },
+          lastAt: 10,
+          lastCoords: { galaxy: 1, system: 8, slot: 4 },
+          theyAttackedLast: true,
+        },
+      ];
+    });
+
+    const overview = await app.request(
+      `/api/state?playerId=${encodeURIComponent(joined.player.id)}&page=overview`,
+    );
+    const slim = (await overview.json()) as PlayerView;
+    assert.equal(slim.rivals, undefined);
+    assert.equal(slim.galaxyNews, undefined);
+
+    const messages = await app.request(
+      `/api/state?playerId=${encodeURIComponent(joined.player.id)}&page=messages`,
+    );
+    const inbox = (await messages.json()) as PlayerView;
+    assert.equal(inbox.rivals?.[0]?.name, "Bravo");
+    assert.equal(inbox.rivals?.[0]?.theyAttackedLast, true);
+    assert.deepEqual(inbox.rivals?.[0]?.lastCoords, { galaxy: 1, system: 8, slot: 4 });
+    assert.equal(inbox.galaxyNews?.[0]?.category, "moon");
+    assert.doesNotMatch(JSON.stringify(inbox.galaxyNews), /colon/i);
+
+    const galaxy = await app.request(
+      `/api/state?playerId=${encodeURIComponent(joined.player.id)}&page=galaxy`,
+    );
+    const map = (await galaxy.json()) as PlayerView;
+    assert.equal(map.rivals, undefined);
+    assert.equal(map.galaxyNews?.[0]?.headline, "A moon formed from battle debris");
   });
 
   it("keeps the combat report when a fleet-page poll resolves the arrival", async () => {

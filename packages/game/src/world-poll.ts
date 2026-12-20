@@ -294,5 +294,17 @@ export function playerPollRevision(
     }
   }
 
+  if (include.messages || include.galaxy) {
+    const news = universe.galaxyNews ?? [];
+    mix(news.length);
+    const head = news[0];
+    if (head) {
+      mixStr(head.id);
+      mix(head.at);
+      mixStr(head.category);
+      mixStr(head.headline);
+    }
+  }
+
   return hex();
 }

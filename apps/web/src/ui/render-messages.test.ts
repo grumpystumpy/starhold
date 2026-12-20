@@ -1357,6 +1357,40 @@ describe("commander name suggestions", () => {
     assert.match(html, /value="CommanderA"/);
     setMessagesTab("inbox");
   });
+
+  it("opens a rivals tab without leaving the inbox markup on the other tabs", () => {
+    const view = baseView({
+      rivals: [
+        {
+          playerId: "p9",
+          name: "Rival",
+          wins: 1,
+          losses: 0,
+          lootTaken: { metal: 1, crystal: 0, deuterium: 0 },
+          lootLost: { metal: 0, crystal: 0, deuterium: 0 },
+          lastAt: 1_700_000_000_000,
+          lastCoords: { galaxy: 1, system: 8, slot: 4 },
+          theyAttackedLast: true,
+        },
+      ],
+    });
+    setMessagesTab("inbox");
+    const inbox = messagesPageHtml(view);
+    assert.match(inbox, /data-testid="messages-tab-rivals"/);
+    assert.match(inbox, /data-testid="messages-summary"/);
+    assert.doesNotMatch(inbox, /data-testid="rivals-ledger"/);
+    setMessagesTab("rivals");
+    const rivals = messagesPageHtml(view);
+    assert.match(rivals, /data-messages-tab="rivals"/);
+    assert.match(rivals, /data-testid="rivals-ledger"/);
+    assert.match(rivals, /data-testid="rival-spy-p9"/);
+    assert.match(rivals, /data-rival-mission="espionage"/);
+    assert.match(rivals, /data-testid="rival-attack-p9"/);
+    assert.match(rivals, /data-rival-mission="raid"/);
+    assert.match(rivals, /data-rival-coords="1:8:4"/);
+    assert.doesNotMatch(rivals, /data-testid="messages-summary"/);
+    setMessagesTab("inbox");
+  });
 });
 
 describe("spy report Message button", () => {

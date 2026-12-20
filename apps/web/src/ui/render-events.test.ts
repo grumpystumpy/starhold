@@ -5,7 +5,10 @@ import {
   eventPresentation,
   eventsBannerHtml,
   formatEventCountdown,
+  formatGalaxyNewsStamp,
+  galaxyNewsFeedHtml,
   pirateBossEventCard,
+  rivalsLedgerHtml,
   startEventsCountdown,
   stopEventsCountdown,
   watchFleetLaunches,
@@ -225,5 +228,96 @@ describe("events banner", () => {
     watchFleetLaunches(launched, notify);
 
     assert.equal(refresh.calls, 1);
+  });
+});
+
+describe("rivals and galaxy news", () => {
+  const at = Date.parse("2026-06-15T18:30:00Z");
+
+  it("renders revenge, the tally, and spy and attack prefill links", () => {
+    const html = rivalsLedgerHtml(
+      view({
+        rivals: [
+          {
+            playerId: "p2",
+            name: "Bravo <script>",
+            wins: 2,
+            losses: 1,
+            lootTaken: { metal: 1500, crystal: 20, deuterium: 0 },
+            lootLost: { metal: 0, crystal: 4, deuterium: 1 },
+            lastAt: at,
+            lastCoords: { galaxy: 3, system: 9, slot: 2 },
+            theyAttackedLast: true,
+          },
+        ],
+      }),
+    );
+    assert.match(html, /data-testid="rivals-ledger"/);
+    assert.match(html, /data-testid="rival-row-p2"/);
+    assert.match(html, /data-testid="rival-revenge-p2"/);
+    assert.match(html, /Revenge/);
+    assert.match(html, /data-testid="rival-tally-p2"/);
+    assert.match(html, /2 wins · 1 loss/);
+    assert.match(html, /3:9:2/);
+    assert.match(html, new RegExp(formatGalaxyNewsStamp(at).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+    assert.match(html, /data-testid="rival-spy-p2"[^>]*data-rival-mission="espionage"/);
+    assert.match(html, /data-rival-coords="3:9:2"/);
+    assert.match(html, /data-testid="rival-attack-p2"[^>]*data-rival-mission="raid"/);
+    assert.match(html, /Bravo &lt;script&gt;/);
+    assert.doesNotMatch(html, /<script>/);
+    const busy = rivalsLedgerHtml(
+      view({
+        rivals: [
+          {
+            playerId: "p2",
+            name: "Bravo",
+            wins: 0,
+            losses: 1,
+            lootTaken: { metal: 0, crystal: 0, deuterium: 0 },
+            lootLost: { metal: 0, crystal: 0, deuterium: 0 },
+            lastAt: at,
+            lastCoords: { galaxy: 3, system: 9, slot: 2 },
+            theyAttackedLast: true,
+          },
+        ],
+      }),
+      true,
+    );
+    assert.match(busy, /data-testid="rival-spy-p2"[^>]*disabled/);
+    assert.match(busy, /data-testid="rival-attack-p2"[^>]*disabled/);
+  });
+
+  it("shows galaxy news on galaxy and messages, collapsed, and hides it on overview", () => {
+    const entry = {
+      id: "news-1",
+      at,
+      category: "moon" as const,
+      headline: "A moon formed from battle debris",
+    };
+    const battle = {
+      id: "news-2",
+      at: at - 60_000,
+      category: "battle" as const,
+      headline: "Major battle: Alpha defeated Beta",
+    };
+    const withNews = view({ galaxyNews: [entry, battle] });
+    const overview = eventsBannerHtml(withNews, at, "overview");
+    assert.doesNotMatch(overview, /data-testid="galaxy-news"/);
+    const galaxy = eventsBannerHtml(withNews, at, "galaxy");
+    assert.match(galaxy, /data-testid="galaxy-news"/);
+    assert.match(galaxy, /data-testid="galaxy-news-badge"/);
+    assert.match(galaxy, /Moon/);
+    assert.match(galaxy, /Battle/);
+    assert.match(galaxy, /A moon formed from battle debris/);
+    assert.match(galaxy, /<details class="galaxy-news-details">/);
+    assert.doesNotMatch(galaxy, /<details[^>]*\sopen/);
+    assert.match(galaxy, new RegExp(formatGalaxyNewsStamp(at).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+    const messages = eventsBannerHtml(withNews, at, "messages");
+    assert.match(messages, /data-testid="galaxy-news"/);
+    assert.equal(galaxyNewsFeedHtml(view()), "");
+    const feed = galaxyNewsFeedHtml(withNews);
+    assert.match(feed, /class="galaxy-news"/);
+    assert.match(feed, /overflow-wrap|galaxy-news-headline/);
+    assert.match(feed, /Galaxy news \(2\)/);
   });
 });

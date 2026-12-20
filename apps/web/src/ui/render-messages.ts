@@ -16,6 +16,7 @@ import {
 import { fmt, fmtCompact, fmtCoords, fmtCoordsLink } from "./format";
 import { escapeAttr, escapeHtml } from "./render-escape";
 import { battleReplayRound, combatBattleExtrasHtml } from "./render-fleets-panels";
+import { rivalsLedgerHtml } from "./render-events";
 
 export type OpenReportState = {
   kind: "combat" | "spy" | "expedition";
@@ -87,7 +88,9 @@ export interface InboxItem {
 
 let inboxFilter: InboxFilter = "all";
 let confirmDelete: InboxFilter | null = null;
-let messagesTab: "inbox" | "mail" = "inbox";
+export type MessagesTab = "inbox" | "mail" | "rivals";
+
+let messagesTab: MessagesTab = "inbox";
 let mailReplyTo = "";
 
 export interface CommanderMailView {
@@ -107,11 +110,11 @@ export function currentInboxFilter(): InboxFilter {
   return inboxFilter;
 }
 
-export function setMessagesTab(next: "inbox" | "mail"): void {
+export function setMessagesTab(next: MessagesTab): void {
   messagesTab = next;
 }
 
-export function currentMessagesTab(): "inbox" | "mail" {
+export function currentMessagesTab(): MessagesTab {
   return messagesTab;
 }
 
@@ -1136,10 +1139,13 @@ export function messagesPageHtml(
       <div class="inbox-filters" role="tablist" aria-label="Messages sections">
         <button type="button" class="ghost inbox-filter${messagesTab === "inbox" ? " active" : ""}" data-messages-tab="inbox" data-testid="messages-tab-inbox" aria-pressed="${messagesTab === "inbox" ? "true" : "false"}">Inbox</button>
         <button type="button" class="ghost inbox-filter${messagesTab === "mail" ? " active" : ""}" data-messages-tab="mail" data-testid="messages-tab-mail" aria-pressed="${messagesTab === "mail" ? "true" : "false"}">Mail</button>
+        <button type="button" class="ghost inbox-filter${messagesTab === "rivals" ? " active" : ""}" data-messages-tab="rivals" data-testid="messages-tab-rivals" aria-pressed="${messagesTab === "rivals" ? "true" : "false"}">Rivals</button>
       </div>
       ${messagesTab === "mail"
         ? commanderMailPanel(view, busy)
-        : `<p class="hint" data-testid="messages-summary">All · Combat · Spy · Alerts — ${fmt(items.length)} item${items.length === 1 ? "" : "s"} (${fmt(combatCount)} combat · ${fmt(spyCount)} spy · ${fmt(alertCount)} alerts${unread > 0 ? ` · ${fmt(unread)} unread` : ""}).</p>
+        : messagesTab === "rivals"
+          ? rivalsLedgerHtml(view, busy)
+          : `<p class="hint" data-testid="messages-summary">All · Combat · Spy · Alerts — ${fmt(items.length)} item${items.length === 1 ? "" : "s"} (${fmt(combatCount)} combat · ${fmt(spyCount)} spy · ${fmt(alertCount)} alerts${unread > 0 ? ` · ${fmt(unread)} unread` : ""}).</p>
       <div class="inbox-filters" role="tablist" aria-label="Message filters">
         ${filterButton("all", "All", filter)}
         ${filterButton("combat", "Combat", filter)}
