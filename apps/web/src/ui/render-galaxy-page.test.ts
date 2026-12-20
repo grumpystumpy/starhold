@@ -1,7 +1,10 @@
 import "../test-dom";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 import type { PlayerView } from "@starhold/game";
+import { GALAXY_FAVORITES_KEY } from "../galaxy-favorites";
 import { galaxyPanel } from "./render-fleets-panels";
 import { eventsBannerHtml } from "./render-events";
 import { session } from "../session";
@@ -1162,6 +1165,134 @@ describe("galaxy orbital map and action sheet", () => {
       assert.doesNotMatch(html, /<ul class="roster galaxy-slots"/);
     } finally {
       restore();
+    }
+  });
+});
+
+describe("galaxy list badges", () => {
+  it("shows a thumbnail, distinct kind icons, and wrapping mini badges", () => {
+    const data = new Map<string, string>();
+    data.set(
+      GALAXY_FAVORITES_KEY,
+      JSON.stringify([{ galaxy: 1, system: 5, slot: 1, label: "Home" }]),
+    );
+    const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: (key: string) => data.get(key) ?? null,
+        setItem: (key: string, value: string) => {
+          data.set(key, value);
+        },
+      },
+    });
+    try {
+      const html = galaxyPanel(
+        {
+          player: { id: "p1" },
+          galaxy: {
+            galaxy: 1,
+            system: 5,
+            slots: [
+              {
+                coords: { galaxy: 1, system: 5, slot: 1 },
+                planetId: "own-1",
+                playerId: "p1",
+                playerName: "Alpha",
+                isOwn: true,
+                hasMoon: true,
+                moonId: "m1",
+                debris: { metal: 500, crystal: 200 },
+                inactivity: "i",
+                activity: "planet",
+                artId: "a1",
+                artThumbUrl: "/thumb.webp",
+                allianceMarker: null,
+              },
+              {
+                coords: { galaxy: 1, system: 5, slot: 2 },
+                planetId: "p2-pl",
+                playerId: "p2",
+                playerName: "Rival",
+                isOwn: false,
+                hasMoon: false,
+                debris: null,
+                activity: "planet",
+                artId: "a2",
+                artThumbUrl: "/thumb.webp",
+                allianceMarker: { note: "Raid", markedBy: "Beta" },
+              },
+              {
+                coords: { galaxy: 1, system: 5, slot: 3 },
+                planetId: null,
+                playerId: null,
+                playerName: null,
+                isOwn: false,
+                hasMoon: false,
+                debris: null,
+                activity: "pirate",
+                artId: "a3",
+                artThumbUrl: "/thumb.webp",
+                allianceMarker: null,
+              },
+              {
+                coords: { galaxy: 1, system: 5, slot: 4 },
+                planetId: null,
+                playerId: null,
+                playerName: null,
+                isOwn: false,
+                hasMoon: false,
+                debris: null,
+                activity: "alien",
+                artId: "a4",
+                artThumbUrl: "/thumb.webp",
+                allianceMarker: null,
+              },
+            ],
+            minis: [],
+            asteroids: [],
+            pirateBase: null,
+            alienBase: null,
+          },
+          alliance: { id: "a1", tag: "ACE" },
+        } as unknown as PlayerView,
+        false,
+      );
+      assert.match(html, /class="galaxy-thumb"/);
+      assert.match(html, /data-testid="galaxy-art-1"/);
+      assert.match(html, /data-testid="galaxy-badges-1"/);
+      assert.match(html, /data-testid="galaxy-kind-own-1"[^>]*aria-label="Your colony"/);
+      assert.match(html, /data-testid="galaxy-kind-foreign-2"[^>]*aria-label="Other commander"/);
+      assert.match(html, /data-testid="galaxy-kind-marked-2"[^>]*aria-label="Marked slot"/);
+      assert.match(html, /data-testid="galaxy-status-1">Yours · Inactive</);
+      assert.match(html, /data-testid="galaxy-status-2">Foreign · Pinned</);
+      assert.match(html, /data-testid="galaxy-badge-moon-1"[^>]*aria-label="Moon"/);
+      assert.match(html, /data-testid="galaxy-badge-debris-1"/);
+      assert.match(html, /data-testid="galaxy-badge-moon-chance-1"[^>]*aria-label="moon chance 0%"/);
+      assert.match(html, /data-testid="galaxy-badge-inactive-1"[^>]*aria-label="Inactive for 7 days or more"/);
+      assert.match(html, /data-testid="galaxy-badge-favorite-1"[^>]*aria-label="Favorite"/);
+      assert.match(html, /data-testid="galaxy-badge-pirate-3"[^>]*aria-label="Pirate base"/);
+      assert.match(html, /data-testid="galaxy-badge-alien-4"[^>]*aria-label="Alien base"/);
+      const own = html.match(/data-testid="galaxy-kind-own-1"[^>]*>[\s\S]*?<\/span>/)?.[0] ?? "";
+      const other = html.match(/data-testid="galaxy-kind-foreign-2"[^>]*>[\s\S]*?<\/span>/)?.[0] ?? "";
+      const marked = html.match(/data-testid="galaxy-kind-marked-2"[^>]*>[\s\S]*?<\/span>/)?.[0] ?? "";
+      assert.notEqual(own, other);
+      assert.notEqual(own, marked);
+      assert.notEqual(other, marked);
+      assert.match(own, /<circle /);
+      assert.doesNotMatch(own, /<path /);
+      assert.match(other, /<path /);
+      assert.match(marked, /<path d="M8 1\.6/);
+      const css = readFileSync(fileURLToPath(new URL("./styles-panels.css", import.meta.url)), "utf8");
+      assert.match(css, /\.galaxy-mini-badges \{[^}]*flex-wrap:\s*wrap/);
+      assert.match(css, /\.galaxy-mini-badges \{[^}]*max-width:\s*100%/);
+      assert.match(css, /@media \(max-width: 360px\) \{[^}]*\.galaxy-mini-badges[^}]*max-width:\s*100%/);
+      assert.match(css, /\.galaxy-kind-own \{[^}]*color:\s*var\(--ok\)/);
+      assert.match(css, /\.galaxy-kind-foreign \{[^}]*color:\s*#7ec8e3/);
+      assert.match(css, /\.galaxy-kind-marked \{[^}]*color:\s*var\(--accent\)/);
+    } finally {
+      if (previous) Object.defineProperty(globalThis, "localStorage", previous);
+      else Reflect.deleteProperty(globalThis, "localStorage");
     }
   });
 });

@@ -82,6 +82,10 @@ describe("compact catalog rows", () => {
       assert.match(row, /class="item item-thumb catalog-row"/);
     }
     assert.match(building, /data-testid="building-level-metalMine"/);
+    assert.match(building, /data-testid="icon-frame-building"/);
+    assert.match(building, /class="icon-frame icon-frame-building"/);
+    assert.match(ship, /data-testid="icon-frame-ship"/);
+    assert.match(defense, /data-testid="icon-frame-defense"/);
     assert.match(ship, /Owned 3/);
     assert.match(defense, /Owned 4/);
   });
@@ -137,6 +141,7 @@ describe("compact catalog rows", () => {
   it("does not mark research rows as compact catalog rows", () => {
     const row = researchRow("energyTech", view(), false);
     assert.match(row, /class="item item-thumb"/);
+    assert.match(row, /data-testid="icon-frame-research"/);
     assert.doesNotMatch(row, /catalog-row/);
     assert.doesNotMatch(row, /catalog-phone-extra/);
     descriptionParagraph(row, RESEARCH.energyTech.description);

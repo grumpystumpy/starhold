@@ -8,6 +8,7 @@ import {
   type Resources,
   type RivalLedgerEntry,
 } from "@starhold/game";
+import { flightProgress, flightTrailKind } from "../fleet-flight";
 import { fmt, fmtCompact, fmtCoords, fmtCoordsLink, fmtEta, remainingSeconds } from "./format";
 import { isFleetSaveDismissed } from "./fleet-save-dismiss";
 import { escapeAttr, escapeHtml } from "./render-escape";
@@ -40,8 +41,10 @@ export function isBossBannerExpanded(): boolean {
 }
 export interface EventPresentation {
   className: "event-outgoing" | "event-returning" | "event-hostile";
-  label: "Outgoing" | "Returning" | "Hostile incoming";
+  label: "Outbound" | "Returning" | "Hostile incoming";
 }
+
+export type FleetEventGroup = "outbound" | "returning" | "hostile";
 
 export function eventPresentation(
   fleet: FleetMission,
@@ -51,7 +54,14 @@ export function eventPresentation(
   if (fleet.phase === "returning") {
     return { className: "event-returning", label: "Returning" };
   }
-  return { className: "event-outgoing", label: "Outgoing" };
+  return { className: "event-outgoing", label: "Outbound" };
+}
+
+/** Banner groups. Expeditions stay in Outbound or Returning and keep the amber trail. */
+export function fleetEventGroup(fleet: FleetMission, hostile: boolean): FleetEventGroup {
+  if (hostile) return "hostile";
+  if (fleet.phase === "returning") return "returning";
+  return "outbound";
 }
 
 export function formatEventCountdown(arrivesAt: number, now: number): string {
@@ -260,6 +270,11 @@ export function eventsBannerHtml(
 
   const renderRow = ({ fleet, hostile }: { fleet: FleetMission; hostile: boolean }, isSoonest = false) => {
     const presentation = eventPresentation(fleet, hostile);
+    const trail = flightTrailKind({
+      hostile,
+      mission: fleet.mission,
+      phase: fleet.phase,
+    });
     const fromStr = originCoords(view, fleet, hostile);
     const toStr = fleet.mission === "jump" ? "—" : fmtCoords(fleet.targetCoords);
     const returning = !hostile && fleet.phase === "returning";
@@ -270,10 +285,12 @@ export function eventsBannerHtml(
     const routeFrom = returning ? (targetC === "—" ? "—" : renderCoordLink(targetC)) : (originC ? renderCoordLink(originC) : escapeHtml(fromStr));
     const routeTo = returning ? (originC ? renderCoordLink(originC) : escapeHtml(fromStr)) : (targetC === "—" ? "—" : renderCoordLink(targetC));
 
-    const arrival = new Date(fleet.arrivesAt).toLocaleTimeString(undefined, {
+    const arrivalDate = new Date(fleet.arrivesAt);
+    const arrival = arrivalDate.toLocaleTimeString(undefined, {
       hour: "numeric",
       minute: "2-digit",
     });
+    const progress = Math.round(flightProgress(fleet.departedAt, fleet.arrivesAt, now) * 100);
     const id = escapeHtml(`${hostile ? "hostile-" : ""}${fleet.id}`);
     const testid = isSoonest ? ' data-testid="event-soonest"' : "";
     const tag = isSoonest ? "div" : "li";
@@ -283,17 +300,45 @@ export function eventsBannerHtml(
         ? `<button type="button" class="event-recall" data-recall-fleet="${escapeAttr(fleet.id)}" data-testid="recall-fleet">Recall</button>`
         : "";
     const save = fleetSaveControls(fleetSaveFor(view, fleet, hostile, now));
+    const clock = `<time class="event-arrival-clock" data-testid="event-arrival-clock" datetime="${escapeAttr(arrivalDate.toISOString())}">${escapeHtml(arrival)}</time>`;
+    const bar = `<span class="event-progress" data-event-progress role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}" aria-label="Flight progress" style="--event-progress:${progress}%"><span class="event-progress-fill"></span></span>`;
 
-    return `<${tag} class="event-row ${presentation.className}${missionCls}" data-event-id="${id}" data-event-arrives-at="${fleet.arrivesAt}"${testid}><span class="event-kind">${presentation.label}</span><span class="event-route"><span class="${fleet.mission === "occupy" ? "mission-occupy" : ""}">${escapeHtml(missionLabel(fleet.mission))}</span> · ${routeFrom} → ${routeTo}</span><span class="event-arrival"><time>${escapeHtml(arrival)}</time> · <span data-event-countdown>${formatEventCountdown(fleet.arrivesAt, now)}</span></span>${recall}${save}</${tag}>`;
+    return `<${tag} class="event-row ${presentation.className} event-trail-${trail}${missionCls}" data-event-id="${id}" data-event-arrives-at="${fleet.arrivesAt}" data-event-departed-at="${fleet.departedAt}"${testid}><span class="event-kind">${presentation.label}</span><span class="event-route"><span class="${fleet.mission === "occupy" ? "mission-occupy" : ""}">${escapeHtml(missionLabel(fleet.mission))}</span> · ${routeFrom} → ${routeTo}</span><span class="event-arrival">${clock} · <span data-event-countdown>${formatEventCountdown(fleet.arrivesAt, now)}</span></span>${bar}${recall}${save}</${tag}>`;
   };
+
+  const counts: Record<FleetEventGroup, number> = {
+    outbound: 0,
+    returning: 0,
+    hostile: 0,
+  };
+  for (const row of rows) counts[fleetEventGroup(row.fleet, row.hostile)] += 1;
+  const groupLabels: Array<[FleetEventGroup, string]> = [
+    ["outbound", "Outbound"],
+    ["returning", "Returning"],
+    ["hostile", "Hostile"],
+  ];
+  const chips = `<span class="events-group-counts" data-testid="events-group-counts">${groupLabels
+    .map(
+      ([id, label]) =>
+        `<span class="events-group-count event-trail-${id}" data-testid="events-group-${id}">${label} ${fmt(counts[id])}</span>`,
+    )
+    .join("")}</span>`;
 
   const soonestHtml = renderRow(rows[0]!, true);
   const remainingRows = rows.slice(1);
-  const remainingHtml = remainingRows.length > 0
-    ? `<ul class="events-dropdown-list" data-testid="events-dropdown-list">${remainingRows.map((r) => renderRow(r, false)).join("")}</ul>`
-    : `<ul class="events-dropdown-list" data-testid="events-dropdown-list"></ul>`;
+  const grouped: string[] = [];
+  for (const [id, label] of groupLabels) {
+    const items = remainingRows.filter((row) => fleetEventGroup(row.fleet, row.hostile) === id);
+    if (items.length === 0) continue;
+    grouped.push(
+      `<li class="events-group-head event-trail-${id}" data-testid="events-group-${id}-list">${label}</li>${items
+        .map((row) => renderRow(row, false))
+        .join("")}`,
+    );
+  }
+  const remainingHtml = `<ul class="events-dropdown-list" data-testid="events-dropdown-list">${grouped.join("")}</ul>`;
 
-  return news + card + `<section class="events-banner" aria-label="Fleet events" data-testid="events-banner"><details class="events-dropdown" data-testid="events-dropdown"><summary class="events-dropdown-summary" data-testid="events-dropdown-summary"><h2>Fleet events (${rows.length})</h2>${soonestHtml}</summary>${remainingHtml}</details></section>`;
+  return news + card + `<section class="events-banner" aria-label="Fleet events" data-testid="events-banner"><details class="events-dropdown" data-testid="events-dropdown"><summary class="events-dropdown-summary" data-testid="events-dropdown-summary"><h2>Fleet events (${rows.length})</h2>${chips}${soonestHtml}</summary>${remainingHtml}</details></section>`;
 }
 
 let timer: number | undefined;
@@ -320,6 +365,13 @@ export function startEventsCountdown(
         const countdown = row.querySelector<HTMLElement>("[data-event-countdown]");
         if (countdown) {
           countdown.textContent = formatEventCountdown(arrivesAt, now);
+        }
+        const progress = row.querySelector<HTMLElement>("[data-event-progress]");
+        const departedAt = Number(row.dataset.eventDepartedAt);
+        if (progress?.style?.setProperty && Number.isFinite(departedAt)) {
+          const pct = Math.round(flightProgress(departedAt, arrivesAt, now) * 100);
+          progress.style.setProperty("--event-progress", `${pct}%`);
+          progress.setAttribute("aria-valuenow", String(pct));
         }
         if (now < arrivesAt) return;
         const key = `${row.dataset.eventId ?? ""}:${arrivesAt}`;

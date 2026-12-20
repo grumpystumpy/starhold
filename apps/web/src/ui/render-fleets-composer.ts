@@ -19,6 +19,7 @@ import {
   type ShipId,
 } from "@starhold/game";
 import { SHIP_ART } from "./assets";
+import { iconFrame } from "./icon-frame";
 import { fmt, fmtCoords, fmtCoordsLink, fmtEta } from "./format";
 import { escapeAttr, escapeHtml } from "./render-escape";
 import {
@@ -392,7 +393,7 @@ export function fleetComposer(
           });
           return `
       <label class="fleet-ship">
-        <img class="thumb" src="${SHIP_ART[id]}" alt="${escapeAttr(def.name)}" width="36" height="36" />
+        ${iconFrame("ship", `<img class="thumb" src="${SHIP_ART[id]}" alt="${escapeAttr(def.name)}" width="36" height="36" />`, "sm")}
         <span>${escapeHtml(def.name)} ${tip.html} <span class="meta">(in orbit ${fmt(have)})</span></span>
         <span class="fleet-ship-count">
           <input type="number" min="0" max="${have}" value="${value}" data-fleet-count="${id}" data-testid="fleet-count-${id}" ${busy ? "disabled" : ""} />

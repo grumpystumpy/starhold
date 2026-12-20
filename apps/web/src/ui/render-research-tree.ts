@@ -6,6 +6,7 @@ import {
   type ResearchId,
 } from "@starhold/game";
 import { RESEARCH_ART } from "./assets";
+import { iconFrame } from "./icon-frame";
 import { fmt } from "./format";
 import { escapeAttr, escapeHtml } from "./render-escape";
 import { bestResearchLab } from "./render-chrome-rows";
@@ -157,7 +158,7 @@ export function researchTreeMapHtml(view: PlayerView, busy: boolean): string {
             ${busy && !isLocked ? "" : ""}
           >
             <div class="tree-node-header">
-              <img class="thumb" src="${RESEARCH_ART[id]}" alt="${escapeAttr(def.name)}" width="36" height="36" />
+              ${iconFrame("research", `<img class="thumb" src="${RESEARCH_ART[id]}" alt="${escapeAttr(def.name)}" width="36" height="36" />`, "xs")}
               <div class="tree-node-title-group">
                 <span class="tree-node-name">${escapeHtml(def.name)}</span>
                 <span class="tree-node-level" data-testid="research-tree-level-${id}">L${fmt(state.level)}</span>
