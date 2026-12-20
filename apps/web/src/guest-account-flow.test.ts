@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { createUniverse, joinUniverse, playerView, type ReleaseNoteEntry } from "@starhold/game";
 
-const { session, SESSION_KEY } = await import("./session.js");
+import { session, PARKED_GUEST_KEY, SESSION_KEY } from "./session.js";
 const { shellHtml, syncWhatsNewPopup, whatsNewHtml } = await import("./ui/render-shell.js");
 const { flashHtml, joinScreenHtml } = await import("./ui/render-chrome-join.js");
 const { doDismissWhatsNew } = await import("./main-actions-starshards.js");
-const { backToGuestGame, adoptAccountForPlayer, doLogout, openSaveProgress } = await import("./main-actions-session.js");
+const { backToGuestGame, adoptAccountForPlayer, confirmAccountSwitch, doLogin, doLogout, keepGuestCommander, openSaveProgress, stopPolling } = await import("./main-actions-session.js");
 const {
   guestReleaseCovers,
   guestWhatsNewKey,
@@ -51,6 +51,7 @@ function resetSession(): void {
   session.notice = null;
   session.flashUntil = 0;
   session.saveProgressOpen = false;
+  session.pendingAccountSwitch = null;
   session.claimablePlayerId = null;
   session.accountMenu = null;
   session.phoneMoreOpen = false;
@@ -115,6 +116,7 @@ function fakeEl(testid: string | null) {
 }
 
 afterEach(() => {
+  stopPolling();
   resetSession();
   if (storageDescriptor) {
     Object.defineProperty(globalThis, "localStorage", storageDescriptor);
@@ -297,6 +299,15 @@ describe("save your progress and log out", () => {
     assert.match(html, /data-testid="back-to-game"/);
     assert.match(html, /data-testid="save-progress-note"/);
     assert.match(html, /Guest play stays on this browser only/);
+    const named = joinScreenHtml({
+      error: null,
+      notice: null,
+      busy: false,
+      joinDraft: view.player.name,
+      returnToGame: true,
+      savingName: view.player.name,
+    });
+    assert.match(named, new RegExp(`Saving <strong>${view.player.name}</strong>`));
     assert.doesNotMatch(html, /data-testid="join-btn"/);
     backToGuestGame();
     assert.equal(session.saveProgressOpen, false);
@@ -438,5 +449,130 @@ describe("save your progress and log out", () => {
     await adoptAccountForPlayer(view.player.id);
     assert.equal(session.account, null);
     assert.equal(session.view?.player.id, view.player.id);
+  });
+
+  it("asks before a sign-in replaces a different guest, and both choices keep someone", async () => {
+    installStorage();
+    resetSession();
+    const guest = guestView();
+    const other = guestView();
+    session.view = guest.view;
+    session.saveProgressOpen = true;
+    session.claimablePlayerId = guest.view.player.id;
+    storage.setItem(SESSION_KEY, guest.view.player.id);
+    const calls: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.includes("/api/auth/login")) {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            account: {
+              id: "acct",
+              email: "ada@example.com",
+              playerId: other.view.player.id,
+            },
+            view: other.view,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/api/auth/logout")) {
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }
+      if (url.includes("/api/state")) {
+        return new Response(JSON.stringify(guest.view), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response("{}", { status: 404 });
+    }) as typeof fetch;
+    await doLogin("ada@example.com", "password1");
+    assert.equal(session.view?.player.id, guest.view.player.id);
+    assert.equal(session.pendingAccountSwitch?.guestId, guest.view.player.id);
+    assert.equal(session.pendingAccountSwitch?.view.player.id, other.view.player.id);
+    assert.equal(storage.getItem(SESSION_KEY), guest.view.player.id);
+    const choice = joinScreenHtml({
+      error: null,
+      notice: null,
+      busy: false,
+      joinDraft: "",
+      accountEmail: "ada@example.com",
+      accountSwitch: {
+        accountName: other.view.player.name,
+        guestName: guest.view.player.name,
+      },
+    });
+    assert.match(choice, /data-testid="switch-to-account"/);
+    assert.match(choice, /data-testid="keep-guest"/);
+    assert.doesNotMatch(choice, /data-testid="join-btn"/);
+
+    confirmAccountSwitch();
+    assert.equal(session.pendingAccountSwitch, null);
+    assert.equal(session.view?.player.id, other.view.player.id);
+    assert.equal(storage.getItem(SESSION_KEY), other.view.player.id);
+    assert.equal(storage.getItem(PARKED_GUEST_KEY), guest.view.player.id);
+    const parked = joinScreenHtml({
+      error: null,
+      notice: null,
+      busy: false,
+      joinDraft: "",
+      parkedGuestId: guest.view.player.id,
+    });
+    assert.match(parked, /data-testid="resume-parked-guest"/);
+
+    session.view = guest.view;
+    session.account = { id: "acct", email: "ada@example.com", playerId: other.view.player.id };
+    session.pendingAccountSwitch = {
+      view: other.view,
+      guestId: guest.view.player.id,
+      guestName: guest.view.player.name,
+    };
+    storage.setItem(SESSION_KEY, guest.view.player.id);
+    await keepGuestCommander();
+    assert.equal(session.account, null);
+    assert.equal(session.pendingAccountSwitch, null);
+    assert.equal(session.view?.player.id, guest.view.player.id);
+    assert.equal(storage.getItem(SESSION_KEY), guest.view.player.id);
+    assert.match(session.notice ?? "", /Still playing as/);
+    assert.ok(calls.some((url) => url.includes("/api/auth/logout")));
+  });
+
+  it("copies a guest What's new dismissal onto the same commander at sign-in", async () => {
+    installStorage();
+    resetSession();
+    const { view } = guestView();
+    rememberGuestWhatsNewDismiss(view.player.id, "271");
+    session.view = view;
+    storage.setItem(SESSION_KEY, view.player.id);
+    const calls: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.includes("/api/auth/login")) {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            account: { id: "acct", email: "ada@example.com", playerId: view.player.id },
+            view,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/api/whats-new/dismiss")) {
+        return new Response(JSON.stringify({ ...view, whatsNew: null }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response("{}", { status: 404 });
+    }) as typeof fetch;
+    await doLogin("ada@example.com", "password1");
+    assert.ok(calls.some((url) => url.includes("/api/whats-new/dismiss")));
+    assert.equal(session.view?.player.id, view.player.id);
+    assert.equal(session.view?.whatsNew ?? null, null);
+    assert.equal(session.pendingAccountSwitch, null);
   });
 });

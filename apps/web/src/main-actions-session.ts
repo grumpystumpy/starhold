@@ -27,6 +27,7 @@ import {
   createInviteLink,
   loginAccount,
   logoutAccount,
+  dismissWhatsNew,
   recoverAccount,
   relocateMiniFortress,
   abandonColony,
@@ -44,6 +45,7 @@ import {
 } from "./auth-resume";
 import {
   SESSION_KEY,
+  PARKED_GUEST_KEY,
   clearFlash,
   schedulePaint,
   session,
@@ -62,6 +64,10 @@ import { settleMutation } from "./recover-action";
 import { refreshMarketIfOpen } from "./main-actions-market";
 import { neighborSystems } from "./galaxy-orbit";
 import { closeGalaxyActionSheet } from "./ui/galaxy-action-sheet";
+import {
+  guestReleaseCovers,
+  readGuestWhatsNewDismissed,
+} from "./guest-whats-new";
 
 /** Background refresh while something is due soon. Quiet play uses 90s. */
 export { POLL_INTERVAL_MS };
@@ -753,12 +759,34 @@ export async function doCopyInvite(): Promise<void> {
   }
 }
 
+async function carryGuestWhatsNewDismiss(view: PlayerView): Promise<PlayerView> {
+  const releaseId = view.whatsNew?.releaseId;
+  if (!releaseId) return view;
+  if (!guestReleaseCovers(readGuestWhatsNewDismissed(view.player.id), releaseId)) {
+    return view;
+  }
+  try {
+    return await dismissWhatsNew(view.player.id);
+  } catch {
+    return view;
+  }
+}
+
 async function applyAuthSuccess(opts: {
   account: { id: string; email: string; playerId: string | null };
   view?: Awaited<ReturnType<typeof fetchState>> | null;
   notice: string;
 }): Promise<void> {
+  let storedGuest: string | null = null;
+  try {
+    storedGuest = localStorage.getItem(SESSION_KEY);
+  } catch {
+    storedGuest = null;
+  }
+  const guestId = session.claimablePlayerId ?? session.view?.player.id ?? storedGuest;
+  const guestName = session.view?.player.name ?? "your guest";
   session.saveProgressOpen = false;
+  session.pendingAccountSwitch = null;
   bumpInFlightRefresh();
   stopPolling();
   session.account = opts.account;
@@ -791,6 +819,12 @@ async function applyAuthSuccess(opts: {
     }
   }
   if (view?.player?.id) {
+    if (guestId && view.player.id !== guestId) {
+      session.pendingAccountSwitch = { view, guestId, guestName };
+      setFlash("notice", `This account already has ${view.player.name}.`);
+      return;
+    }
+    view = await carryGuestWhatsNewDismiss(view);
     session.view = view;
     session.galaxySystem = view.planet.coords.system;
     session.galaxyGalaxy = null;
@@ -810,6 +844,127 @@ async function applyAuthSuccess(opts: {
   session.view = null;
   if (opts.account.email) session.emailDraft = opts.account.email;
   setFlash("notice", opts.notice);
+}
+
+export function confirmAccountSwitch(): void {
+  const pending = session.pendingAccountSwitch;
+  if (!pending) return;
+  session.pendingAccountSwitch = null;
+  session.saveProgressOpen = false;
+  const view = pending.view;
+  session.view = view;
+  session.galaxySystem = view.planet.coords.system;
+  session.galaxyGalaxy = null;
+  session.joinDraft = view.player.name;
+  session.claimablePlayerId = null;
+  try {
+    localStorage.setItem(SESSION_KEY, view.player.id);
+    localStorage.setItem(PARKED_GUEST_KEY, pending.guestId);
+  } catch {
+    /* This visit still shows the account commander. */
+  }
+  stripJoinParams();
+  try {
+    syncSessionUrl({ replace: true });
+  } catch {
+    /* No location in some tests. */
+  }
+  startPolling(view.player.id);
+  identifyCommander(view.player.name);
+  captureGameEvent("login");
+  setFlash(
+    "notice",
+    `Playing as ${view.player.name}. Guest ${pending.guestName} is still on this browser.`,
+  );
+  schedulePaint();
+}
+
+export async function keepGuestCommander(): Promise<void> {
+  const pending = session.pendingAccountSwitch;
+  if (!pending || session.busy) return;
+  session.busy = true;
+  clearFlash();
+  schedulePaint();
+  try {
+    await logoutAccount();
+  } catch (err) {
+    const message = authFlashMessage(err, "Could not log out.");
+    setFlash("error", `${message} You are still signed in.`);
+    session.busy = false;
+    schedulePaint();
+    return;
+  }
+  session.account = null;
+  session.pendingAccountSwitch = null;
+  session.claimablePlayerId = pending.guestId;
+  session.saveProgressOpen = false;
+  try {
+    localStorage.setItem(SESSION_KEY, pending.guestId);
+  } catch {
+    /* The guest id is still in memory for this visit. */
+  }
+  try {
+    if (session.view?.player.id !== pending.guestId) {
+      session.view = await fetchState(pending.guestId);
+    }
+    if (!session.view) throw new Error("Could not resume that guest.");
+    session.galaxySystem = session.view.planet.coords.system;
+    session.galaxyGalaxy = null;
+    session.joinDraft = session.view.player.name;
+    try {
+      syncSessionUrl({ replace: true });
+    } catch {
+      /* No location in some tests. */
+    }
+    startPolling(session.view.player.id);
+    setFlash("notice", `Still playing as ${session.view.player.name}.`);
+  } catch (err) {
+    session.view = null;
+    setFlash("error", err instanceof Error ? err.message : "Could not resume that guest.");
+  } finally {
+    session.busy = false;
+    schedulePaint();
+  }
+}
+
+export async function resumeParkedGuest(): Promise<void> {
+  if (session.account || session.busy) return;
+  let id: string | null = null;
+  try {
+    id = localStorage.getItem(PARKED_GUEST_KEY);
+  } catch {
+    id = null;
+  }
+  if (!id) return;
+  session.busy = true;
+  clearFlash();
+  schedulePaint();
+  try {
+    session.view = await fetchState(id);
+    session.galaxySystem = session.view.planet.coords.system;
+    session.galaxyGalaxy = null;
+    session.joinDraft = session.view.player.name;
+    session.claimablePlayerId = null;
+    localStorage.setItem(SESSION_KEY, id);
+    localStorage.removeItem(PARKED_GUEST_KEY);
+    try {
+      syncSessionUrl({ replace: true });
+    } catch {
+      /* No location in some tests. */
+    }
+    startPolling(id);
+    setFlash("notice", `Resumed ${session.view.player.name}.`);
+  } catch (err) {
+    try {
+      localStorage.removeItem(PARKED_GUEST_KEY);
+    } catch {
+      /* The button can stay until storage works. */
+    }
+    setFlash("error", err instanceof Error ? err.message : "That guest save is gone.");
+  } finally {
+    session.busy = false;
+    schedulePaint();
+  }
 }
 
 export function openSaveProgress(): void {
@@ -856,6 +1011,7 @@ export async function doLogout(): Promise<void> {
   session.recoveryCodes = null;
   session.accountMenu = null;
   session.saveProgressOpen = false;
+  session.pendingAccountSwitch = null;
   session.phoneMoreOpen = false;
   session.inviteShareUrl = null;
   let storageCleared = false;
