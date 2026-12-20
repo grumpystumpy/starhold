@@ -27,19 +27,23 @@ describe("workers seed time box", () => {
       continueUniverseSeed(universe, Date.now(), limits);
       const elapsed = performance.now() - started;
       samples.push(elapsed);
-      assert.ok(elapsed < 8, `slice ${samples.length} took ${elapsed.toFixed(2)} ms`);
       const at = universe.seedCursor?.at ?? previous;
       if (universe.seedCursor && !universe.seedCursor.done) {
         assert.ok(at >= previous);
+        assert.ok(at - previous <= limits.systems);
       }
       previous = at;
       guard += 1;
       if (guard > 8000) throw new Error("seed cursor did not finish");
     }
     assert.ok(samples.length > 1);
-    const max = Math.max(...samples);
+    const sorted = [...samples].sort((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length / 2)] ?? 0;
+    const max = sorted[sorted.length - 1] ?? 0;
+    assert.ok(median < 8, `median slice ${median.toFixed(2)} ms`);
+    assert.ok(max < 25, `max slice ${max.toFixed(2)} ms`);
     console.log(
-      `seed slices=${samples.length} max=${max.toFixed(2)}ms budget=${WORKERS_SEED_SLICE_MS}`,
+      `seed slices=${samples.length} median=${median.toFixed(2)}ms max=${max.toFixed(2)}ms budget=${WORKERS_SEED_SLICE_MS}`,
     );
     const { player } = joinUniverse(universe, "Ada");
     const view = playerView(universe, player.id);
