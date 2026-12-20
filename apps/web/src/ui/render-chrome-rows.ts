@@ -196,12 +196,12 @@ export function shipRow(
   // Locked hulls are disabled so mis-clicks cannot set busy and silence Upgrade.
   // Unlocked Build stays enabled during client busy (same reason as Upgrade).
   return `
-    <article class="item item-thumb" data-testid="ship-${id}">
+    <article class="item item-thumb catalog-row" data-testid="ship-${id}">
       <img class="thumb" src="${SHIP_ART[id]}" alt="${escapeAttr(def.name)}" width="48" height="48" />
       <div>
         <h3>${escapeHtml(def.name)} <span class="meta">Owned ${fmt(count)}</span> ${tip.html}</h3>
         <p>${escapeHtml(def.description)}</p>
-        <div class="meta">${fmtCost(cost)} each · ${fmtEta(unitSecs)} · yard L${fmt(def.shipyardLevel)}+ · cargo ${fmt(def.cargo)} · atk ${fmt(def.attack)} · Shield ${fmt(def.shield)} · Armor ${fmt(def.armor)} · Hull ${fmt(def.hull)}</div>
+        <div class="meta">${fmtCost(cost)} each · ${fmtEta(unitSecs)} · yard L${fmt(def.shipyardLevel)}+<span class="catalog-phone-extra"> · cargo ${fmt(def.cargo)} · atk ${fmt(def.attack)} · Shield ${fmt(def.shield)} · Armor ${fmt(def.armor)} · Hull ${fmt(def.hull)}</span></div>
       </div>
       <div class="actions">
         <span class="count-max">
@@ -277,12 +277,12 @@ export function defenseRow(
     blocked: shownReason,
   });
   return `
-    <article class="item item-thumb" data-testid="defense-${id}">
+    <article class="item item-thumb catalog-row" data-testid="defense-${id}">
       <img class="thumb" src="${DEFENSE_ART[id]}" alt="${escapeAttr(def.name)}" width="48" height="48" />
       <div>
         <h3>${escapeHtml(def.name)} <span class="meta">Owned ${fmt(have)}</span> ${tip.html}</h3>
         <p>${escapeHtml(def.description)}</p>
-        <div class="meta">${fmtCost(cost)} each · ${fmtEta(unitSecs)} · yard L${fmt(def.shipyardLevel)}+ · atk ${fmt(def.attack)} · Shield ${fmt(def.shield)} · Armor ${fmt(def.armor)} · Hull ${fmt(def.hull)}</div>
+        <div class="meta">${fmtCost(cost)} each · ${fmtEta(unitSecs)} · yard L${fmt(def.shipyardLevel)}+<span class="catalog-phone-extra"> · atk ${fmt(def.attack)} · Shield ${fmt(def.shield)} · Armor ${fmt(def.armor)} · Hull ${fmt(def.hull)}</span></div>
       </div>
       <div class="actions">
         <span class="count-max">

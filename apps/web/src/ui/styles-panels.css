@@ -3611,3 +3611,114 @@ code {
     overflow-x: visible;
   }
 }
+
+
+/* Phone catalog rows: hide the description (it stays in the DOM and the ? tip)
+   and pull the upgrade button onto the text row. Ships and defenses keep a
+   compact control line. Desktop is unchanged. Research rows are not .catalog-row. */
+@media (max-width: 639px) {
+  .catalog-row.item-thumb {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.1rem 0.4rem;
+    padding: 0.28rem 0;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .catalog-row.item-thumb > .thumb {
+    width: 32px;
+    height: 32px;
+    grid-row: 1;
+    align-self: center;
+  }
+
+  .catalog-row.item-thumb > div:not(.actions) {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  .catalog-row.item-thumb > div:not(.actions) > p {
+    display: none;
+  }
+
+  .catalog-row .catalog-phone-extra {
+    display: none;
+  }
+
+  .catalog-row h3 {
+    font-size: 0.92rem;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .catalog-row h3 .meta {
+    font-size: 0.78rem;
+  }
+
+  .catalog-row > div > .meta {
+    margin-top: 0.06rem;
+    font-size: 0.75rem;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .catalog-row[data-testid^="ship-"] .actions,
+  .catalog-row[data-testid^="defense-"] .actions {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 0.3rem;
+    margin-top: 0.1rem;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .catalog-row[data-testid^="building-"] {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .catalog-row[data-testid^="building-"] .actions {
+    display: contents;
+  }
+
+  .catalog-row[data-testid^="building-"] .actions > button {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: center;
+    justify-self: end;
+    max-width: 11rem;
+    min-height: 44px;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.78rem;
+    line-height: 1.15;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .catalog-row[data-testid^="building-"] .actions > .blocked-reason:not([hidden]) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-top: 0.12rem;
+  }
+
+  .catalog-row[data-testid^="ship-"] .actions button,
+  .catalog-row[data-testid^="defense-"] .actions button,
+  .catalog-row[data-testid^="ship-"] .build-max,
+  .catalog-row[data-testid^="defense-"] .build-max {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.8rem;
+  }
+
+  .catalog-row[data-testid^="ship-"] .actions input,
+  .catalog-row[data-testid^="defense-"] .actions input {
+    min-height: 44px;
+    box-sizing: border-box;
+    font-size: 16px;
+    padding: 0.2rem 0.35rem;
+  }
+}
