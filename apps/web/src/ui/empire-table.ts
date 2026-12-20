@@ -1,0 +1,122 @@
+import type { PlayerView } from "@starhold/game";
+import { BUILDINGS, DEFENSES, SHIPS } from "@starhold/game";
+import { fmt, fmtCoords, fmtEta, remainingSeconds } from "./format";
+import { escapeAttr, escapeHtml } from "./render-escape";
+import { idleMarkerHtml, isBuildIdle } from "./idle-marker";
+
+type Body = PlayerView["ownedPlanets"][number];
+
+function etaSpan(completesAt: number | undefined, now: number): string {
+  if (typeof completesAt !== "number") return "";
+  return `<span data-eta-until="${completesAt}">${escapeHtml(fmtEta(remainingSeconds(completesAt, now)))}</span>`;
+}
+
+function fillPct(amount: number, cap: number): number {
+  if (cap <= 0) return 0;
+  return Math.min(100, Math.round((amount / cap) * 100));
+}
+
+function storageCell(amount: number, cap: number): string {
+  const pct = fillPct(amount, cap);
+  const full = pct >= 100 ? " full" : "";
+  return `<span class="emp-storage${full}" title="${fmt(amount)} / ${fmt(cap)}">${pct}%${pct >= 100 ? " full" : ""}</span>`;
+}
+
+export function empireTableHtml(view: PlayerView, busy: boolean): string {
+  const bodies = view.ownedPlanets ?? [];
+  if (bodies.length < 2) return "";
+  const now = view.now;
+  const research = view.player.researchQueue?.[0];
+  const researchEta = research ? etaSpan(research.completesAt, now) : "";
+  const researchLabel = research
+    ? `Research ${BUILDINGS[research.researchId as keyof typeof BUILDINGS]?.name ?? research.researchId} → L${fmt(research.targetLevel)} ${researchEta}`
+    : "";
+
+  const header = `
+    <thead>
+      <tr>
+        <th>Colony</th>
+        <th>Metal</th>
+        <th>Crystal</th>
+        <th>Deut</th>
+        <th>Storage</th>
+        <th>Energy</th>
+        <th>Mines</th>
+        <th>Ships</th>
+        <th>Queues</th>
+      </tr>
+    </thead>`;
+
+  const rows = bodies
+    .map((body) => {
+      const idle = idleMarkerHtml(body);
+      const kind = body.isMini ? " Mini" : body.isMoon ? " Moon" : "";
+      const metalFill = storageCell(body.resources.metal, body.storage?.metal ?? 0);
+      const cryFill = storageCell(body.resources.crystal, body.storage?.crystal ?? 0);
+      const deutFill = storageCell(body.resources.deuterium, body.storage?.deuterium ?? 0);
+      const energyPct = body.energyFactor != null ? `${Math.round(body.energyFactor * 100)}%` : "—";
+      const mines = body.mines
+        ? `M${body.mines.metal} C${body.mines.crystal} D${body.mines.deuterium} S${body.mines.solar}`
+        : "—";
+      const ships = body.shipTotal != null ? fmt(body.shipTotal) : "—";
+      const queues: string[] = [];
+      if (body.buildQueueHead) {
+        const name = BUILDINGS[body.buildQueueHead.buildingId]?.name ?? body.buildQueueHead.buildingId;
+        queues.push(`Building ${name} → L${fmt(body.buildQueueHead.targetLevel)} ${etaSpan(body.buildQueueHead.completesAt, now)}`);
+      }
+      if (body.shipQueueHead) {
+        const name = SHIPS[body.shipQueueHead.shipId]?.name ?? body.shipQueueHead.shipId;
+        queues.push(`Ships ${fmt(body.shipQueueHead.count)}× ${name} ${etaSpan(body.shipQueueHead.completesAt, now)}`);
+      }
+      if (body.defenseQueueHead) {
+        const name = DEFENSES[body.defenseQueueHead.defenseId]?.name ?? body.defenseQueueHead.defenseId;
+        queues.push(`Defense ${fmt(body.defenseQueueHead.count)}× ${name} ${etaSpan(body.defenseQueueHead.completesAt, now)}`);
+      }
+      if (research && research.paidFromPlanetId === body.id) {
+        queues.push(researchLabel);
+      }
+      const queueHtml = queues.length ? queues.join("<br>") : idle ? "" : "—";
+      return `<tr>
+        <td>
+          <button type="button" class="empire-row-btn" data-select-planet="${escapeAttr(body.id)}" data-testid="empire-planet-row-${escapeAttr(body.id)}" aria-label="Select ${escapeAttr(body.name)}"${busy ? " disabled" : ""}>
+            <strong>${escapeHtml(body.name)}${kind}</strong><br>
+            <small>${fmtCoords(body.coords)}</small>
+            ${idle}
+          </button>
+        </td>
+        <td>${fmt(body.resources.metal)}<br>${metalFill}</td>
+        <td>${fmt(body.resources.crystal)}<br>${cryFill}</td>
+        <td>${fmt(body.resources.deuterium)}<br>${deutFill}</td>
+        <td>${metalFill} ${cryFill} ${deutFill}</td>
+        <td>${energyPct}</td>
+        <td>${mines}</td>
+        <td>${ships}</td>
+        <td>${queueHtml}</td>
+      </tr>`;
+    })
+    .join("");
+
+  const totals = bodies.reduce(
+    (sum, body) => ({
+      metal: sum.metal + body.resources.metal,
+      crystal: sum.crystal + body.resources.crystal,
+      deuterium: sum.deuterium + body.resources.deuterium,
+    }),
+    { metal: 0, crystal: 0, deuterium: 0 },
+  );
+  return `<section class="empire-overview" data-testid="empire-overview-strip" aria-label="Empire overview">
+    <h3>Empire resources</h3>
+    <div class="empire-overview-totals" aria-label="Empire resource totals">
+      <span><small>Metal</small><strong data-testid="empire-metal-total">${fmt(totals.metal)}</strong></span>
+      <span><small>Crystal</small><strong data-testid="empire-crystal-total">${fmt(totals.crystal)}</strong></span>
+      <span><small>Deuterium</small><strong data-testid="empire-deuterium-total">${fmt(totals.deuterium)}</strong></span>
+    </div>
+    ${researchLabel ? `<p class="hint">${researchLabel}</p>` : ""}
+    <div class="empire-table-wrap">
+      <table class="empire-table" data-testid="empire-table">
+        ${header}
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  </section>`;
+}

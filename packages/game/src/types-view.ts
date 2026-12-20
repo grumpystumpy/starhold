@@ -1637,6 +1637,16 @@ export interface PlayerView {
             completesAt?: number;
           })
         | null;
+      /** Storage caps including Vaultkeeper and other boosts. Optional for older views. */
+      storage?: Resources;
+      /** Energy factor 0-1 for this body. */
+      energyFactor?: number;
+      energyProduced?: number;
+      energyUsed?: number;
+      /** Mine levels: metal, crystal, deuterium, solar. */
+      mines?: { metal: number; crystal: number; deuterium: number; solar: number };
+      /** Total docked ships. */
+      shipTotal?: number;
     }
   >;
   economy: EconomySnapshot;

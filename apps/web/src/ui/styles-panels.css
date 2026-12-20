@@ -3559,3 +3559,55 @@ code {
 @media (prefers-reduced-motion: reduce) {
   .battle-replay-svg .volley { display: none; }
 }
+
+/* Empire overview table */
+.empire-table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.empire-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.empire-table th, .empire-table td {
+  padding: 0.4rem 0.5rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border, #333);
+  min-height: 44px;
+}
+.empire-row-btn {
+  background: none;
+  border: none;
+  color: inherit;
+  text-align: left;
+  width: 100%;
+  padding: 0.3rem 0;
+  cursor: pointer;
+  min-height: 44px;
+}
+.idle-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--muted, #aaa);
+}
+.idle-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #4caf50;
+}
+.emp-storage.full {
+  color: #f44336;
+}
+@media (max-width: 640px) {
+  .empire-table th:nth-child(n+6),
+  .empire-table td:nth-child(n+6) {
+    display: none;
+  }
+  .empire-table-wrap {
+    overflow-x: visible;
+  }
+}

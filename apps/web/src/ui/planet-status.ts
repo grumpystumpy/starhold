@@ -7,6 +7,7 @@ import {
 } from "@starhold/game";
 import { fmt, fmtCoords, fmtEta, remainingSeconds } from "./format";
 import { escapeAttr, escapeHtml } from "./render-escape";
+import { isBuildIdle } from "./idle-marker";
 
 type Body = PlayerView["ownedPlanets"][number];
 
@@ -74,7 +75,9 @@ export function planetOptionMarker(
   hostile: readonly Pick<FleetMission, "mission" | "targetPlanetId">[] = [],
 ): string {
   const bits: string[] = [];
-  if (body.buildQueueHead || body.shipQueueHead || body.defenseQueueHead) {
+  if (isBuildIdle(body)) {
+    bits.push("idle");
+  } else if (body.buildQueueHead || body.shipQueueHead || body.defenseQueueHead) {
     bits.push("building");
   }
   if (hostile.some((fleet) => fleet.mission === "raid" && fleet.targetPlanetId === body.id)) {
@@ -103,6 +106,9 @@ export function planetStatusInnerHtml(
   now = Date.now(),
 ): string {
   const parts: string[] = [];
+  if (isBuildIdle(body) && queueLines(body).length === 0) {
+    parts.push('<span class="idle-marker" data-testid="idle-marker" aria-label="Idle — nothing building"><span class="idle-dot" aria-hidden="true"></span>Idle</span>');
+  }
   const next = soonest(queueLines(body));
   if (next) {
     let text = escapeHtml(next.line.label);
