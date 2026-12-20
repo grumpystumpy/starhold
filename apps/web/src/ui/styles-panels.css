@@ -1613,6 +1613,24 @@ button.galaxy-debris-badge:hover:not(:disabled) {
   display: none;
 }
 
+
+.res.is-full {
+  border-color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 12%, transparent);
+}
+.res.is-full .storage-state {
+  color: var(--bad);
+  font-weight: 600;
+}
+.res.is-near-full {
+  border-color: var(--warn);
+}
+.res.is-near-full .storage-state {
+  color: var(--warn);
+}
+.storage-state {
+  font-variant-numeric: tabular-nums;
+}
 .planet-rename {
   margin: 0.35rem 0 0.75rem;
   max-width: 22rem;

@@ -1,3 +1,4 @@
+import { storageFillState, storageSubHtml, storageTileClasses } from "./storage-fill";
 import {
   BUILDINGS,
   CHRONO_LATHE_RIG_FOUNDRY_REQ,
@@ -551,11 +552,14 @@ export function resBlock(
   const exactHtml = exact
     ? `<span class="res-exact" id="res-exact-${cls}" data-testid="res-exact-${cls}" role="note" hidden><span class="res-exact-name">${exactName}</span> <span class="res-exact-figures">${escapeHtml(exactResourceLine(amount, cap, perHour))}</span></span>`
     : "";
+  const state = storageFillState(amount, cap, perHour);
+  const tileClass = storageTileClasses(`res ${cls}`, state);
+  const sub = storageSubHtml(cls, perHour, cap, state);
   return `
-    <div class="res ${cls}" data-testid="res-${cls}"${exactAttrs}>
+    <div class="${tileClass}" data-testid="res-${cls}"${exactAttrs}>
       <span class="res-head"><img class="icon" src="${icon}" alt="" width="28" height="28" /><span class="label">${label}</span></span>
       <span class="value">${fmt(amount)}</span>
-      <span class="sub">+${fmt(perHour)}/h · cap ${fmt(cap)}</span>
+      <span class="sub">${sub}</span>
       ${exactHtml}
     </div>
   `;
