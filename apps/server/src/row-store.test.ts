@@ -601,6 +601,110 @@ describe("row save migration", () => {
     }
   });
 
+  it("GET /api/state loads one player with more than 100 due-fleet planets", async () => {
+    resetMemoryUniverse();
+    const now = Date.now();
+    const universe = createUniverse("Alpha Drift", 8, 8, { lazySeed: true });
+    if (universe.seedCursor) universe.seedCursor.done = true;
+    const alpha = joinUniverse(universe, "StatePilot", now).player;
+    const home = universe.planets[alpha.homePlanetId]!;
+    const duePlanetIds = new Set<string>([home.id]);
+    const dueFleetIds = new Set<string>();
+    for (let index = 0; index < 110; index += 1) {
+      const owner = joinUniverse(universe, `StateTarget${index}`, now + index + 1).player;
+      const planet = universe.planets[owner.homePlanetId]!;
+      duePlanetIds.add(planet.id);
+      const id = `state-due-${index}`;
+      dueFleetIds.add(id);
+      universe.fleets[id] = {
+        id,
+        ownerPlayerId: alpha.id,
+        originPlanetId: home.id,
+        targetPlanetId: planet.id,
+        targetPlayerId: owner.id,
+        targetCoords: planet.coords,
+        mission: "transport",
+        ships: emptyFleetShips(),
+        cargo: { metal: 0, crystal: 0, deuterium: 0 },
+        departedAt: now - 60_000,
+        arrivesAt: now - 1_000,
+        phase: "outbound",
+        reportId: null,
+      };
+    }
+    const futureId = "state-future";
+    const futureOwner = joinUniverse(universe, "StateLater", now + 10_000).player;
+    const futurePlanet = universe.planets[futureOwner.homePlanetId]!;
+    universe.fleets[futureId] = {
+      id: futureId,
+      ownerPlayerId: alpha.id,
+      originPlanetId: home.id,
+      targetPlanetId: futurePlanet.id,
+      targetPlayerId: futureOwner.id,
+      targetCoords: futurePlanet.coords,
+      mission: "transport",
+      ships: emptyFleetShips(),
+      cargo: { metal: 0, crystal: 0, deuterium: 0 },
+      departedAt: now,
+      arrivesAt: now + 86_400_000,
+      phase: "outbound",
+      reportId: null,
+    };
+    assert.ok(duePlanetIds.size > 100);
+    assert.ok(dueFleetIds.size > 100);
+
+    const { db, raw } = sqliteD1();
+    await migrateAll(db, universe);
+    const scanned = raw.prepare("SELECT id, owner_id, target_owner_id, doc FROM save_fleets").all() as Array<{
+      id: string;
+      owner_id: string;
+      target_owner_id: string;
+      doc: string;
+    }>;
+    const unchunkedFleets = new Set<string>();
+    const unchunkedPlanets = new Set<string>();
+    for (const row of scanned) {
+      if (row.owner_id !== alpha.id && row.target_owner_id !== alpha.id) continue;
+      const fleet = JSON.parse(row.doc) as FleetMission;
+      if (fleet.arrivesAt > Date.now()) continue;
+      unchunkedFleets.add(fleet.id);
+      if (fleet.originPlanetId) unchunkedPlanets.add(fleet.originPlanetId);
+      if (fleet.targetPlanetId) unchunkedPlanets.add(fleet.targetPlanetId);
+    }
+    assert.deepEqual([...unchunkedFleets].sort(), [...dueFleetIds].sort());
+    assert.equal(unchunkedPlanets.has(futurePlanet.id), false);
+
+    const limited = bindLimitD1(db);
+    const store = createD1Store(limited);
+    const loaded = await runWithScope(
+      { kv: store, db: limited, mode: "d1", method: "GET", cpuMs: 0 },
+      () =>
+        withUniverseRead(
+          (rows) => ({
+            fleets: Object.keys(rows.fleets).sort(),
+            planets: Object.keys(rows.planets).sort(),
+          }),
+          { playerIds: [alpha.id] },
+        ),
+    );
+    for (const id of unchunkedFleets) assert.ok(loaded.fleets.includes(id), id);
+    for (const id of unchunkedPlanets) assert.ok(loaded.planets.includes(id), id);
+    assert.ok(limited.maxBinds() <= 100);
+    assert.ok(limited.maxBinds() > 50, `expected a chunked IN list, max binds ${limited.maxBinds()}`);
+
+    const app = createApp();
+    const response = await runWithScope(
+      { kv: store, db: limited, mode: "d1", method: "GET", cpuMs: 0 },
+      () => app.request(`/api/state?playerId=${encodeURIComponent(alpha.id)}`),
+    );
+    const body = (await response.json()) as { error?: string; player?: { id: string } };
+    assert.equal(response.status, 200, body.error ?? response.statusText);
+    assert.equal(body.player?.id, alpha.id);
+    assert.equal(response.headers.get("X-Starhold-State-Tick"), "advanced");
+    assert.ok(limited.maxBinds() <= 100);
+    resetMemoryUniverse();
+  });
+
   it("batches independent world, player, and owned-planet reads for scheduled loads", async () => {
     const { db: inner } = sqliteD1();
     const source = fixture();
