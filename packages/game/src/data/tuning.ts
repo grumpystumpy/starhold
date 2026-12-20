@@ -1693,6 +1693,23 @@ export const ALIEN_STARSHARD_REWARD_MULT = 0.02;
 export const EXPEDITION_STARSHARD_REWARD_MULT = 0.05;
 
 /**
+ * Scripted derelict for a commander's first resolved expedition.
+ * Flat amounts. Class, relic, and alliance yield do not scale them,
+ * so the story card stays exact.
+ */
+export const FIRST_EXPEDITION_CARGO = {
+  metal: 2_000,
+  crystal: 1_200,
+  deuterium: 400,
+} as const;
+
+/** Starter hulls that power up with the derelict. */
+export const FIRST_EXPEDITION_SHIPS: Partial<Record<ShipId, number>> = {
+  scout: 2,
+  hauler: 1,
+};
+
+/**
  * Soft cap for NPC raid detachment vs small empires:
  * raid power ≤ defenderPower × factor + floor.
  */

@@ -1359,6 +1359,39 @@ describe("commander name suggestions", () => {
   });
 });
 
+describe("first expedition story", () => {
+  it("renders a derelict card in the inbox and the report window", () => {
+    const view = baseView({
+      expeditionReports: [
+        {
+          id: "x1",
+          at: 500,
+          missionId: "flt_1",
+          playerId: "p1",
+          targetCoords: { galaxy: 1, system: 1, slot: 16 },
+          kind: "resources",
+          cargoGained: { metal: 2000, crystal: 1200, deuterium: 400 },
+          shipsDelta: { scout: 2, hauler: 1 },
+          summary: "First expedition — a silent derelict opened its hold.",
+          firstLaunch: true,
+        },
+      ] as PlayerView["expeditionReports"],
+    });
+    const html = messagesPageHtml(view);
+    assert.match(html, /data-testid="first-expedition-story"/);
+    assert.match(html, /Derelict cache/);
+    assert.match(html, /silent derelict/);
+    assert.doesNotMatch(html, /Empty void/);
+    openReportWindow("expedition", "x1");
+    try {
+      const windowHtml = messagesPageHtml(view);
+      assert.match(windowHtml, /data-testid="first-expedition-report"/);
+    } finally {
+      closeReportWindow();
+    }
+  });
+});
+
 describe("spy report Message button", () => {
   it("includes a Message button", () => {
     const report = {

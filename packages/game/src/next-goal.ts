@@ -14,6 +14,8 @@ import { buildingAllowedOn } from "./formulas-build.js";
 import type {
   BuildingId,
   NextGoalSuggestion,
+  NextUnlock,
+  NextUnlockPage,
   PlanetState,
   PlayerState,
   ResearchId,
@@ -401,4 +403,187 @@ export function nextGoalSuggestionFor(
     ...buildingCandidates(planets),
     ...shipCandidates(player, yard),
   ]);
+}
+
+/**
+ * Curated unlocks, early to late. The closest incomplete one is shown.
+ * Completion is the catalog gate (the hull can be built, or the research
+ * is at level 1). Owning the hull is not required.
+ */
+const UNLOCK_MILESTONES: readonly UnlockMilestone[] = [
+  shipMilestone("colonyShip"),
+  shipMilestone("cruiser"),
+  researchMilestone("astrophysics"),
+  shipMilestone("keelSovereign"),
+  researchMilestone("gravityWell"),
+  shipMilestone("swarmMothership"),
+  shipMilestone("worldEater"),
+];
+
+interface UnlockNeed {
+  kind: "building" | "research";
+  id: BuildingId | ResearchId;
+  level: number;
+}
+
+interface UnlockCtx {
+  player: PlayerState;
+  planets: PlanetState[];
+}
+
+interface UnlockMilestone {
+  id: string;
+  name: string;
+  flavor: string;
+  kind: "ship" | "research";
+  needs: (ctx: UnlockCtx) => UnlockNeed[];
+}
+
+function bestBuilding(planets: PlanetState[], id: BuildingId): number {
+  let best = 0;
+  for (const planet of planets) best = Math.max(best, buildingLevel(planet, id));
+  return best;
+}
+
+function shipMilestone(id: ShipId): UnlockMilestone {
+  const ship = SHIPS[id];
+  return {
+    id: `ship:${id}`,
+    name: ship.name,
+    flavor: ship.description,
+    kind: "ship",
+    needs() {
+      const needs: UnlockNeed[] = [];
+      for (const reqId of RESEARCH_ORDER) {
+        const level = ship.researchReq?.[reqId];
+        if (level == null || level <= 0) continue;
+        needs.push({ kind: "research", id: reqId, level });
+      }
+      if (ship.shipyardLevel > 0) {
+        needs.push({ kind: "building", id: "shipyard", level: ship.shipyardLevel });
+      }
+      return needs;
+    },
+  };
+}
+
+function researchMilestone(id: ResearchId): UnlockMilestone {
+  const def = RESEARCH[id];
+  return {
+    id: `research:${id}`,
+    name: def.name,
+    flavor: def.description,
+    kind: "research",
+    needs() {
+      const needs: UnlockNeed[] = [];
+      if (def.labLevel > 0) {
+        needs.push({ kind: "building", id: "researchLab", level: def.labLevel });
+      }
+      for (const reqId of RESEARCH_ORDER) {
+        const level = def.requires?.[reqId];
+        if (level == null || level <= 0) continue;
+        needs.push({ kind: "research", id: reqId, level });
+      }
+      needs.push({ kind: "research", id, level: 1 });
+      return needs;
+    },
+  };
+}
+
+function haveFor(ctx: UnlockCtx, need: UnlockNeed): number {
+  switch (need.kind) {
+    case "research":
+      return researchLevel(ctx.player, need.id as ResearchId);
+    case "building":
+      return bestBuilding(ctx.planets, need.id as BuildingId);
+    default: {
+      const exhaustive: never = need.kind;
+      return exhaustive;
+    }
+  }
+}
+
+function needLabel(need: UnlockNeed): string {
+  switch (need.kind) {
+    case "research":
+      return `${RESEARCH[need.id as ResearchId].name} level ${need.level}`;
+    case "building":
+      return `${BUILDINGS[need.id as BuildingId].name} level ${need.level}`;
+    default: {
+      const exhaustive: never = need.kind;
+      return exhaustive;
+    }
+  }
+}
+
+function pageFor(kind: UnlockMilestone["kind"], need: UnlockNeed): NextUnlockPage {
+  switch (need.kind) {
+    case "research":
+      return "research";
+    case "building":
+      if (kind === "ship" && need.id === "shipyard") return "shipyard";
+      return "buildings";
+    default: {
+      const exhaustive: never = need.kind;
+      return exhaustive;
+    }
+  }
+}
+
+/**
+ * Closest curated unlock that is still gated. Reads buildings and research
+ * only. Does not write the save.
+ */
+export function nextUnlockFor(
+  universe: UniverseState,
+  player: PlayerState,
+): NextUnlock | null {
+  const ctx: UnlockCtx = { player, planets: ownedPlanets(universe, player) };
+  let best: {
+    progress: number;
+    milestone: UnlockMilestone;
+    rows: { need: UnlockNeed; have: number; met: boolean }[];
+  } | null = null;
+
+  for (const milestone of UNLOCK_MILESTONES) {
+    const needs = milestone.needs(ctx);
+    let metUnits = 0;
+    let totalUnits = 0;
+    let complete = needs.length > 0;
+    const rows = needs.map((need) => {
+      const have = haveFor(ctx, need);
+      metUnits += Math.min(have, need.level);
+      totalUnits += need.level;
+      const met = have >= need.level;
+      if (!met) complete = false;
+      return { need, have, met };
+    });
+    if (complete || totalUnits <= 0) continue;
+    const progress = metUnits / totalUnits;
+    if (!best || progress > best.progress) {
+      best = { progress, milestone, rows };
+    }
+  }
+  if (!best) return null;
+
+  const firstMissing = best.rows.find((row) => !row.met);
+  const targetNavPage = firstMissing
+    ? pageFor(best.milestone.kind, firstMissing.need)
+    : best.milestone.kind === "ship"
+      ? "shipyard"
+      : "research";
+
+  return {
+    id: best.milestone.id,
+    name: best.milestone.name,
+    flavor: best.milestone.flavor,
+    progressPercent: Math.max(0, Math.min(99, Math.floor(best.progress * 100))),
+    prerequisites: best.rows.map((row) => ({
+      label: needLabel(row.need),
+      met: row.met,
+      have: row.have,
+      need: row.need.level,
+    })),
+    targetNavPage,
+  };
 }

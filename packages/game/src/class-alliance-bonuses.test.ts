@@ -559,6 +559,7 @@ describe("alliance classes", () => {
     ) => {
       const uni = createUniverse(`xpd-${rollFleet.id}`, 1);
       const who = joinUniverse(uni, "Explorer", at - 10);
+      who.player.firstExpeditionCompleted = true;
       if (withClass) foundAlliance(uni, who.player.id, "explorer", at - 5);
       const fleet: FleetMission = {
         id: rollFleet.id,
