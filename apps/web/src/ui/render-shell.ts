@@ -586,8 +586,8 @@ export function enrichResourceTitles(view: PlayerView, html: string): string {
   for (const [cls, amount, cap, perHour] of map) {
     const title = storageFillTitle(amount, cap, perHour);
     out = out.replace(
-      `class="res ${cls}" data-testid="res-${cls}"`,
-      `class="res ${cls}" data-testid="res-${cls}" title="${title}"`,
+      new RegExp(`class="res ${cls}(?: [^"]*)?" data-testid="res-${cls}"`),
+      (match) => `${match} title="${title}"`,
     );
   }
   return out;
