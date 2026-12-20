@@ -161,6 +161,10 @@ async function runViewport(browser, viewport) {
   await new Promise((resolve) => setTimeout(resolve, 100));
   log = await waitForLog(page, (entries) => stateGets(entries).length === 1);
 
+  // 90s + 90s lands on the 3-minute idle pause, which would cancel this poll.
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+  });
   const secondPoll = waitForState(page);
   await page.clock.fastForward(90_000);
   await secondPoll;
