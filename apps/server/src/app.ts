@@ -108,6 +108,10 @@ import {
   setAllianceRecruiting,
   setAllianceClass,
   setAllianceRole,
+  pinAllianceNotice,
+  editAllianceNotice,
+  deleteAllianceNotice,
+  setAllianceMemberTitle,
   dismissWhatsNew,
   setVacationMode,
   setMidgameBriefingDismissed,
@@ -134,6 +138,7 @@ import {
 import { readSessionId } from "./cookies.js";
 import { mountAllianceIntelRoutes } from "./alliance-intel-routes.js";
 import { mountCommanderMailRoutes } from "./commander-mail-routes.js";
+import { mountSocialRoutes } from "./social-routes.js";
 import { mountPushRoutes } from "./push-routes.js";
 import { mountAuthRoutes } from "./auth-routes.js";
 import { mountOAuthRoutes } from "./oauth-routes.js";
@@ -1516,7 +1521,7 @@ export function createApp(): Hono {
       if (!universe.players[playerId]) {
         return c.json({ error: "Unknown player." }, 400);
       }
-      return c.json({ alliances: allianceRecruitingDirectory(universe) });
+      return c.json({ alliances: allianceRecruitingDirectory(universe, playerId) });
     }, { playerIds: [playerId] });
   });
 
@@ -1825,8 +1830,87 @@ export function createApp(): Hono {
     }, { playerIds: [body.playerId] });
   });
 
+  app.post("/api/alliance/notices", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      playerId?: string;
+      body?: string;
+    };
+    const gate = await requireOwnedPlayer(c, body.playerId);
+    if (gate instanceof Response) return gate;
+    if (typeof body.body !== "string") return c.json({ error: "body required." }, 400);
+    return withUniverse((universe) => {
+      const result = pinAllianceNotice(universe, gate.playerId, body.body ?? "");
+      if (!result.ok) return c.json({ error: result.error }, 400);
+      return c.json(playerView(universe, gate.playerId));
+    }, { playerIds: [gate.playerId] });
+  });
+
+  app.post("/api/alliance/notices/edit", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      playerId?: string;
+      noticeId?: string;
+      body?: string;
+    };
+    const gate = await requireOwnedPlayer(c, body.playerId);
+    if (gate instanceof Response) return gate;
+    if (typeof body.noticeId !== "string" || typeof body.body !== "string") {
+      return c.json({ error: "noticeId and body required." }, 400);
+    }
+    return withUniverse((universe) => {
+      const result = editAllianceNotice(
+        universe,
+        gate.playerId,
+        body.noticeId ?? "",
+        body.body ?? "",
+      );
+      if (!result.ok) return c.json({ error: result.error }, 400);
+      return c.json(playerView(universe, gate.playerId));
+    }, { playerIds: [gate.playerId] });
+  });
+
+  app.post("/api/alliance/notices/delete", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      playerId?: string;
+      noticeId?: string;
+    };
+    const gate = await requireOwnedPlayer(c, body.playerId);
+    if (gate instanceof Response) return gate;
+    if (typeof body.noticeId !== "string") {
+      return c.json({ error: "noticeId required." }, 400);
+    }
+    return withUniverse((universe) => {
+      const result = deleteAllianceNotice(universe, gate.playerId, body.noticeId ?? "");
+      if (!result.ok) return c.json({ error: result.error }, 400);
+      return c.json(playerView(universe, gate.playerId));
+    }, { playerIds: [gate.playerId] });
+  });
+
+  app.post("/api/alliance/title", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      playerId?: string;
+      targetPlayerId?: string;
+      title?: string;
+    };
+    const gate = await requireOwnedPlayer(c, body.playerId);
+    if (gate instanceof Response) return gate;
+    if (typeof body.targetPlayerId !== "string" || typeof body.title !== "string") {
+      return c.json({ error: "targetPlayerId and title required." }, 400);
+    }
+    return withUniverse((universe) => {
+      const result = setAllianceMemberTitle(
+        universe,
+        gate.playerId,
+        body.targetPlayerId ?? "",
+        body.title ?? "",
+      );
+      if (!result.ok) return c.json({ error: result.error }, 400);
+      return c.json(playerView(universe, gate.playerId));
+    }, { playerIds: [gate.playerId, body.targetPlayerId] });
+  });
+
   mountAllianceIntelRoutes(app);
   mountCommanderMailRoutes(app);
+  mountSocialRoutes(app);
   mountPushRoutes(app);
 
   app.post("/api/alliance/diplomacy/nap", async (c) => {

@@ -18,6 +18,12 @@ import {
   ALLIANCE_TAG_MIN,
   ALLIANCE_CLASS_ORDER,
 } from "./catalog.js";
+import { ALLIANCE_NOTICE_CAP } from "./data/tuning.js";
+import {
+  freshNotice,
+  sanitizeAllianceNotice,
+  sanitizeAllianceTitle,
+} from "./social.js";
 import {
   allianceResearchBonusText,
   allianceResearchLevel,
@@ -306,22 +312,148 @@ export function allianceDirectory(
   return sortDirectory(Object.values(alliancesMap(universe)).map(listEntry));
 }
 
+function noticeViews(universe: UniverseState, alliance: AllianceRecord) {
+  return (alliance.notices ?? []).slice(0, ALLIANCE_NOTICE_CAP).map((notice) => ({
+    ...notice,
+    authorName: universe.players[notice.authorPlayerId]?.name ?? notice.authorPlayerId,
+  }));
+}
+
 /**
  * Alliances page directory. Includes the public blurb, Recruiting flag,
  * and application note. Do not attach this to `playerView`.
+ * Notices are attached only to the viewer's own alliance.
  */
 export function allianceRecruitingDirectory(
   universe: UniverseState,
+  viewerPlayerId?: string,
 ): AllianceRecruitingEntry[] {
   const alliances = universe.alliances ?? {};
+  const viewerAlliance = viewerPlayerId
+    ? universe.players[viewerPlayerId]?.allianceId ?? null
+    : null;
   return sortDirectory(
     Object.values(alliances).map((alliance) => ({
       ...listEntry(alliance),
       recruitmentBlurb: alliance.recruitmentBlurb ?? "",
       recruiting: alliance.recruiting === true,
       applicationNote: alliance.applicationNote ?? "",
+      ...(viewerAlliance === alliance.id
+        ? { notices: noticeViews(universe, alliance) }
+        : {}),
     })),
   );
+}
+
+function requireNoticeEditor(
+  universe: UniverseState,
+  playerId: string,
+): { alliance: AllianceRecord } | { error: string } {
+  const joined = memberAlliance(universe, playerId);
+  if ("error" in joined) return joined;
+  if (joined.role !== "founder" && joined.role !== "officer") {
+    return { error: "Only the Leader or an Officer can change notices." };
+  }
+  return { alliance: joined.alliance };
+}
+
+/** Leader or Officer. Newest first, capped. Does not change roles. */
+export function pinAllianceNotice(
+  universe: UniverseState,
+  playerId: string,
+  rawBody: string,
+  now = Date.now(),
+): AllianceActionResult {
+  ensureUniverseShape(universe);
+  const gate = requireNoticeEditor(universe, playerId);
+  if ("error" in gate) return { ok: false, error: gate.error };
+  const cleaned = sanitizeAllianceNotice(rawBody);
+  if (!cleaned.ok) return cleaned;
+  const alliance = gate.alliance;
+  const notices = alliance.notices ?? [];
+  if (notices.length >= ALLIANCE_NOTICE_CAP) {
+    return {
+      ok: false,
+      error: `The notice board holds ${ALLIANCE_NOTICE_CAP} notices. Delete one first.`,
+    };
+  }
+  alliance.notices = [freshNotice(playerId, cleaned.body, now), ...notices];
+  alliancesMap(universe)[alliance.id] = alliance;
+  return { ok: true };
+}
+
+/** Leader or Officer. */
+export function editAllianceNotice(
+  universe: UniverseState,
+  playerId: string,
+  noticeId: string,
+  rawBody: string,
+  now = Date.now(),
+): AllianceActionResult {
+  ensureUniverseShape(universe);
+  const gate = requireNoticeEditor(universe, playerId);
+  if ("error" in gate) return { ok: false, error: gate.error };
+  const cleaned = sanitizeAllianceNotice(rawBody);
+  if (!cleaned.ok) return cleaned;
+  const alliance = gate.alliance;
+  const notices = alliance.notices ?? [];
+  const index = notices.findIndex((notice) => notice.id === noticeId);
+  if (index < 0) return { ok: false, error: "Notice not found." };
+  const current = notices[index]!;
+  const next = notices.slice();
+  next[index] = { ...current, body: cleaned.body, updatedAt: now };
+  alliance.notices = next;
+  alliancesMap(universe)[alliance.id] = alliance;
+  return { ok: true };
+}
+
+/** Leader or Officer. */
+export function deleteAllianceNotice(
+  universe: UniverseState,
+  playerId: string,
+  noticeId: string,
+): AllianceActionResult {
+  ensureUniverseShape(universe);
+  const gate = requireNoticeEditor(universe, playerId);
+  if ("error" in gate) return { ok: false, error: gate.error };
+  const alliance = gate.alliance;
+  const notices = alliance.notices ?? [];
+  if (!notices.some((notice) => notice.id === noticeId)) {
+    return { ok: false, error: "Notice not found." };
+  }
+  const next = notices.filter((notice) => notice.id !== noticeId);
+  if (next.length === 0) delete alliance.notices;
+  else alliance.notices = next;
+  alliancesMap(universe)[alliance.id] = alliance;
+  return { ok: true };
+}
+
+/**
+ * Leader only. Empty text clears the label.
+ * The member's role is left unchanged.
+ */
+export function setAllianceMemberTitle(
+  universe: UniverseState,
+  playerId: string,
+  targetPlayerId: string,
+  rawTitle: string,
+): AllianceActionResult {
+  ensureUniverseShape(universe);
+  const joined = memberAlliance(universe, playerId);
+  if ("error" in joined) return { ok: false, error: joined.error };
+  if (joined.role !== "founder") {
+    return { ok: false, error: "Only the Leader can set a title." };
+  }
+  const cleaned = sanitizeAllianceTitle(rawTitle);
+  if (!cleaned.ok) return cleaned;
+  const alliance = joined.alliance;
+  const target = alliance.members[targetPlayerId];
+  if (!target) return { ok: false, error: "That player is not in your alliance." };
+  if (cleaned.title) target.title = cleaned.title;
+  else delete target.title;
+  alliance.members[targetPlayerId] = target;
+  alliancesMap(universe)[alliance.id] = alliance;
+  return { ok: true };
 }
 
 function normalizeRecruitingText(raw: string, singleLine: boolean): string {
@@ -613,6 +745,7 @@ export function allianceViewFor(
         role: m.role,
         joinedAt: m.joinedAt,
         pointsHint: p ? playerPointsHint(universe, p) : 0,
+        ...(m.title ? { title: m.title } : {}),
       };
     })
     .sort((a, b) => {

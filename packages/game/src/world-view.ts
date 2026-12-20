@@ -49,6 +49,7 @@ import type {
   HighscoreEntry,
   HighscoreRankPoint,
   PlanetArtFields,
+  PlayerState,
   PlayerView,
   PublicPlayer,
   UniverseState,
@@ -554,6 +555,17 @@ function emptyGalaxy(galaxy: number, system: number): GalaxyView {
   };
 }
 
+/** Friends and mail blocks stay on the save. They are not part of the 30s poll. */
+function playerForWire(player: PlayerState, wantMessages: boolean): PlayerState {
+  const wire: PlayerState = { ...player };
+  delete wire.friends;
+  delete wire.friendRequestsIn;
+  delete wire.friendRequestsOut;
+  delete wire.blockedCommanders;
+  if (!wantMessages) wire.eventLog = [];
+  return wire;
+}
+
 export function playerView(
   universe: UniverseState,
   playerId: string,
@@ -747,7 +759,7 @@ export function playerView(
       ? { metal: debrisField.metal, crystal: debrisField.crystal }
       : undefined;
   const shopCatalog = wantShop ? SHOP_CATALOG : {};
-  const wirePlayer = wantMessages ? player : { ...player, eventLog: [] };
+  const wirePlayer = playerForWire(player, wantMessages);
   const firstExpeditionCard = firstExpeditionCardFor(player, universe);
   const directory = wantAlliances ? allianceDirectory(universe) : [];
 

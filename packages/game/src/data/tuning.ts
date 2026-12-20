@@ -2586,6 +2586,17 @@ export const ALLIANCE_CHAT_RATE_PER_MIN = 20;
 export const COMMANDER_MAIL_MAX_CHARS = 500;
 export const COMMANDER_MAIL_MAX_PER_RECIPIENT = 100;
 export const COMMANDER_MAIL_RATE_PER_MIN = 20;
+/** Friends list on the player. Missing on older saves. Not on the 30s poll. */
+export const FRIENDS_CAP = 40;
+/** Pending friend requests, incoming and outgoing counted separately. */
+export const FRIEND_REQUEST_CAP = 20;
+/** Commanders this player will not accept mail from. */
+export const BLOCKED_COMMANDERS_CAP = 40;
+/** Pinned alliance notices. Leader and Officers edit them. */
+export const ALLIANCE_NOTICE_CAP = 5;
+export const ALLIANCE_NOTICE_MAX_CHARS = 280;
+/** Cosmetic roster label. Does not change Leader / Officer / Member. */
+export const ALLIANCE_TITLE_MAX_CHARS = 24;
 export const ALLIANCE_INTEL_MAX_REPORTS = 50;
 export const ALLIANCE_MARKERS_MAX = 30;
 /** Galaxy marker lifetime. Lazy purge on read — no cron. */

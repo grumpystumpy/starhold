@@ -113,6 +113,10 @@ export {
   setAllianceRecruiting,
   setAllianceClass,
   setAllianceRole,
+  pinAllianceNotice,
+  editAllianceNotice,
+  deleteAllianceNotice,
+  setAllianceMemberTitle,
   donateToAlliance,
   allianceDonationBlock,
   buyAllianceResearch,
@@ -230,6 +234,29 @@ export {
   stampPlayerActivity,
 } from "./player-activity.js";
 export type { InactivityMark } from "./player-activity.js";
+export {
+  acceptFriend,
+  allianceNoticeCap,
+  blockCommanderByName,
+  cancelFriendRequest,
+  declineFriend,
+  friendsSnapshot,
+  mailBlockError,
+  removeFriend,
+  requestFriend,
+  sanitizeAllianceNotice,
+  sanitizeAllianceTitle,
+  setCommanderBlocked,
+  socialPlayerIds,
+} from "./social.js";
+export type {
+  BlockedCommanderCard,
+  FriendActivity,
+  FriendCard,
+  FriendRequestCard,
+  FriendsSnapshot,
+  SocialResult,
+} from "./social.js";
 export { HIGHSCORE_RANK_HISTORY_DAYS } from "./data/tuning.js";
 export { ensureSystemVisited } from "./world-seed.js";
 export {

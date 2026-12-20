@@ -579,9 +579,16 @@ input[type="text"].galaxy-favorite-label {
   gap: 0.4rem;
 }
 
-.rival-actions button {
+.rival-actions button,
+.friend-actions button {
   min-height: 44px;
   min-width: 44px;
+}
+
+.friend-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
 }
 
 .rival-revenge {

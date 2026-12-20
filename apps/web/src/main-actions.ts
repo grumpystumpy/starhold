@@ -53,6 +53,7 @@ export {
   doGalaxyFleetPreset,
   doGalaxyHarvest,
   doGalaxySpy,
+  doFriendTransport,
   doRivalFleetAction,
   doSpyAgain,
   doDismissFleetSave,
@@ -114,6 +115,10 @@ export {
   doSetAllianceRecruiting,
   ensureAllianceRecruitingDirectory,
   doSetAllianceClass,
+  doDeleteAllianceNotice,
+  doEditAllianceNotice,
+  doPinAllianceNotice,
+  doSetAllianceMemberTitle,
   doSetAllianceRole,
   doDonateAlliance,
   doBuyAllianceResearch,
@@ -131,6 +136,16 @@ export {
   doMarkEventsRead,
   doSendCommanderMail,
 } from "./main-actions-events.js";
+export {
+  doAcceptFriend,
+  doCancelFriendRequest,
+  doDeclineFriend,
+  doRemoveFriend,
+  doRequestFriend,
+  doSetCommanderBlock,
+  ensureBlockedCommanders,
+  loadFriendsList,
+} from "./main-actions-social-pack.js";
 export {
   doClaimSeason,
   doSetSeasonSkin,
