@@ -177,6 +177,18 @@ export function ensureUniverseShape(universe: UniverseState): void {
     if (!Array.isArray(alliance.chat)) alliance.chat = [];
     if (!Array.isArray(alliance.intel)) alliance.intel = [];
     if (!Array.isArray(alliance.markers)) alliance.markers = [];
+    const challenge = alliance.weeklyChallenge;
+    if (challenge) {
+      if (!challenge.contributions || typeof challenge.contributions !== "object") {
+        challenge.contributions = {};
+      }
+      if (!challenge.claimedBy || typeof challenge.claimedBy !== "object") {
+        challenge.claimedBy = {};
+      }
+      if (!Number.isFinite(challenge.progress) || challenge.progress < 0) {
+        challenge.progress = 0;
+      }
+    }
   }
   if (!universe.seasons) universe.seasons = {};
   if (!universe.fleetSpeed) universe.fleetSpeed = universe.speed || 1;
@@ -226,6 +238,16 @@ export function ensureUniverseShape(universe: UniverseState): void {
     if (player.xp == null || player.xp < 0) player.xp = 0;
     if (player.xpTotal == null || player.xpTotal < 0) player.xpTotal = 0;
     if (player.allianceId === undefined) player.allianceId = null;
+    const bounty = player.bountyBoard;
+    if (bounty) {
+      if (!Array.isArray(bounty.slots)) bounty.slots = [];
+      if (!bounty.completed || typeof bounty.completed !== "object") {
+        bounty.completed = {};
+      }
+      if (!bounty.claimed || typeof bounty.claimed !== "object") {
+        bounty.claimed = {};
+      }
+    }
     ensureEventLog(player);
     ensurePlayerFleetPresets(player);
   }

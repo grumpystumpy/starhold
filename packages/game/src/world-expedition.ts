@@ -110,6 +110,7 @@ export function expeditionPlayerEncounterRoll(
 }
 
 import { noteAchievementCount } from "./world-achievements.js";
+import { noteAllianceChallenge } from "./world-alliance-challenge.js";
 import { noteGoalMetric } from "./world-goals.js";
 import { noteOnboardingRecon } from "./world-onboarding.js";
 import { addDebris } from "./world-tick.js";
@@ -741,6 +742,7 @@ export function resolveExpeditionArrival(
     // `now` is the lazy catch-up clock, so offline flights credit the open period.
     noteGoalMetric(owner, "expedition", 1, now);
     noteAchievementCount(owner, "expeditions", 1);
+    noteAllianceChallenge(universe, owner.id, "expeditions", 1, now);
     noteOnboardingRecon(owner);
     universe.players[owner.id] = owner;
   }

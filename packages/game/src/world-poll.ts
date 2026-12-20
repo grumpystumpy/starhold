@@ -6,6 +6,7 @@ import type {
   StatePollSection,
   UniverseState,
 } from "./types.js";
+import { bountyPollStamp } from "./world-bounty.js";
 import { advancePlanetNow } from "./world-arrival.js";
 import { getDebris } from "./world-tick.js";
 
@@ -147,6 +148,7 @@ export function playerPollRevision(
 
   const { eventLog, ...playerRest } = player;
   mixStr(JSON.stringify(playerRest));
+  mixStr(bountyPollStamp(universe, player, now));
   for (const entry of eventLog ?? []) {
     mixStr(entry.id);
     mix(entry.createdAt);
@@ -231,6 +233,15 @@ export function playerPollRevision(
       mixStr(last?.id ?? "");
       mix(last?.createdAt ?? 0);
       mix((alliance.pendingRequests ?? []).length);
+      const challenge = alliance.weeklyChallenge;
+      if (challenge) {
+        mixStr(challenge.weekKey);
+        mixStr(challenge.kind);
+        mix(Math.floor(challenge.progress));
+        mix(Math.floor(challenge.target));
+        mix(Math.floor(challenge.contributions?.[playerId] ?? 0));
+        mix(Object.keys(challenge.claimedBy ?? {}).length);
+      }
       for (const stamp of alliance.intel ?? []) {
         mixStr(stamp.id);
         mix(stamp.createdAt);

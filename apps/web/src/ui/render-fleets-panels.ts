@@ -720,6 +720,66 @@ function quickExpeditionPickerHtml(view: PlayerView, busy: boolean): string {
     </div>`;
 }
 
+function bountyRewardText(reward: {
+  starshards: number;
+  metal: number;
+  crystal: number;
+  deuterium: number;
+}): string {
+  const parts: string[] = [];
+  if (reward.starshards > 0) parts.push(`${fmt(reward.starshards)} Starshards`);
+  if (reward.metal > 0) parts.push(`${fmt(reward.metal)} metal`);
+  if (reward.crystal > 0) parts.push(`${fmt(reward.crystal)} crystal`);
+  if (reward.deuterium > 0) parts.push(`${fmt(reward.deuterium)} deuterium`);
+  return parts.join(" · ") || "none";
+}
+
+/**
+ * Daily board sits under the system map so the phone's first screen stays
+ * the galaxy nav and slots. A chip above the map jumps here.
+ */
+function bountyBoardHtml(view: PlayerView, busy: boolean): string {
+  const board = view.bountyBoard;
+  if (!board) return "";
+  const rows =
+    board.slots.length === 0
+      ? `<p class="hint" data-testid="bounty-empty">No pirate or alien bases near your active planet today.</p>`
+      : `<ul class="bounty-list" data-testid="bounty-list">${board.slots
+          .map((slot) => {
+            const coords = `${slot.coords.galaxy}:${slot.coords.system}:${slot.coords.slot}`;
+            const attack =
+              slot.status === "open"
+                ? slot.kind === "pirate"
+                  ? `<button type="button" class="tap-44" data-galaxy-attack-pirates="${coords}" data-galaxy-pirate-base="${escapeAttr(slot.baseId)}" data-testid="bounty-attack-${slot.slot}" ${busy ? "disabled" : ""}>Attack</button>`
+                  : `<button type="button" class="tap-44" data-galaxy-attack-aliens="${coords}" data-galaxy-alien-base="${escapeAttr(slot.baseId)}" data-testid="bounty-attack-${slot.slot}" ${busy ? "disabled" : ""}>Attack</button>`
+                : "";
+            const claimLabel = slot.claimed
+              ? "Claimed"
+              : slot.status === "lost"
+                ? "Lost"
+                : "Claim";
+            return `<li class="bounty-row" data-testid="bounty-slot-${slot.slot}">
+              <span class="bounty-threat" data-threat="${slot.threat}" data-testid="bounty-threat-${slot.slot}">${escapeHtml(slot.threat)}</span>
+              <span class="bounty-copy">
+                <strong>${escapeHtml(slot.name)}</strong>
+                <span class="hint">${slot.kind === "alien" ? "Alien" : "Pirate"} · ${escapeHtml(coords)} · Lv ${fmt(slot.tier)}</span>
+                <span class="hint" data-testid="bounty-reward-${slot.slot}">${escapeHtml(bountyRewardText(slot.bonus))}</span>
+              </span>
+              <span class="bounty-actions">
+                <button type="button" class="tap-44" data-bounty-jump="${slot.coords.galaxy}:${slot.coords.system}" data-testid="bounty-jump-${slot.slot}" ${busy ? "disabled" : ""}>Jump</button>
+                ${attack}
+                <button type="button" class="tap-44" data-claim-bounty="${slot.slot}" data-testid="bounty-claim-${slot.slot}" ${!busy && slot.canClaim ? "" : "disabled"}>${claimLabel}</button>
+              </span>
+            </li>`;
+          })
+          .join("")}</ul>`;
+  return `<section class="bounty-board" id="bounty-board" data-testid="bounty-board">
+    <h3 class="subhead">Pirate Bounty Board</h3>
+    <p class="hint" data-testid="bounty-reset" data-local-until="${board.resetsAt}">Resets at the next 00:00 UTC</p>
+    ${rows}
+  </section>`;
+}
+
 export function galaxyPanel(
   view: PlayerView,
   busy: boolean,
@@ -993,6 +1053,7 @@ export function galaxyPanel(
           <span class="chip chip-debris">${fmt(debrisCount)} Debris</span>
           <span class="chip chip-pirate${galaxy.pirateBase ? " is-active" : ""}">${galaxy.pirateBase ? "Pirate Base" : "Clear Sector"}</span>
           <span class="chip chip-alien${galaxy.alienBase ? " is-active" : ""}">${galaxy.alienBase ? "Alien Threat" : "No Aliens"}</span>
+          ${view.bountyBoard ? `<a class="chip chip-bounty" href="#bounty-board" data-testid="bounty-board-link">Bounties</a>` : ""}
           ${scanner.mark}
         </div>
         ${scanner.hint}
@@ -1145,6 +1206,7 @@ export function galaxyPanel(
           ${alien}
         </div>
       </div>
+      ${bountyBoardHtml(view, busy)}
       <p class="hint">Use Fleet → Colonize / Harvest / Expedition with coords from this view.</p>
     </section>
   `;

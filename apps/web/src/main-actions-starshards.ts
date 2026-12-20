@@ -12,6 +12,8 @@ import {
   chooseClass,
   claimDaily,
   claimGoalReward,
+  claimAllianceChallengeReward,
+  claimBountyReward,
   claimOnboarding,
   dismissMidgameBriefing,
   dismissOnboarding,
@@ -101,6 +103,50 @@ export async function doClaimGoal(goalId: string): Promise<void> {
       failureFallback: "Goal claim failed.",
       applied: (view) => view.player.goals?.claimed.includes(goalId) ?? false,
       successNotice: () => `Claimed ${title}.`,
+    });
+  } finally {
+    session.busy = false;
+    schedulePaint();
+  }
+}
+
+export async function doClaimAllianceChallenge(): Promise<void> {
+  if (!session.view || session.busy) return;
+  session.busy = true;
+  clearFlash();
+  schedulePaint();
+  try {
+    session.view = await claimAllianceChallengeReward(session.view.player.id);
+    setFlash("notice", "Weekly alliance challenge claimed.");
+  } catch (err) {
+    await settleMutation({
+      err,
+      failureFallback: "Alliance challenge claim failed.",
+      applied: (view) => view.alliance?.weeklyChallenge?.claimed === true,
+      successNotice: () => "Weekly alliance challenge claimed.",
+    });
+  } finally {
+    session.busy = false;
+    schedulePaint();
+  }
+}
+
+export async function doClaimBounty(slot: number): Promise<void> {
+  if (!session.view || session.busy) return;
+  session.busy = true;
+  clearFlash();
+  schedulePaint();
+  try {
+    session.view = await claimBountyReward(session.view.player.id, slot);
+    setFlash("notice", "Bounty bonus claimed.");
+  } catch (err) {
+    await settleMutation({
+      err,
+      failureFallback: "Bounty claim failed.",
+      applied: (view) =>
+        view.bountyBoard?.slots.some((row) => row.slot === slot && row.claimed) ??
+        false,
+      successNotice: () => "Bounty bonus claimed.",
     });
   } finally {
     session.busy = false;

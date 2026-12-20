@@ -89,6 +89,7 @@ import {
 } from "./world-achievements.js";
 import { onboardingViewFor } from "./world-onboarding.js";
 import { nextUnlockFor } from "./next-goal.js";
+import { bountyBoardView } from "./world-bounty.js";
 import {
   firstExpeditionCardFor,
   playerHasResolvedExpedition,
@@ -874,6 +875,7 @@ export function playerView(
     allianceDirectory: directory,
     openAcsGroups: listOpenAcsForAlliance(universe, player.allianceId),
     goals: goalsView(player, now),
+    bountyBoard: bountyBoardView(universe, player, now),
     achievements: achievementsView(universe, player, now, achievementCtx),
     onboarding: onboardingViewFor(universe, player),
     hasResolvedExpedition: playerHasResolvedExpedition(player, universe),

@@ -3336,3 +3336,90 @@ code {
     offset-path: none;
   }
 }
+
+.alliance-challenge,
+.bounty-board {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.alliance-challenge .goal-meter,
+.bounty-board .goal-meter {
+  max-width: 100%;
+}
+
+.bounty-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.bounty-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.bounty-copy {
+  flex: 1 1 10rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.bounty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.bounty-threat {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+}
+
+.bounty-threat[data-threat="low"] {
+  color: var(--accent);
+}
+
+.bounty-threat[data-threat="medium"] {
+  color: var(--warn, #e0a45a);
+}
+
+.bounty-threat[data-threat="high"] {
+  color: var(--danger, #e07070);
+}
+
+.alliance-challenge button.tap-44,
+.bounty-board button.tap-44,
+.chip-bounty {
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+
+.chip-bounty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+

@@ -493,6 +493,102 @@ export interface AllianceGalaxyMarker {
   expiresAt: number;
 }
 
+export type AllianceChallengeKind =
+  | "pirateBases"
+  | "expeditions"
+  | "alienBases"
+  | "debris";
+
+/** Resources plus Starshards. Used by weekly alliance challenges and daily bounties. */
+export interface LoopReward {
+  starshards: number;
+  metal: number;
+  crystal: number;
+  deuterium: number;
+}
+
+/**
+ * Shared weekly alliance goal. Missing on older saves.
+ * Replaced when `weekKey` is not the open ISO week.
+ */
+export interface AllianceWeeklyChallenge {
+  weekKey: string;
+  kind: AllianceChallengeKind;
+  /** Frozen when the week opens. */
+  target: number;
+  progress: number;
+  contributions: Record<string, number>;
+  /** playerId → claim time. Kept if the member leaves and rejoins. */
+  claimedBy?: Record<string, number>;
+  /** Member count used to freeze `target`. */
+  memberCountAtOpen?: number;
+}
+
+export interface AllianceChallengeContributionView {
+  playerId: string;
+  name: string;
+  amount: number;
+  /** False when they contributed and then left. */
+  member: boolean;
+}
+
+export interface AllianceChallengeView {
+  weekKey: string;
+  kind: AllianceChallengeKind;
+  title: string;
+  detail: string;
+  progress: number;
+  target: number;
+  /** Next Monday 00:00 UTC. */
+  resetsAt: number;
+  contributions: AllianceChallengeContributionView[];
+  myContribution: number;
+  complete: boolean;
+  claimed: boolean;
+  canClaim: boolean;
+  reward: LoopReward;
+}
+
+export type BountyThreat = "low" | "medium" | "high";
+
+/** One daily bounty target stored on the player. */
+export interface BountySlotState {
+  slot: number;
+  kind: "pirate" | "alien";
+  baseId: string;
+  name: string;
+  coords: Coordinates;
+  tier: number;
+  threat: BountyThreat;
+  bonus: LoopReward;
+}
+
+/**
+ * Daily pirate/alien bounty board. Missing on older saves.
+ * A new UTC `dayKey` replaces the slots.
+ */
+export interface PlayerBountyBoard {
+  dayKey: string;
+  slots: BountySlotState[];
+  /** Slot index → time this commander cleared that base. */
+  completed?: Record<string, number>;
+  /** Slot index → time the bonus was paid. */
+  claimed?: Record<string, number>;
+}
+
+export interface BountySlotView extends BountySlotState {
+  status: "open" | "cleared" | "lost";
+  claimed: boolean;
+  canClaim: boolean;
+}
+
+export interface BountyBoardView {
+  dayKey: string;
+  /** Next 00:00 UTC. */
+  resetsAt: number;
+  slots: BountySlotView[];
+}
+
 /** Fleet deep-link when Joint Strike helpers are present in this build. */
 export interface AcsPrefill {
   coords: Coordinates;
@@ -562,6 +658,11 @@ export interface AllianceRecord {
    * Missing means the alliance may still designate one.
    */
   warCapitalVacated?: boolean;
+  /**
+   * Shared weekly team challenge. Missing on older saves.
+   * Stamped on the next alliance read for the open ISO week.
+   */
+  weeklyChallenge?: AllianceWeeklyChallenge;
 }
 
 export interface AllianceMemberView {
@@ -613,6 +714,11 @@ export interface AllianceView {
   warCapital?: AllianceWarCapitalView;
   /** Newest finished wars first. */
   pastWars?: AlliancePastWar[];
+  /**
+   * This ISO week's shared challenge. Filled by allianceViewFor.
+   * Older responses may omit it.
+   */
+  weeklyChallenge?: AllianceChallengeView;
 }
 
 export interface AllianceRelationView {
@@ -892,6 +998,17 @@ export interface PlayerState {
    * Lives on the player inside the universe document (no extra KV keys).
    */
   goals?: PlayerGoalState;
+  /**
+   * ISO week (`YYYY-Www`) of the alliance challenge this commander already
+   * claimed. Missing on older saves. Blocks a second claim in another
+   * alliance during the same week, including after leave and rejoin.
+   */
+  allianceChallengeClaimedWeek?: string;
+  /**
+   * Daily bounty targets near the active planet. Missing on older saves.
+   * Regenerated when `dayKey` is not today's UTC day.
+   */
+  bountyBoard?: PlayerBountyBoard;
   /**
    * One-time commander tutorial. Missing on older saves.
    * Steps are evaluated live; this object only stores claims and dismiss.
@@ -1573,6 +1690,11 @@ export interface PlayerView {
   openAcsGroups: AcsGroup[];
   /** Daily and weekly goals for the current UTC periods. */
   goals: GoalView[];
+  /**
+   * Daily pirate and alien bounty board. Filled by playerView.
+   * Older responses may omit it.
+   */
+  bountyBoard?: BountyBoardView;
   /**
    * One-time achievements. Filled by playerView. Older responses may omit it.
    */

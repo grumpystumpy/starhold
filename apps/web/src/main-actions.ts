@@ -64,6 +64,8 @@ export {
 export {
   doClaimDaily,
   doClaimGoal,
+  doClaimAllianceChallenge,
+  doClaimBounty,
   doClaimOnboarding,
   doDismissMidgameBriefing,
   doDismissOnboarding,
