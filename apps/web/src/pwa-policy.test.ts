@@ -360,6 +360,48 @@ describe("B7-87 service worker push", () => {
     assert.equal(shown.some((row) => row.body === "Open Starhold"), false);
   });
 
+  it("shows each queued alert once and a later tickle only shows a new key", async () => {
+    const observed: number[] = [];
+    for (const count of [1, 2, 3]) {
+      const alerts = [];
+      for (let i = 0; i < count; i += 1) {
+        alerts.push({ title: `Alert ${i}`, body: "once", dedupeKey: `once-${count}-${i}` });
+      }
+      const shown: string[] = [];
+      const deps = {
+        fetchImpl: async () => ({ ok: true, json: async () => ({ alerts }) }),
+        showNotification: async (title: string) => {
+          shown.push(title);
+        },
+      };
+      await onPush({}, deps);
+      assert.equal(shown.length, count);
+      await onPush({}, deps);
+      assert.equal(shown.length, count);
+      observed.push(shown.length);
+    }
+    assert.deepEqual(observed, [1, 2, 3]);
+    const shown: string[] = [];
+    const first = [
+      { title: "A", body: "1", dedupeKey: "once-later-a" },
+      { title: "B", body: "2", dedupeKey: "once-later-b" },
+      { title: "C", body: "3", dedupeKey: "once-later-c" },
+    ];
+    const notify = async (title: string) => {
+      shown.push(title);
+    };
+    await onPush({}, { fetchImpl: async () => ({ ok: true, json: async () => ({ alerts: first }) }), showNotification: notify });
+    await onPush({}, { fetchImpl: async () => ({ ok: true, json: async () => ({ alerts: first }) }), showNotification: notify });
+    await onPush({}, {
+      fetchImpl: async () => ({
+        ok: true,
+        json: async () => ({ alerts: [...first, { title: "D", body: "4", dedupeKey: "once-later-d" }] }),
+      }),
+      showNotification: notify,
+    });
+    assert.deepEqual(shown, ["A", "B", "C", "D"]);
+  });
+
   it("B7-87 focuses an open window or opens /", async () => {
     let focused = 0;
     let opened = "";

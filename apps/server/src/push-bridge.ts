@@ -1,7 +1,8 @@
 import { pushIntentsBetween, pushSnap, type PushSnap } from "@starhold/game";
 import type { UniverseState } from "@starhold/game";
+import type { D1Like } from "./d1-store.js";
 import { currentScope } from "./request-context.js";
-import { deliverPushIntents, scheduleBackground } from "./push-deliver.js";
+import { deliverPushIntents, drainDueTickles, scheduleBackground } from "./push-deliver.js";
 
 const baselines = new WeakMap<UniverseState, PushSnap>();
 
@@ -21,4 +22,9 @@ export function commitPush(universe: UniverseState, now = Date.now()): void {
   const intents = pushIntentsBetween(universe, before, now);
   const db = currentScope()?.db;
   scheduleBackground(deliverPushIntents(intents, { db, now }));
+}
+
+/** Cron pass that did not save. No-op without keys or without a due row. */
+export function drainPush(db: D1Like | undefined): void {
+  scheduleBackground(drainDueTickles({ db }));
 }

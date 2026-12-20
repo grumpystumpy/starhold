@@ -5117,5 +5117,7 @@ describe("B7-87 row push hook", () => {
     assert.equal(commitAt > saveAt, true);
     assert.match(source.slice(unchanged, unchanged + 280), /dropPush\(loaded\.universe\)/);
     assert.match(source, /commitPush\(played\.loaded\.universe\)/);
+    const idle = source.indexOf("dropPush(played.loaded.universe)");
+    assert.match(source.slice(idle, idle + 220), /drainPush\(db\)/);
   });
 });

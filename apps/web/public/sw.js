@@ -95,6 +95,69 @@ async function networkFirst(request, origin) {
 
 export { networkFirst };
 
+const SHOWN_DB = "starhold-push-shown";
+const SHOWN_STORE = "keys";
+const SHOWN_KEEP_MS = 8 * 24 * 60 * 60 * 1000;
+const shownMemory = new Set();
+
+function idbRequest(request) {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function openShownDb() {
+  if (typeof indexedDB === "undefined") return Promise.resolve(null);
+  return new Promise((resolve) => {
+    let request;
+    try {
+      request = indexedDB.open(SHOWN_DB, 1);
+    } catch {
+      resolve(null);
+      return;
+    }
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(SHOWN_STORE)) db.createObjectStore(SHOWN_STORE);
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => resolve(null);
+  });
+}
+
+async function persistedShown(key) {
+  try {
+    const db = await openShownDb();
+    if (!db) return false;
+    const exp = await idbRequest(db.transaction(SHOWN_STORE).objectStore(SHOWN_STORE).get(key));
+    return typeof exp === "number" && exp > Date.now();
+  } catch {
+    return false;
+  }
+}
+
+async function persistShown(key) {
+  try {
+    const db = await openShownDb();
+    if (!db) return;
+    await idbRequest(
+      db.transaction(SHOWN_STORE, "readwrite").objectStore(SHOWN_STORE).put(Date.now() + SHOWN_KEEP_MS, key),
+    );
+  } catch {
+    /* this worker still remembers the key */
+  }
+}
+
+async function claimPushShown(key, shown) {
+  if (shown && typeof shown.claim === "function") return shown.claim(key);
+  if (shownMemory.has(key)) return false;
+  shownMemory.add(key);
+  if (await persistedShown(key)) return false;
+  await persistShown(key);
+  return true;
+}
+
 async function cacheFirst(request) {
   const cache = await caches.open(CACHE_NAME);
   const cached = await cache.match(request);
@@ -117,15 +180,23 @@ export async function onPush(event, deps = {}) {
   } catch {
     alerts = [];
   }
-  if (alerts.length === 0) {
-    alerts = [{ title: "Starhold", body: "Open Starhold", dedupeKey: "starhold" }];
-  }
   const notify =
     deps.showNotification ??
     (registration && typeof registration.showNotification === "function"
       ? registration.showNotification.bind(registration)
       : null);
   if (!notify) return;
+  if (alerts.length === 0) {
+    alerts = [{ title: "Starhold", body: "Open Starhold", dedupeKey: "starhold" }];
+  } else {
+    const fresh = [];
+    for (const alert of alerts) {
+      const key = String((alert && alert.dedupeKey) || "");
+      if (!key || (await claimPushShown(key, deps.shown))) fresh.push(alert);
+    }
+    alerts = fresh;
+  }
+  if (alerts.length === 0) return;
   await Promise.all(
     alerts.map((alert) =>
       notify(alert.title || "Starhold", {
