@@ -88,11 +88,18 @@ import {
   evaluatePlayerAchievements,
 } from "./world-achievements.js";
 import { onboardingViewFor } from "./world-onboarding.js";
-import { playerHasResolvedExpedition } from "./world-expedition.js";
+import { nextUnlockFor } from "./next-goal.js";
+import { bountyBoardView } from "./world-bounty.js";
+import {
+  firstExpeditionCardFor,
+  playerHasResolvedExpedition,
+} from "./world-expedition.js";
 import { inactivityMark } from "./player-activity.js";
 import { whatsNewViewFor } from "./release-notes.js";
 import { pirateBossSummary } from "./world-pirate-boss.js";
 import { galaxyEventView } from "./world-galaxy-events.js";
+import { galaxyNewsView } from "./galaxy-news.js";
+import { rivalLedgerView } from "./rivals.js";
 import { occupationForPlanet } from "./world-occupation.js";
 import { empireDriftBeaconCount, empireRelicResearchTimeFactor, playerKnowsMini } from "./world-mini.js";
 import { seasonLeaderboardView } from "./world-seasons.js";
@@ -730,8 +737,14 @@ export function playerView(
       remainingMs: Math.max(0, b.expiresAt - now),
     }));
 
+  const debrisField = getDebris(universe, planet.coords);
+  const orbitalDebris =
+    debrisField && (debrisField.metal > 0 || debrisField.crystal > 0)
+      ? { metal: debrisField.metal, crystal: debrisField.crystal }
+      : undefined;
   const shopCatalog = wantShop ? SHOP_CATALOG : {};
   const wirePlayer = wantMessages ? player : { ...player, eventLog: [] };
+  const firstExpeditionCard = firstExpeditionCardFor(player, universe);
   const directory = wantAlliances ? allianceDirectory(universe) : [];
 
   const seasonView = seasonLeaderboardView(universe, player, now);
@@ -746,6 +759,7 @@ export function playerView(
     },
     player: wirePlayer,
     planet,
+    ...(orbitalDebris ? { orbitalDebris } : {}),
     planetArt,
     ownedPlanets: player.planetIds
       .map((id) => {
@@ -861,9 +875,12 @@ export function playerView(
     allianceDirectory: directory,
     openAcsGroups: listOpenAcsForAlliance(universe, player.allianceId),
     goals: goalsView(player, now),
+    bountyBoard: bountyBoardView(universe, player, now),
     achievements: achievementsView(universe, player, now, achievementCtx),
     onboarding: onboardingViewFor(universe, player),
     hasResolvedExpedition: playerHasResolvedExpedition(player, universe),
+    nextUnlock: nextUnlockFor(universe, player),
+    ...(firstExpeditionCard ? { firstExpeditionCard } : {}),
     whatsNew: whatsNewViewFor(player),
     presetUnlockPlanets: player.planetIds
       .map((id) => universe.planets[id])
@@ -875,6 +892,10 @@ export function playerView(
     seasonLeaderboard: seasonView,
     pirateBoss: bossView,
     galaxyEvent: galaxyEventView(universe, now),
+    ...(wantMessages ? { rivals: rivalLedgerView(player) } : {}),
+    ...(wantMessages || wantGalaxy
+      ? { galaxyNews: galaxyNewsView(universe) }
+      : {}),
     activeItemBuffs,
     shopCatalog,
     ...(universe.seedCursor && !universe.seedCursor.done

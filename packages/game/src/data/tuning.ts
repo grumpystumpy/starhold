@@ -1693,6 +1693,23 @@ export const ALIEN_STARSHARD_REWARD_MULT = 0.02;
 export const EXPEDITION_STARSHARD_REWARD_MULT = 0.05;
 
 /**
+ * Scripted derelict for a commander's first resolved expedition.
+ * Flat amounts. Class, relic, and alliance yield do not scale them,
+ * so the story card stays exact.
+ */
+export const FIRST_EXPEDITION_CARGO = {
+  metal: 2_000,
+  crystal: 1_200,
+  deuterium: 400,
+} as const;
+
+/** Starter hulls that power up with the derelict. */
+export const FIRST_EXPEDITION_SHIPS: Partial<Record<ShipId, number>> = {
+  scout: 2,
+  hauler: 1,
+};
+
+/**
  * Soft cap for NPC raid detachment vs small empires:
  * raid power ≤ defenderPower × factor + floor.
  */
@@ -2535,6 +2552,26 @@ export const ACHIEVEMENTS: readonly AchievementTuning[] = [
 
 /** Per-player ring buffer for synthetic empire alerts (builds, returns, raids, minis). */
 export const EVENT_LOG_MAX = 100;
+/**
+ * Head-to-head PvP rivals stored on each commander, newest encounter first.
+ * Keeps the player row small.
+ */
+export const RIVALS_CAP = 16;
+/** Public galaxy headlines on the universe document, newest first. */
+export const GALAXY_NEWS_CAP = 40;
+/**
+ * A player-versus-player fight is public news when ships and defenses
+ * destroyed reach this metal+crystal+deuterium cost.
+ * Micah: raise this if ordinary raids are crowding the feed.
+ */
+export const GALAXY_NEWS_MAJOR_BATTLE_VALUE = 1_000_000;
+/**
+ * Or when that fight's metal + crystal debris reaches one moon-chance
+ * percent (the same 250,000 as `MOON_DEBRIS_PER_PERCENT`). Deuterium debris
+ * does not count. Micah can split this from the moon formula if he wants
+ * news earlier or later than a 1% moon chance.
+ */
+export const GALAXY_NEWS_MAJOR_BATTLE_DEBRIS = 250_000;
 /** Same-galaxy system distance that counts as “nearby” for mini-planet sightings. */
 export const EVENT_LOG_MINI_NEARBY_SYSTEM_RADIUS = 5;
 /** Show an unread count on the Messages nav item. */

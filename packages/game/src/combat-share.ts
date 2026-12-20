@@ -15,6 +15,8 @@ import type {
   PublicCombatReport,
   UniverseState,
 } from "./types.js";
+import { noteMajorBattle } from "./galaxy-news.js";
+import { recordPvpRivals } from "./rivals.js";
 import { noteAchievementCount } from "./world-achievements.js";
 import { scoreActiveWarCombat } from "./world-alliance-war.js";
 
@@ -212,6 +214,13 @@ export function recordCombatReport(
       destroyed: side.destroyed,
       won: side.won,
     })),
+  );
+  recordPvpRivals(universe, report, attackers);
+  noteMajorBattle(
+    universe,
+    report,
+    attackers,
+    combatReportDestroyedValue(report),
   );
 }
 

@@ -21,6 +21,7 @@ import {
   saveFleetPresetRequest,
   scanSystemRequest,
 } from "./api";
+import { parseFleetCoords } from "./galaxy-coords";
 import {
   browserQuickShipStorage,
   loadQuickExpeditionShipTypes,
@@ -87,6 +88,28 @@ function expeditionNotice(
     : `Sent ${fmt(launched)} ${noun} (Expedition preset).`;
 }
 
+const FIRST_LAUNCH_MS = 1_500;
+
+/** Lift-off banner for the commander's first expedition launch. */
+function celebrateFirstLaunch(
+  before: NonNullable<typeof session.view>,
+  after: NonNullable<typeof session.view>,
+): void {
+  if (before.player.firstExpeditionCompleted === true) return;
+  if (before.hasResolvedExpedition === true) return;
+  if (before.fleets.some((fleet) => fleet.mission === "expedition")) return;
+  const added = after.fleets.some(
+    (fleet) =>
+      fleet.mission === "expedition" &&
+      !before.fleets.some((prior) => prior.id === fleet.id),
+  );
+  if (!added) return;
+  session.firstLaunchUntil = Date.now() + FIRST_LAUNCH_MS;
+  window.setTimeout(() => {
+    if (Date.now() >= session.firstLaunchUntil) schedulePaint();
+  }, FIRST_LAUNCH_MS + 100);
+}
+
 function scanNotice(view: NonNullable<typeof session.view>, before: number): string {
   const launched = Math.max(
     0,
@@ -119,8 +142,10 @@ export async function doLaunchFleet(opts: {
   clearFlash();
   schedulePaint();
   captureGameEvent("fleet_send", { mission: opts.mission });
+  const beforeView = session.view;
   try {
     session.view = await launchFleetMission(session.view.player.id, opts);
+    if (opts.mission === "expedition") celebrateFirstLaunch(beforeView, session.view);
     setFlash("notice", fleetNotice(session.view, opts.mission));
     resetFleetComposer();
   } catch (err) {
@@ -174,6 +199,28 @@ export async function doGalaxySpy(coords: Coordinates): Promise<void> {
     ships: { probe: GALAXY_SPY_PROBES },
     targetCoords: coords,
   });
+}
+
+/** One-tap rival Spy or Attack. Prefills the fleet composer and does not launch. */
+export function doRivalFleetAction(
+  raw: string | null,
+  mission: "raid" | "espionage",
+): void {
+  if (!raw) return;
+  const parsed = parseFleetCoords(raw);
+  if ("error" in parsed) return;
+  switch (mission) {
+    case "raid":
+      doGalaxyFleetPreset(parsed, "raid");
+      return;
+    case "espionage":
+      doSpyAgain(parsed);
+      return;
+    default: {
+      const unexpected: never = mission;
+      throw new Error(unexpected);
+    }
+  }
 }
 
 /** Prefill a spy launch. The commander still presses Send. Never launches. */
@@ -474,6 +521,7 @@ export async function doLaunchMaxExpeditions(): Promise<void> {
   session.busy = true;
   clearFlash();
   schedulePaint();
+  const beforeView = session.view;
   try {
     const before = session.view.fleets.filter((f) => f.mission === "expedition")
       .length;
@@ -482,6 +530,7 @@ export async function doLaunchMaxExpeditions(): Promise<void> {
       system: session.view.galaxy.system,
       originPlanetId: session.view.planet.id,
     });
+    celebrateFirstLaunch(beforeView, session.view);
     setFlash("notice", expeditionNotice(session.view, before, false));
   } catch (err) {
     const before = session.view?.fleets.filter((f) => f.mission === "expedition").length ?? 0;
@@ -517,6 +566,7 @@ export async function doLaunchQuickExpeditions(): Promise<void> {
   session.busy = true;
   clearFlash();
   schedulePaint();
+  const beforeView = session.view;
   try {
     const before = session.view.fleets.filter((f) => f.mission === "expedition")
       .length;
@@ -526,6 +576,7 @@ export async function doLaunchQuickExpeditions(): Promise<void> {
       originPlanetId: session.view.planet.id,
       shipTypes,
     });
+    celebrateFirstLaunch(beforeView, session.view);
     setFlash("notice", expeditionNotice(session.view, before, true));
   } catch (err) {
     const before = session.view?.fleets.filter((f) => f.mission === "expedition").length ?? 0;

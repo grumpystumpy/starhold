@@ -1357,6 +1357,73 @@ describe("commander name suggestions", () => {
     assert.match(html, /value="CommanderA"/);
     setMessagesTab("inbox");
   });
+
+  it("opens a rivals tab without leaving the inbox markup on the other tabs", () => {
+    const view = baseView({
+      rivals: [
+        {
+          playerId: "p9",
+          name: "Rival",
+          wins: 1,
+          losses: 0,
+          lootTaken: { metal: 1, crystal: 0, deuterium: 0 },
+          lootLost: { metal: 0, crystal: 0, deuterium: 0 },
+          lastAt: 1_700_000_000_000,
+          lastCoords: { galaxy: 1, system: 8, slot: 4 },
+          theyAttackedLast: true,
+        },
+      ],
+    });
+    setMessagesTab("inbox");
+    const inbox = messagesPageHtml(view);
+    assert.match(inbox, /data-testid="messages-tab-rivals"/);
+    assert.match(inbox, /data-testid="messages-summary"/);
+    assert.doesNotMatch(inbox, /data-testid="rivals-ledger"/);
+    setMessagesTab("rivals");
+    const rivals = messagesPageHtml(view);
+    assert.match(rivals, /data-messages-tab="rivals"/);
+    assert.match(rivals, /data-testid="rivals-ledger"/);
+    assert.match(rivals, /data-testid="rival-spy-p9"/);
+    assert.match(rivals, /data-rival-mission="espionage"/);
+    assert.match(rivals, /data-testid="rival-attack-p9"/);
+    assert.match(rivals, /data-rival-mission="raid"/);
+    assert.match(rivals, /data-rival-coords="1:8:4"/);
+    assert.doesNotMatch(rivals, /data-testid="messages-summary"/);
+    setMessagesTab("inbox");
+  });
+});
+
+describe("first expedition story", () => {
+  it("renders a derelict card in the inbox and the report window", () => {
+    const view = baseView({
+      expeditionReports: [
+        {
+          id: "x1",
+          at: 500,
+          missionId: "flt_1",
+          playerId: "p1",
+          targetCoords: { galaxy: 1, system: 1, slot: 16 },
+          kind: "resources",
+          cargoGained: { metal: 2000, crystal: 1200, deuterium: 400 },
+          shipsDelta: { scout: 2, hauler: 1 },
+          summary: "First expedition — a silent derelict opened its hold.",
+          firstLaunch: true,
+        },
+      ] as PlayerView["expeditionReports"],
+    });
+    const html = messagesPageHtml(view);
+    assert.match(html, /data-testid="first-expedition-story"/);
+    assert.match(html, /Derelict cache/);
+    assert.match(html, /silent derelict/);
+    assert.doesNotMatch(html, /Empty void/);
+    openReportWindow("expedition", "x1");
+    try {
+      const windowHtml = messagesPageHtml(view);
+      assert.match(windowHtml, /data-testid="first-expedition-report"/);
+    } finally {
+      closeReportWindow();
+    }
+  });
 });
 
 describe("spy report Message button", () => {

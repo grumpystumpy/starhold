@@ -140,6 +140,18 @@ A pirate raid on a player planet launches an outbound `FleetMission` instead of 
 
 A few times a week, exactly one galaxy hosts a 24-hour event. `tickGalaxyEvents` in `packages/game/src/world-galaxy-events.ts` runs from `advanceUniverse`, which the existing `*/30` maintenance cron already calls. There is no new cron. At most one event is active, and the windows do not overlap. Cadence and multipliers live only in `packages/game/src/data/tuning.ts`: `GALAXY_EVENTS_PER_WEEK` (3), `GALAXY_EVENT_DURATION_MS` (24h), `GALAXY_EVENT_METEOR_DEBRIS_MULT` (1.5), and `GALAXY_EVENT_SOLAR_FLARE_SHIELD_MULT` (0.8). The same `universe.seed` (or `universe.id` when seed is missing), week index, and event index always pick the same galaxy (`1..MAP_GALAXIES`) and type via `hashSeed`. Optional `UniverseState.galaxyEvent` stores `{ type, galaxy, startsAt, endsAt }`. Older saves omit it. `ensureUniverseShape` does not invent it. `meteor_shower` multiplies debris from fights in that galaxy through `debrisFromDestroyed`, `debrisFromDestroyedDefenses`, and the round-log debris at the combat boundary, once. `solar_flare` multiplies both sides' existing shield mods by 0.8 in that galaxy only. A fight outside the event galaxy, including a deep-space expedition there, is unchanged. The player view adds a compact `galaxyEvent` (type, galaxy, window, label) and no event history on the 30s poll. On the galaxy page, `data-testid="galaxy-event-banner"` shows the name, the effect, and the time left while you are viewing that galaxy. `data-testid="galaxy-event-elsewhere"` names the event galaxy from any other galaxy. Both stay hidden when no event is active. This is not the seasonal pirate mothership and not the fleet events banner.
 
+## Rivals
+
+Each commander keeps an optional `player.rivals` ledger of player-versus-player fights. Older saves omit it and still load. A read does not invent the array. NPC raids, expeditions, and pirate or alien strikes do not write a row. A row stores the other commander, wins, losses, loot taken, loot lost, the last encounter time, the target coordinates of that encounter, and whether they were the attacker. The list is newest first and capped at `RIVALS_CAP` (16) in `packages/game/src/data/tuning.ts`. Updating an older rival moves them back to the front instead of growing the row.
+
+The ledger is on a messages read and on a full `/api/state` read. An overview poll omits it. The Messages page adds a Rivals tab (`data-testid="messages-tab-rivals"`, `data-testid="rivals-ledger"` in `apps/web/src/ui/render-events.ts`). That tab sits with Inbox and Mail so Overview and Galaxy stay clear. On a 390px screen the three tabs use the existing wrapping filter row, and Spy and Attack are at least 44px. A rival who hit you last shows `data-testid="rival-revenge-<playerId>"`. Spy (`data-rival-mission="espionage"`) and Attack (`data-rival-mission="raid"`) call the existing fleet-composer prefill with `data-rival-coords` and do not launch.
+
+## Galaxy news
+
+The universe keeps an optional `galaxyNews` list, newest first, capped at `GALAXY_NEWS_CAP` (40). Older saves omit it. Nothing is migrated and the schema version does not change. Headlines are public milestones only: a major player-versus-player battle, a pirate mothership kill, a moon formed from battle debris, and an alliance war declared or concluded. A battle is major when destroyed ship and defense value reaches `GALAXY_NEWS_MAJOR_BATTLE_VALUE` (1,000,000) or metal+crystal debris reaches `GALAXY_NEWS_MAJOR_BATTLE_DEBRIS` (250,000, one moon-chance percent). Deuterium debris does not count. Those two thresholds are the knobs if ordinary raids feel too loud or big fights feel too quiet.
+
+Colony founding never writes a row. Headlines do not include coordinates, so a colony slot is not published through a battle, a moon, or a war. A mothership that expires without a kill is not a headline. The feed is on a messages read, a galaxy read, and a full read. The overview poll omits it. `galaxyNewsFeedHtml` in `apps/web/src/ui/render-events.ts` renders it in the events strip only when the open page is Galaxy or Messages (`data-testid="galaxy-news"`). The list stays closed until the summary is opened, so the phone first screen keeps the fleet-events row. Category badges are Battle, Boss, Moon, and War. The time is the device's local time.
+
 ## Open questions
 
 - Join requests do not expire.
@@ -267,6 +279,10 @@ Galaxy quick send (`data-testid="galaxy-quick-expeditions"`) stays visible besid
 
 The Goals page shows one optional next step (`data-testid="next-goal"`) when a catalog gate is still open and the briefing has not been dismissed. Overview hides that block while the commander briefing is open. After dismiss or finish, Overview shows it, and adds `recommended-next` only when that sentence names a different step. It is computed on read by `nextGoalSuggestionFor` from owned buildings, research levels, and the gates already enforced by `previewResearchUpgrade`, `previewBuildingUpgrade`, and ship `researchReq` / `shipyardLevel`. It is not stored, pays nothing, and does not change `claimed`, `dismissed`, or `recon`. A save with no `player.onboarding` still receives a suggestion and still does not gain that field until a claim or dismiss. Queued work does not count until it finishes. In-flight fleets are not read or written.
 
+Overview also shows a Coming Next card (`data-testid="coming-next"` in `apps/web/src/ui/render-dashboard.ts`). `nextUnlockFor` in `packages/game/src/next-goal.ts` picks the closest incomplete milestone from a fixed list: Colonizer, Guided-Missile Cruiser, Stellar Cartography, Supercarrier, Well Binding, Mothership, World Eater. Progress is the floored percent of prerequisite levels already met. The card lists met and missing prerequisites and one jump (`data-testid="coming-next-jump"`) to Buildings, Research, or Shipyard. A ship whose only gap is Shipyard level opens Shipyard, where that hull's lock line is. A research gap opens Research. A lab gap opens Buildings. The card sits above Build queues, under the planet hero, so the briefing claim buttons stay first on a phone. It is computed on read, stored nowhere, and omitted when every milestone on that list is already open. Older saves gain no field.
+
+The first expedition a commander resolves is a scripted derelict when `player.firstExpeditionCompleted` is missing and `playerHasResolvedExpedition` is false. The amounts are `FIRST_EXPEDITION_CARGO` and `FIRST_EXPEDITION_SHIPS` in `packages/game/src/data/tuning.ts` (2,000 metal, 1,200 crystal, 400 deuterium, 2 Recon Drones, 1 Mining Freighter). Class, relic, and alliance yield do not scale them. The roll cannot be empty, a pirate or alien ambush, a black hole, or a rival fight. The report sets optional `firstLaunch`. The flag is set on that resolve and is not written on load. A commander who already has an expedition counter, report, goal tick, or reported fleet keeps the normal table and does not gain the flag. A second expedition uses the normal table. Overview shows `data-testid="first-expedition-card"` until a second expedition resolves. Messages shows `data-testid="first-expedition-story"`, and the report window shows `data-testid="first-expedition-report"`. Launching that first expedition paints `data-testid="first-launch-banner"` for 1.2s. The banner is pointer-events none. `prefers-reduced-motion: reduce` drops the motion and leaves the banner static until it is removed. Nothing is added to the 30s poll beyond the existing player object and these two small view fields.
+
 Distance is the smallest unmet level on a gate. A gate the commander can start now (distance 0) wins. Ties break by the total missing levels, then research in `RESEARCH_ORDER`, then gated buildings (System Scanner, Moon Bridge, Manufacture Line, Land Reclamation, Nano Production), then hulls in `SHIP_ORDER` that declare `researchReq`. The line names the catalog step and why, and links to Buildings or Research. Moon-only gates are omitted when the commander has no moon. When nothing is gated, the element is omitted.
 
 Dismissing the briefing hides the suggestion. Restore shows it again. When every tutorial step is claimed, the commander briefing leaves Overview. The Goals page keeps the suggestion until Hide suggestion, which uses the same dismiss flag. Restore then reads Show next step.
@@ -314,6 +330,59 @@ Tuning lives in `packages/game/src/data/tuning.ts` (`GOALS`).
 | Claim | button `data-claim-goal` | `POST /api/claim-goal` `{ playerId, goalId }` |
 
 `POST /api/claim-goal` is the existing goal claim. It is not called on a normal page load.
+
+## Weekly alliance team challenges
+
+Each alliance has one shared goal for the open ISO week (`YYYY-Www`, Monday 00:00 UTC, same key as personal weekly goals). The week key picks the kind for every alliance. The target is frozen from the member count when that week's board is first stamped, so later joins and leaves do not move the bar.
+
+| Members at open | Scale |
+| --- | --- |
+| 1–2 | 50% |
+| 3–6 | 100% (the catalog number) |
+| 7–12 | 150% |
+| 13+ | 200% |
+
+| Kind | Catalog target | Counts |
+| --- | --- | --- |
+| `pirateBases` | 10 | Pirate bases destroyed by a member, including the seasonal mothership |
+| `expeditions` | 50 | Finished expeditions, including an empty find |
+| `alienBases` | 5 | Alien bases destroyed by a member |
+| `debris` | 500,000 | Metal + crystal picked up by a harvest arrival |
+
+Debris targets round to the nearest 1,000. A 1-member pirate week is 5 bases; a 6-member week is 10. Rewards are Starshards plus resources sized to fit a level-0 vault (see `ALLIANCE_CHALLENGE_CATALOG` in `packages/game/src/world-alliance-challenge.ts`). Tuning is open for Micah.
+
+Optional `alliance.weeklyChallenge` stores `weekKey`, `kind`, `target`, `progress`, `contributions` (`playerId → amount`), and `claimedBy`. Optional `player.allianceChallengeClaimedWeek` is the week that commander already collected. Older saves omit both. `ensureUniverseShape` only repairs a board that is already present. The next alliance read stamps the open week at zero. A week change replaces the board before a claim is judged, so a request that arrives after Monday 00:00 UTC cannot collect the previous week.
+
+**Who can claim:** a current member whose contribution is greater than zero, once. Contributions stay on the board if they leave, so a rejoin can still claim if they have not yet. `claimedBy` is kept across leave and rejoin. The player week key blocks claiming again in a different alliance the same week. A member who did not contribute cannot claim. A repeat `POST` does not pay again.
+
+| Surface | Selector | Route |
+| --- | --- | --- |
+| Alliances card | `data-testid="alliance-challenge"` | `apps/web/src/ui/render-alliances.ts` |
+| Reset | `data-testid="alliance-challenge-reset"` `data-local-until` | local weekday and countdown, painted in the browser |
+| Progress | `data-testid="alliance-challenge-bar"` | shared total |
+| Contributions | `data-testid="alliance-challenge-contribution-<playerId>"` | amount per member |
+| Claim | `data-testid="alliance-challenge-claim"` | `POST /api/alliance/challenge/claim` `{ playerId }` |
+
+The route is not called on a page load.
+
+## Daily pirate bounty board
+
+Each commander gets a deterministic board of 2 or 3 pirate or alien bases for the UTC day (fewer only when the neighborhood has fewer). The seasonal mothership is excluded. Targets are the nearest bases to the active planet, then a stable rotation inside that neighborhood from `universe.seed`, player id, and `YYYY-MM-DD`. A base destroyed earlier the same UTC day stays eligible, so another commander's kill does not reshuffle a board that has not been saved yet. A quiet page read computes that list and does not write the player (Workers CPU). The board is stored on optional `player.bountyBoard` when a listed base is cleared or a bonus is claimed, which freezes that day's slots, completions, and claims. A new UTC day replaces them. Older saves omit the field.
+
+Clearing a listed base on the existing pirate or alien victory path sets `completed[slot]`. Another commander's kill does not. A base that is gone and was not cleared by this commander is `lost` and cannot be claimed. The bonus is snapshotted on the slot (Starshards plus resources, higher for aliens and tier). A repeat claim does not pay again. A claim after the UTC day rolls is judged against the new board.
+
+The card is on the Galaxy page, under the system map (`data-testid="bounty-board"`), so the phone's first screen stays the nav and slots. A Bounties chip (`data-testid="bounty-board-link"`) jumps to it. Overview was not used: the first-hour audit needs the starter claims on the first 390×844 screen.
+
+| Surface | Selector | Route |
+| --- | --- | --- |
+| Card | `data-testid="bounty-board"` | `apps/web/src/ui/render-fleets-panels.ts` |
+| Reset | `data-testid="bounty-reset"` `data-local-until` | local time, painted in the browser |
+| Row | `data-testid="bounty-slot-<n>"` | threat `bounty-threat-<n>` |
+| Jump | `data-testid="bounty-jump-<n>"` | opens that system |
+| Attack | `data-testid="bounty-attack-<n>"` | existing pirate or alien fleet action |
+| Claim | `data-testid="bounty-claim-<n>"` | `POST /api/bounty/claim` `{ playerId, slot }` |
+
+Jump, Attack, and Claim are at least 44px. The row wraps so a 390px screen does not scroll sideways. The claim route is not called on a page load.
 
 ## Achievements
 
@@ -548,4 +617,29 @@ Expansionist commanders (`playerClass.classId` `"expansionist"`, the colonizing 
 
 `apps/web/index.html` has a meta description and `<link rel="canonical" href="https://thestarhold.com/">`. Open Graph title and description reuse that same text. `apps/web/public/robots.txt` allows the site, disallows `/api/`, and points at `https://thestarhold.com/sitemap.xml`. `apps/web/public/sitemap.xml` lists the public pages `/` and `/credits`. Guests can open Credits (`docs/FEATURE_MAP.md` Credits and art pass). Security stays signed-in only, and the other game paths are the same shell after sign-in, so they are not separate sitemap URLs. These files are static. The service worker does not cache them (`classifyRequest` bypasses unknown paths). No save fields.
 
+## Visual polish
 
+These three surfaces are client presentation. They do not add a poll, a route, or a save field. `prefers-reduced-motion: reduce` keeps the markers, the planet, and the finish note in place and turns the continuous motion off.
+
+The Galaxy Map (`data-testid="galaxy-orbital-map"` in `apps/web/src/ui/render-fleets-panels.ts`) draws own fleets and `hostileInbound` that touch the system on screen. `apps/web/src/fleet-flight.ts` places each ship from `departedAt` and `arrivesAt` already on `PlayerView`. A returning leg runs from the target back toward the origin. An expedition keeps its own trail. A hostile fleet with no known origin approaches from just outside the rings. The trail is an SVG curve (cyan outbound, green returning, amber expedition, red hostile). The chevron is a 44px button (`data-testid="galaxy-flight-<id>"`) with the mission and ETA. Hover or keyboard focus shows that line. The ship keeps moving with a CSS offset animation between polls. Reduced motion sets `data-flight-motion="static"` and leaves the path. List view is unchanged. Nothing in this layer calls `/api/state`.
+
+Return legs still store the original `departedAt`, so the on-screen progress is that full window, not a freshly stamped return start.
+
+The Overview hero wraps the planet disc (`data-testid="living-planet"` in `apps/web/src/ui/planet-disc.ts`). City lights follow the sum of building levels: tier 0 at 0, tier 1 at 1–15, tier 2 at 16–45, tier 3 at 46–90, tier 4 at 91 or more. A build, ship, defense, or research queue shows `data-testid="living-planet-construct"`. Net energy below zero (floored produced minus used) shows `data-testid="living-planet-energy"`. A `moonId` shows `data-testid="living-planet-moon"`. Debris shows `data-testid="living-planet-debris"`. Optional `PlayerView.orbitalDebris` is the active body's metal and crystal from the debris map already in memory (`getDebris`). It is omitted when empty. The galaxy slot for that body is used when the field is absent. The motion is CSS on the atmosphere, the lights, and the construction ring.
+
+A building, ship, defense, or research row that was on the last paint and is gone once `completesAt` has passed gets a finish note (`data-testid="queue-finish"` in `apps/web/src/ui/queue-finish.ts`). The note is `aria-live="polite"`, a `+1` badge, and the item name. The first paint only records the queues. Cancelling a row that is still in the future does not celebrate. The chime is `queueFinishChimeAllowed` in `apps/web/src/ui/sound-settings.ts`: the sound switch must be on and a click or key must already have armed Web Audio. Reduced motion does not mute it. The tone is three oscillators in `playQueueFinishChime`. There is no audio file. `apps/web/src/ui/render-app.ts` runs the comparison once per signed-in paint.
+
+
+
+## Battle Replay Viewer & Multi-Run Simulator
+
+Additive, save-compatible.
+
+- **Replay timeline**: `buildReplayTimeline` in `apps/web/src/ui/render-battle-replay.ts` turns any `CombatReport` (or sim result) into a round sequence. Legacy reports without `roundLog` fall back to a 1-step start-vs-end visual.
+- **SVG modal**: Pure SVG + CSS viewer (no new deps). Shows attacker left / defender right. Controls: Play/Pause, Step Round, Speed 1x/2x, Skip to Summary. Respects `prefers-reduced-motion`. Tap targets ≥44px. Responsive for 390px and 1280px.
+- **Watch Replay**: One-tap button on combat reports in Messages (`data-watch-replay`, `data-testid="watch-replay-<id>"`).
+- **Multi-run odds**: `runMultiCombatSim` in `packages/game/src/combat-sim.ts` (default 20 seeded runs). Returns win/draw/loss %, average losses, expected debris, rough net profit, and a sample resolution. Exposed on the Combat Simulator as “20-run odds” + “Watch Sample Battle”.
+- **Spy prefill**: “Simulate” button on espionage reports (`data-spy-simulate`) loads the target into the simulator via existing `loadCombatSimSpy` and navigates to `/simulator`.
+- **Share**: Existing `formatCombatShareCard` already produces a compact shareable summary from the report (including round lines when present). Replay viewer can copy the same card. No private coordinate leaks beyond what the report already shows.
+
+Tests cover multi-run determinism, timeline fallback, spy→sim mapping, and layout. No schema changes, no new npm dependencies.

@@ -526,6 +526,69 @@ input[type="text"].galaxy-favorite-label {
   font-size: 0.82rem;
 }
 
+.galaxy-news,
+.rivals-ledger {
+  max-width: 100%;
+}
+
+.galaxy-news {
+  margin: 0 0 0.85rem;
+}
+
+.galaxy-news-summary {
+  display: block;
+  cursor: pointer;
+}
+
+.galaxy-news-heading {
+  display: block;
+  margin: 0 0 0.25rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.galaxy-news-list,
+.rivals-list {
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  max-width: 100%;
+}
+
+.galaxy-news-row,
+.rival-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.65rem;
+  max-width: 100%;
+  padding: 0.35rem 0;
+  border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+}
+
+.galaxy-news-headline,
+.galaxy-news-when,
+.rival-row .hint {
+  overflow-wrap: anywhere;
+}
+
+.rival-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.rival-actions button {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.rival-revenge {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
 .commander-mail-compose {
   display: flex;
   flex-direction: column;
@@ -2053,6 +2116,126 @@ code {
   overflow-wrap: anywhere;
 }
 
+.coming-next-card,
+.first-expedition-card,
+.first-expedition-story {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0.75rem 0;
+  box-sizing: border-box;
+}
+
+.coming-next-card,
+.first-expedition-card {
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--line);
+}
+
+.coming-next-kicker {
+  margin: 0;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent, #c9a227);
+}
+
+.coming-next-card h3,
+.first-expedition-card h3,
+.first-expedition-story p {
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.coming-next-missing {
+  margin: 0;
+  padding-left: 1.1rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.coming-next-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--bg2, #1c2430);
+}
+
+.coming-next-track > span {
+  display: block;
+  height: 100%;
+  background: var(--accent, #c9a227);
+}
+
+.coming-next-jump {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  padding: 0.4rem 0.85rem;
+  box-sizing: border-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.first-launch-banner {
+  position: fixed;
+  z-index: 80;
+  left: 50%;
+  top: 4.25rem;
+  width: min(28rem, calc(100vw - 1.5rem));
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0.7rem 0.9rem;
+  pointer-events: none;
+  color: var(--text, #e7eef7);
+  background: var(--bg1, #141b24);
+  border: 1px solid var(--accent, #c9a227);
+  border-radius: 8px;
+  animation: first-launch-lift 1.2s ease-out forwards;
+}
+
+.first-launch-banner p {
+  margin: 0;
+  min-width: 0;
+}
+
+@keyframes first-launch-lift {
+  0% { opacity: 0; transform: translateX(-50%) translateY(10px); }
+  20% { opacity: 1; transform: translateX(-50%) translateY(0); }
+  75% { opacity: 1; transform: translateX(-50%) translateY(0); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-12px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .first-launch-banner {
+    animation: none;
+    opacity: 1;
+    transform: translateX(-50%);
+  }
+}
+
+@media (max-width: 640px) {
+  .coming-next-card,
+  .first-expedition-card,
+  .first-expedition-story,
+  .coming-next-jump {
+    max-width: 100%;
+  }
+}
+
 .onboarding-jump-highlight {
   outline: 2px solid var(--accent, #c9a227);
   outline-offset: 2px;
@@ -2958,6 +3141,115 @@ code {
   height: 16px;
 }
 
+.galaxy-orbit-body {
+  z-index: 3;
+}
+
+.galaxy-flight-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.galaxy-flight-trail,
+.galaxy-flight-trail-glow {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.galaxy-flight-trail {
+  stroke-width: 0.65;
+  opacity: 0.85;
+}
+
+.galaxy-flight-trail-glow {
+  stroke-width: 1.7;
+  opacity: 0.28;
+}
+
+.galaxy-flight-trail-outbound { stroke: #7ec8e3; }
+.galaxy-flight-trail-returning { stroke: #5cb88a; }
+.galaxy-flight-trail-expedition { stroke: #e0a45a; }
+.galaxy-flight-trail-hostile { stroke: #e15d5d; }
+
+.galaxy-flight-marker {
+  position: absolute;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #7ec8e3;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  offset-rotate: auto;
+  offset-anchor: center center;
+}
+
+.galaxy-flight-marker:not(.is-static) {
+  animation-name: galaxy-flight-run;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+.galaxy-flight-returning { color: #5cb88a; }
+.galaxy-flight-expedition { color: #e0a45a; }
+.galaxy-flight-hostile { color: #e15d5d; }
+
+.galaxy-flight-chevron {
+  width: 0;
+  height: 0;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  border-left: 8px solid currentColor;
+  filter: drop-shadow(0 0 3px currentColor);
+}
+
+.galaxy-flight-tip {
+  display: none;
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 4px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 11rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 6px;
+  background: var(--bg1);
+  border: 1px solid var(--line);
+  color: var(--text);
+  font-size: 0.75rem;
+  line-height: 1.3;
+  white-space: normal;
+  text-align: center;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.galaxy-flight-marker:hover .galaxy-flight-tip,
+.galaxy-flight-marker:focus .galaxy-flight-tip,
+.galaxy-flight-marker:focus-visible .galaxy-flight-tip {
+  display: block;
+}
+
+@keyframes galaxy-flight-run {
+  from { offset-distance: 0%; }
+  to { offset-distance: 100%; }
+}
+
+@media (min-width: 1280px) {
+  .galaxy-flight-trail { stroke-width: 0.85; }
+  .galaxy-flight-trail-glow { stroke-width: 2.1; }
+}
+
 .galaxy-action-sheet[hidden] {
   display: none;
 }
@@ -3033,8 +3325,175 @@ code {
   .galaxy-action-sheet,
   .galaxy-action-sheet-panel,
   .galaxy-nearby-strip,
-  .galaxy-nearby-item {
+  .galaxy-nearby-item,
+  .galaxy-flight-marker,
+  .galaxy-flight-chevron {
     transition: none;
     animation: none;
   }
+
+  .galaxy-flight-marker {
+    offset-path: none;
+  }
+}
+
+.alliance-challenge,
+.bounty-board {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.alliance-challenge .goal-meter,
+.bounty-board .goal-meter {
+  max-width: 100%;
+}
+
+.bounty-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.bounty-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.bounty-copy {
+  flex: 1 1 10rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.bounty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.bounty-threat {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+}
+
+.bounty-threat[data-threat="low"] {
+  color: var(--accent);
+}
+
+.bounty-threat[data-threat="medium"] {
+  color: var(--warn, #e0a45a);
+}
+
+.bounty-threat[data-threat="high"] {
+  color: var(--danger, #e07070);
+}
+
+.alliance-challenge button.tap-44,
+.bounty-board button.tap-44,
+.chip-bounty {
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+
+.chip-bounty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+
+
+/* Battle Replay Modal — additive SVG viewer */
+.battle-replay-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(5, 10, 20, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+.battle-replay-inner {
+  background: #0e1624;
+  border: 1px solid #243044;
+  border-radius: 12px;
+  max-width: 920px;
+  width: 100%;
+  max-height: 90vh;
+  overflow: auto;
+  color: #e6edf3;
+}
+.battle-replay-inner header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  border-bottom: 1px solid #243044;
+}
+.battle-replay-close {
+  min-width: 44px;
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+  color: #e6edf3;
+  font-size: 24px;
+}
+.battle-replay-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: #0b1220;
+}
+.battle-replay-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+}
+.battle-replay-controls button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  background: #1f2a3d;
+  color: #e6edf3;
+  border: 1px solid #3d4f6f;
+  border-radius: 8px;
+}
+.battle-replay-banner {
+  padding: 12px 14px;
+  text-align: center;
+  font-weight: 600;
+  background: #122033;
+  border-top: 1px solid #243044;
+}
+@media (max-width: 420px) {
+  .battle-replay-modal { padding: 4px; }
+  .battle-replay-inner { max-width: 100%; }
+  .battle-replay-controls button { flex: 1 1 45%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .battle-replay-svg .volley { display: none; }
 }

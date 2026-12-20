@@ -119,6 +119,30 @@ export {
   allianceTreasuryOf,
 } from "./world-alliances.js";
 export {
+  ALLIANCE_CHALLENGE_CATALOG,
+  ALLIANCE_CHALLENGE_KINDS,
+  allianceChallengeScale,
+  allianceChallengeViewFor,
+  challengeDetail,
+  challengeKindForWeek,
+  challengeTitle,
+  ensureAllianceChallenge,
+  nextUtcWeekStart,
+  noteAllianceChallenge,
+  scaleChallengeTarget,
+  settleAllianceChallengeClaim,
+} from "./world-alliance-challenge.js";
+export type { LoopActionResult } from "./world-alliance-challenge.js";
+export {
+  bountyBoardView,
+  ensureBountyBoard,
+  nextUtcDayStart,
+  noteBountyClear,
+  pickBountySlots,
+  settleBountyClaim,
+} from "./world-bounty.js";
+export type { BountyActionResult } from "./world-bounty.js";
+export {
   acceptAllianceNap,
   cancelAllianceRelation,
   declareAllianceWar,
@@ -240,6 +264,7 @@ export { pruneSpyReports } from "./world-spy-prune.js";
 export {
   expeditionKindFromRoll,
   expeditionRoll,
+  firstExpeditionCardFor,
   playerHasResolvedExpedition,
   resolveExpeditionArrival,
 } from "./world-expedition.js";
@@ -309,6 +334,8 @@ export {
   canClaimDailyLogin,
   claimDailyLogin,
   claimPlayerGoal,
+  claimAllianceWeeklyChallenge,
+  claimDailyBounty,
   emptyBoosts,
   expeditionStarshardsAmount,
   grantPirateDestroyStarshards,
@@ -375,7 +402,7 @@ export {
   type MidgameBriefingCard,
   type MidgameBriefingFacts,
 } from "./world-midgame.js";
-export { nextGoalSuggestionFor } from "./next-goal.js";
+export { nextGoalSuggestionFor, nextUnlockFor } from "./next-goal.js";
 export {
   CURRENT_RELEASE_ID,
   RELEASE_NOTES,

@@ -16,6 +16,7 @@ import {
 import { fmt, fmtCompact, fmtCoords, fmtCoordsLink } from "./format";
 import { escapeAttr, escapeHtml } from "./render-escape";
 import { battleReplayRound, combatBattleExtrasHtml } from "./render-fleets-panels";
+import { rivalsLedgerHtml } from "./render-events";
 
 export type OpenReportState = {
   kind: "combat" | "spy" | "expedition";
@@ -87,7 +88,9 @@ export interface InboxItem {
 
 let inboxFilter: InboxFilter = "all";
 let confirmDelete: InboxFilter | null = null;
-let messagesTab: "inbox" | "mail" = "inbox";
+export type MessagesTab = "inbox" | "mail" | "rivals";
+
+let messagesTab: MessagesTab = "inbox";
 let mailReplyTo = "";
 
 export interface CommanderMailView {
@@ -107,11 +110,11 @@ export function currentInboxFilter(): InboxFilter {
   return inboxFilter;
 }
 
-export function setMessagesTab(next: "inbox" | "mail"): void {
+export function setMessagesTab(next: MessagesTab): void {
   messagesTab = next;
 }
 
-export function currentMessagesTab(): "inbox" | "mail" {
+export function currentMessagesTab(): MessagesTab {
   return messagesTab;
 }
 
@@ -440,7 +443,8 @@ export function spyReportActionsHtml(
     ? ""
     : `<button type="button" data-spy-attack="${escapeAttr(report.id)}" data-testid="spy-attack-${escapeAttr(report.id)}" ${busy ? "disabled" : ""}>Attack</button>`;
   const message = `<button type="button" data-spy-message="${escapeAttr(report.id)}" data-testid="spy-message-${escapeAttr(report.id)}" ${busy ? "disabled" : ""}>Message</button>`;
-  return `<div class="spy-actions" data-testid="spy-actions-${escapeAttr(report.id)}">${attack}<button type="button" data-spy-again="${escapeAttr(report.id)}" data-testid="spy-again-${escapeAttr(report.id)}" ${busy ? "disabled" : ""}>Spy again</button>${message}<span class="spy-galaxy">View in Galaxy ${fmtCoordsLink(report.targetCoords)}</span></div>`;
+  const simulate = `<button type="button" data-spy-simulate="${escapeAttr(report.id)}" data-testid="spy-simulate-${escapeAttr(report.id)}" ${busy ? "disabled" : ""}>Simulate</button>`;
+  return `<div class="spy-actions" data-testid="spy-actions-${escapeAttr(report.id)}">${attack}${simulate}<button type="button" data-spy-again="${escapeAttr(report.id)}" data-testid="spy-again-${escapeAttr(report.id)}" ${busy ? "disabled" : ""}>Spy again</button>${message}<span class="spy-galaxy">View in Galaxy ${fmtCoordsLink(report.targetCoords)}</span></div>`;
 }
 
 function renderReportSubwindow(view: PlayerView, busy = false): string {
@@ -480,6 +484,9 @@ function renderReportSubwindow(view: PlayerView, busy = false): string {
           <div class="report-section">
             <p class="meta"><strong>Result:</strong> ${pres.label} (${escapeHtml(report.outcome.replace("_", " "))})</p>
             ${combatReadoutHtml(report, view.player.id)}
+            <div class="battle-report-actions">
+              <button type="button" data-watch-replay="${escapeAttr(report.id)}" data-testid="watch-replay-${escapeAttr(report.id)}">Watch Replay</button>
+            </div>
           </div>
           <div class="report-section">
             <h4>Ships</h4>
@@ -551,6 +558,11 @@ function renderReportSubwindow(view: PlayerView, busy = false): string {
             <button type="button" class="report-subwindow-close ghost" data-close-report data-testid="close-report-window" aria-label="Close">✕</button>
           </div>
           <div class="report-section">
+            ${
+              report.firstLaunch
+                ? `<div class="first-expedition-story" data-testid="first-expedition-report"><p class="coming-next-kicker">Derelict cache</p><p>${escapeHtml(report.summary)}</p></div>`
+                : ""
+            }
             <p class="meta"><strong>Coordinates:</strong> ${fmtCoords(report.targetCoords)}</p>
             <p class="meta"><strong>Outcome Kind:</strong> ${escapeHtml(report.kind)}</p>
             <p class="meta"><strong>Summary:</strong> ${escapeHtml(report.summary)}</p>
@@ -911,7 +923,7 @@ function expeditionItems(
       kind: "expedition" as const,
       id: r.id,
       at: r.at,
-      title: "Expedition returned",
+      title: r.firstLaunch ? "Derelict cache" : "Expedition returned",
       body: `${r.summary} @ ${fmtCoords(r.targetCoords)}${cargo}${shards}${debrisAt}`,
       unread: false,
     };
@@ -1096,13 +1108,20 @@ export function messagesPageHtml(
                 : "";
             const spyActions = spy ? spyReportActionsHtml(spy, view, busy) : "";
             const bucket = inboxBucket(item.kind);
-            return `<li class="message-row${item.unread ? " message-unread" : ""}${combatClasses}" id="msg-${escapeAttr(item.kind)}-${escapeAttr(item.id)}" data-testid="message-${escapeAttr(item.kind)}-${escapeAttr(item.id)}" data-kind="${escapeAttr(item.kind)}" data-bucket="${bucket}"${combatAttr}${item.unread ? ' data-unread="1"' : ""}>
+            const expedition =
+              item.kind === "expedition"
+                ? (view.expeditionReports ?? []).find((report) => report.id === item.id)
+                : undefined;
+            const story = expedition?.firstLaunch
+              ? `<div class="first-expedition-story" data-testid="first-expedition-story"><p class="coming-next-kicker">Derelict cache</p><p>${escapeHtml(expedition.summary)}</p></div>`
+              : "";
+            return `<li class="message-row${item.unread ? " message-unread" : ""}${combatClasses}${expedition?.firstLaunch ? " first-expedition-row" : ""}" id="msg-${escapeAttr(item.kind)}-${escapeAttr(item.id)}" data-testid="message-${escapeAttr(item.kind)}-${escapeAttr(item.id)}" data-kind="${escapeAttr(item.kind)}" data-bucket="${bucket}"${combatAttr}${item.unread ? ' data-unread="1"' : ""}>
               <div class="message-head">
                 <span class="message-badges">${messageBadgesHtml(item.kind)}</span>
                 <time class="message-when meta" datetime="${escapeAttr(new Date(item.at).toISOString())}">${escapeHtml(fmtWhen(item.at))}</time>
               </div>
               ${title}
-              <span class="meta message-body">${escapeHtml(item.body)}</span>
+              ${story || `<span class="meta message-body">${escapeHtml(item.body)}</span>`}
               ${openReportBtn}
               ${spyActions}
               ${shareBtn}
@@ -1136,10 +1155,13 @@ export function messagesPageHtml(
       <div class="inbox-filters" role="tablist" aria-label="Messages sections">
         <button type="button" class="ghost inbox-filter${messagesTab === "inbox" ? " active" : ""}" data-messages-tab="inbox" data-testid="messages-tab-inbox" aria-pressed="${messagesTab === "inbox" ? "true" : "false"}">Inbox</button>
         <button type="button" class="ghost inbox-filter${messagesTab === "mail" ? " active" : ""}" data-messages-tab="mail" data-testid="messages-tab-mail" aria-pressed="${messagesTab === "mail" ? "true" : "false"}">Mail</button>
+        <button type="button" class="ghost inbox-filter${messagesTab === "rivals" ? " active" : ""}" data-messages-tab="rivals" data-testid="messages-tab-rivals" aria-pressed="${messagesTab === "rivals" ? "true" : "false"}">Rivals</button>
       </div>
       ${messagesTab === "mail"
         ? commanderMailPanel(view, busy)
-        : `<p class="hint" data-testid="messages-summary">All · Combat · Spy · Alerts — ${fmt(items.length)} item${items.length === 1 ? "" : "s"} (${fmt(combatCount)} combat · ${fmt(spyCount)} spy · ${fmt(alertCount)} alerts${unread > 0 ? ` · ${fmt(unread)} unread` : ""}).</p>
+        : messagesTab === "rivals"
+          ? rivalsLedgerHtml(view, busy)
+          : `<p class="hint" data-testid="messages-summary">All · Combat · Spy · Alerts — ${fmt(items.length)} item${items.length === 1 ? "" : "s"} (${fmt(combatCount)} combat · ${fmt(spyCount)} spy · ${fmt(alertCount)} alerts${unread > 0 ? ` · ${fmt(unread)} unread` : ""}).</p>
       <div class="inbox-filters" role="tablist" aria-label="Message filters">
         ${filterButton("all", "All", filter)}
         ${filterButton("combat", "Combat", filter)}

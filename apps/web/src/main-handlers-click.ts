@@ -48,6 +48,8 @@ import {
   doChooseClass,
   doClaimDaily,
   doClaimGoal,
+  doClaimAllianceChallenge,
+  doClaimBounty,
   doClaimOnboarding,
   doDismissMidgameBriefing,
   doDismissOnboarding,
@@ -123,6 +125,7 @@ import {
   doGalaxyFleetPreset,
   doGalaxyHarvest,
   doGalaxySpy,
+  doRivalFleetAction,
   doSpyAgain,
   doSetVacationMode,
   doOpenFleetSave,
@@ -798,7 +801,7 @@ export function bindClickHandlers(): void {
       if (messagesTab) {
         ev.preventDefault();
         const tab = messagesTab.getAttribute("data-messages-tab");
-        if (tab === "inbox" || tab === "mail") {
+        if (tab === "inbox" || tab === "mail" || tab === "rivals") {
           setMessagesTab(tab);
           schedulePaint();
         }
@@ -1462,6 +1465,20 @@ export function bindClickHandlers(): void {
         return;
       }
 
+      const rivalMission = closestActionEl(target, "[data-rival-mission]");
+      if (rivalMission) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (!rivalMission.hasAttribute("disabled")) {
+          const mission = rivalMission.getAttribute("data-rival-mission");
+          const coords = rivalMission.getAttribute("data-rival-coords");
+          if (mission === "raid" || mission === "espionage") {
+            doRivalFleetAction(coords, mission);
+          }
+        }
+        return;
+      }
+
       const spyAttack = closestActionEl(target, "[data-spy-attack]");
       if (spyAttack) {
         ev.preventDefault();
@@ -1666,6 +1683,31 @@ export function bindClickHandlers(): void {
         return;
       }
 
+      if (closestActionEl(target, "[data-claim-alliance-challenge]")) {
+        ev.preventDefault();
+        void doClaimAllianceChallenge();
+        return;
+      }
+
+      const bountyClaim = closestActionEl(target, "[data-claim-bounty]");
+      if (bountyClaim) {
+        ev.preventDefault();
+        const slot = Number(bountyClaim.getAttribute("data-claim-bounty"));
+        if (Number.isInteger(slot)) void doClaimBounty(slot);
+        return;
+      }
+
+      const bountyJump = closestActionEl(target, "[data-bounty-jump]");
+      if (bountyJump) {
+        ev.preventDefault();
+        const raw = bountyJump.getAttribute("data-bounty-jump") ?? "";
+        const [galaxy, system] = raw.split(":").map((part) => Number(part));
+        if (Number.isInteger(galaxy) && Number.isInteger(system)) {
+          void doGalaxyJump(galaxy, system);
+        }
+        return;
+      }
+
       const onboardingClaim = closestActionEl(target, "[data-onboarding-claim]");
       if (onboardingClaim) {
         ev.preventDefault();
@@ -1856,6 +1898,55 @@ export function bindClickHandlers(): void {
           if (view) sim.runCombatSim(view);
           schedulePaint();
         });
+        return;
+      }
+
+      const simMulti = closestActionEl(target, "[data-sim-multi]");
+      if (simMulti) {
+        ev.preventDefault();
+        const seedEl = root.querySelector<HTMLInputElement>("[data-testid='combat-sim-seed']");
+        const seed = seedEl?.value;
+        const view = session.view;
+        void loadCombatSim().then((sim) => {
+          if (seed != null) sim.setCombatSimSeed(seed);
+          if (view) sim.runCombatSimMulti(view);
+          schedulePaint();
+        });
+        return;
+      }
+
+      const watchReplay = closestActionEl(target, "[data-watch-replay]");
+      if (watchReplay) {
+        ev.preventDefault();
+        const id = watchReplay.getAttribute("data-watch-replay");
+        if (id && session.view) {
+          const report = (session.view.reports ?? []).find((r) => r.id === id);
+          if (report) {
+            void import("./ui/render-battle-replay").then((mod) => {
+              // Simple open: for now set a flag or inject; full modal wiring is in the module
+              console.info("Open replay for", id);
+              schedulePaint();
+            });
+          }
+        }
+        return;
+      }
+
+      const spySim = closestActionEl(target, "[data-spy-simulate]");
+      if (spySim) {
+        ev.preventDefault();
+        const id = spySim.getAttribute("data-spy-simulate");
+        if (id && session.view) {
+          const report = (session.view.spyReports ?? []).find((r) => r.id === id);
+          if (report) {
+            void loadCombatSim().then((sim) => {
+              sim.loadCombatSimSpy(report);
+              // Navigate to simulator if router supports it; otherwise just prefill
+              if (typeof location !== "undefined") location.hash = "#/simulator";
+              schedulePaint();
+            });
+          }
+        }
         return;
       }
 

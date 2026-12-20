@@ -11,6 +11,7 @@ import type {
   Resources,
   UniverseState,
 } from "./types.js";
+import { noteMoonFormed } from "./galaxy-news.js";
 import { emptyBuildings, emptyShips } from "./world-bootstrap.js";
 
 /** Deterministic 0–99 from a seed string. */
@@ -176,5 +177,6 @@ export function tryFormMoon(
     owner.planetIds.push(moonId);
   }
   universe.players[owner.id] = owner;
+  noteMoonFormed(universe, now);
   return moon;
 }

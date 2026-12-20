@@ -360,6 +360,7 @@ describe("defense rebuild and battle debris", () => {
     const universe = createUniverse("Ambush", 1);
     universe.skipNpcRaids = true;
     const { player, planet } = joinUniverse(universe, "Pilot", now);
+    player.firstExpeditionCompleted = true;
     let stamp = now;
     let fleetId = "amb-0";
     for (let n = 0; n < 400; n++) {

@@ -64,6 +64,7 @@ import {
   membershipLockError,
 } from "./world-alliance-war.js";
 import { releasePlayerAcsFleets } from "./world-acs.js";
+import { allianceChallengeViewFor } from "./world-alliance-challenge.js";
 import { ensureUniverseShape } from "./world-bootstrap.js";
 
 /** Local points helper — avoid importing world-view (cycle). */
@@ -681,6 +682,7 @@ export function allianceViewFor(
     warAftermath: allianceWarAftermathView(universe, alliance, now),
     warCapital: allianceWarCapitalView(universe, alliance, myRole, now),
     pastWars: alliance.pastWars ?? [],
+    weeklyChallenge: allianceChallengeViewFor(universe, alliance, playerId, now),
   };
 }
 

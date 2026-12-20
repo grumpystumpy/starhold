@@ -50,6 +50,7 @@ export {
   doGalaxyFleetPreset,
   doGalaxyHarvest,
   doGalaxySpy,
+  doRivalFleetAction,
   doSpyAgain,
   doDismissFleetSave,
   doLaunchFleet,
@@ -63,6 +64,8 @@ export {
 export {
   doClaimDaily,
   doClaimGoal,
+  doClaimAllianceChallenge,
+  doClaimBounty,
   doClaimOnboarding,
   doDismissMidgameBriefing,
   doDismissOnboarding,

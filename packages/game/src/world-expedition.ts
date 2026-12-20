@@ -23,12 +23,17 @@ import {
 } from "./formulas.js";
 import { resolveCombat } from "./formulas-combat.js";
 import { hashSeed } from "./formulas-position.js";
-import { GOALS } from "./data/tuning.js";
+import {
+  FIRST_EXPEDITION_CARGO,
+  FIRST_EXPEDITION_SHIPS,
+  GOALS,
+} from "./data/tuning.js";
 import type {
   CombatReport,
   Coordinates,
   ExpeditionKind,
   ExpeditionReport,
+  FirstExpeditionCard,
   FleetMission,
   FleetShips,
   PlayerState,
@@ -105,6 +110,7 @@ export function expeditionPlayerEncounterRoll(
 }
 
 import { noteAchievementCount } from "./world-achievements.js";
+import { noteAllianceChallenge } from "./world-alliance-challenge.js";
 import { noteGoalMetric } from "./world-goals.js";
 import { noteOnboardingRecon } from "./world-onboarding.js";
 import { addDebris } from "./world-tick.js";
@@ -291,6 +297,43 @@ export function expeditionShipsFind(
   return { shipId, count };
 }
 
+function isGuaranteedFirstExpedition(
+  player: PlayerState | undefined,
+  universe: UniverseState,
+): boolean {
+  if (!player) return false;
+  if (player.firstExpeditionCompleted === true) return false;
+  return !playerHasResolvedExpedition(player, universe);
+}
+
+function applyFirstExpeditionFind(
+  fleet: FleetMission,
+  shipsDelta: Partial<FleetShips>,
+): { cargo: Resources; summary: string } {
+  const cargo: Resources = {
+    metal: FIRST_EXPEDITION_CARGO.metal,
+    crystal: FIRST_EXPEDITION_CARGO.crystal,
+    deuterium: FIRST_EXPEDITION_CARGO.deuterium,
+  };
+  fleet.cargo = { ...cargo };
+  const joined: string[] = [];
+  for (const id of SHIP_ORDER) {
+    const count = FIRST_EXPEDITION_SHIPS[id] ?? 0;
+    if (count <= 0) continue;
+    fleet.ships[id] = (fleet.ships[id] ?? 0) + count;
+    shipsDelta[id] = count;
+    joined.push(`${count}× ${SHIPS[id].name}`);
+  }
+  fleet.ships = normalizeFleetShips(fleet.ships);
+  const hulls = joined.length
+    ? ` ${joined.join(" and ")} powered up and joined the fleet.`
+    : "";
+  const summary =
+    `First expedition — a silent derelict opened its hold. ` +
+    `${cargo.metal} metal, ${cargo.crystal} crystal, and ${cargo.deuterium} deuterium came aboard.${hulls}`;
+  return { cargo, summary };
+}
+
 export function resolveExpeditionArrival(
   universe: UniverseState,
   fleet: FleetMission,
@@ -298,9 +341,14 @@ export function resolveExpeditionArrival(
 ): void {
   if (!universe.expeditionReports) universe.expeditionReports = {};
   const ownerForYield = universe.players[fleet.ownerPlayerId];
-  const isBlackHole = expeditionBlackHoleRoll(fleet.id, fleet.arrivesAt);
+  const firstLaunch = isGuaranteedFirstExpedition(ownerForYield, universe);
+  if (firstLaunch && ownerForYield) {
+    ownerForYield.firstExpeditionCompleted = true;
+  }
+  const isBlackHole =
+    !firstLaunch && expeditionBlackHoleRoll(fleet.id, fleet.arrivesAt);
 
-  if (!isBlackHole) {
+  if (!firstLaunch && !isBlackHole) {
     const otherExpeditionFleets = Object.values(universe.fleets).filter(
       (f) =>
         f.id !== fleet.id &&
@@ -413,9 +461,11 @@ export function resolveExpeditionArrival(
 
   const roll = expeditionRoll(fleet.id, fleet.arrivesAt);
   const ally = allianceBonusesForPlayer(universe, fleet.ownerPlayerId);
-  const kind = isBlackHole
-    ? "blackHole"
-    : expeditionKindForShift(roll, ally.expeditionRollShift);
+  const kind = firstLaunch
+    ? "resources"
+    : isBlackHole
+      ? "blackHole"
+      : expeditionKindForShift(roll, ally.expeditionRollShift);
   const before = normalizeFleetShips(fleet.ships);
   let cargoGained: Resources = { metal: 0, crystal: 0, deuterium: 0 };
   const shipsDelta: Partial<FleetShips> = {};
@@ -522,7 +572,11 @@ export function resolveExpeditionArrival(
       : `Pirate ambush battle — ${combat.outcome}.`;
   };
 
-  switch (kind) {
+  if (firstLaunch) {
+    const found = applyFirstExpeditionFind(fleet, shipsDelta);
+    cargoGained = found.cargo;
+    summary = found.summary;
+  } else switch (kind) {
     case "blackHole": {
       fleet.ships = emptyFleetShips();
       fleet.cargo = { metal: 0, crystal: 0, deuterium: 0 };
@@ -665,11 +719,14 @@ export function resolveExpeditionArrival(
   }
 
   // Rare alien find (0.001%) — independent of other outcomes; settle slot-1.
-  const alien = tryAlienExpeditionFind(universe, fleet, now);
-  if (alien) {
-    summary =
-      (summary ? summary + " " : "") +
-      `Alien signal traced — ${alien.name} settled at ${alien.coords.galaxy}:${alien.coords.system}:${alien.coords.slot}.`;
+  // The scripted first expedition stays the derelict and nothing else.
+  if (!firstLaunch) {
+    const alien = tryAlienExpeditionFind(universe, fleet, now);
+    if (alien) {
+      summary =
+        (summary ? summary + " " : "") +
+        `Alien signal traced — ${alien.name} settled at ${alien.coords.galaxy}:${alien.coords.system}:${alien.coords.slot}.`;
+    }
   }
 
   const owner = universe.players[fleet.ownerPlayerId];
@@ -685,6 +742,7 @@ export function resolveExpeditionArrival(
     // `now` is the lazy catch-up clock, so offline flights credit the open period.
     noteGoalMetric(owner, "expedition", 1, now);
     noteAchievementCount(owner, "expeditions", 1);
+    noteAllianceChallenge(universe, owner.id, "expeditions", 1, now);
     noteOnboardingRecon(owner);
     universe.players[owner.id] = owner;
   }
@@ -707,6 +765,7 @@ export function resolveExpeditionArrival(
     newAlienBaseId,
     newBaseCoords,
     summary,
+    firstLaunch: firstLaunch ? true : undefined,
   };
   universe.expeditionReports[reportId] = report;
   fleet.reportId = reportId;
@@ -750,4 +809,35 @@ export function playerHasResolvedExpedition(
     }
   }
   return false;
+}
+
+/**
+ * Story payload for Overview. Omitted once a second expedition has resolved.
+ * Scans reports only after the scripted flag is set.
+ */
+export function firstExpeditionCardFor(
+  player: PlayerState,
+  universe: Pick<UniverseState, "expeditionReports">,
+): FirstExpeditionCard | null {
+  if (player.firstExpeditionCompleted !== true) return null;
+  if (Math.floor(player.achievements?.expeditions ?? 0) >= 2) return null;
+  const reports = universe.expeditionReports;
+  if (!reports) return null;
+  for (const report of Object.values(reports)) {
+    if (!report || report.playerId !== player.id || report.firstLaunch !== true) {
+      continue;
+    }
+    const ships: { name: string; count: number }[] = [];
+    for (const id of SHIP_ORDER) {
+      const count = report.shipsDelta?.[id] ?? 0;
+      if (count > 0) ships.push({ name: SHIPS[id].name, count });
+    }
+    return {
+      reportId: report.id,
+      summary: report.summary,
+      cargo: { ...report.cargoGained },
+      ships,
+    };
+  }
+  return null;
 }

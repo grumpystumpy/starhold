@@ -17,6 +17,11 @@ import {
 import { levelUpCost } from "./formulas-levels.js";
 import type { OfficerId, Resources, UniverseState } from "./types.js";
 import { advanceUniverse } from "./world-arrival.js";
+import {
+  settleAllianceChallengeClaim,
+  type LoopActionResult,
+} from "./world-alliance-challenge.js";
+import { settleBountyClaim, type BountyActionResult } from "./world-bounty.js";
 import { claimGoal, type GoalActionResult } from "./world-goals.js";
 import {
   canClaimDailyLogin,
@@ -105,6 +110,41 @@ export function claimPlayerGoal(
   }
   advanceUniverse(universe, now);
   return claimGoal(universe, playerId, goalId, now);
+}
+
+/**
+ * Claim the open weekly alliance challenge.
+ * Advances first so an offline expedition or raid counts before the check.
+ * A second call does not pay again.
+ */
+export function claimAllianceWeeklyChallenge(
+  universe: UniverseState,
+  playerId: string,
+  now = Date.now(),
+): LoopActionResult {
+  if (!universe.players[playerId]) {
+    return { ok: false, error: "Unknown player." };
+  }
+  advanceUniverse(universe, now);
+  return settleAllianceChallengeClaim(universe, playerId, now);
+}
+
+/**
+ * Claim one daily bounty bonus.
+ * Advances first so a returning clear is recorded before the check.
+ * A second call does not pay again.
+ */
+export function claimDailyBounty(
+  universe: UniverseState,
+  playerId: string,
+  slot: number,
+  now = Date.now(),
+): BountyActionResult {
+  if (!universe.players[playerId]) {
+    return { ok: false, error: "Unknown player." };
+  }
+  advanceUniverse(universe, now);
+  return settleBountyClaim(universe, playerId, slot, now);
 }
 
 /** Exchange one fixed resource bundle for 1500 Starshards, or vice versa. */

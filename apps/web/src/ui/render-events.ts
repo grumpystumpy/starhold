@@ -2,7 +2,11 @@ import {
   FLEET_SAVE_MIN_LEAD_MS,
   type FleetMission,
   type FleetSaveSuggestion,
+  type GalaxyNewsCategory,
+  type GalaxyNewsEntry,
   type PlayerView,
+  type Resources,
+  type RivalLedgerEntry,
 } from "@starhold/game";
 import { fmt, fmtCompact, fmtCoords, fmtCoordsLink, fmtEta, remainingSeconds } from "./format";
 import { isFleetSaveDismissed } from "./fleet-save-dismiss";
@@ -102,6 +106,79 @@ function renderCoordLink(c: { galaxy: number; system: number; slot: number } | s
   return `<a href="/galaxy?galaxy=${c.galaxy}&amp;system=${c.system}" class="coord-link" data-galaxy-coords="${formatted}">${formatted}</a>`;
 }
 
+export function formatGalaxyNewsStamp(at: number): string {
+  return new Date(at).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function newsCategoryLabel(category: GalaxyNewsCategory): string {
+  switch (category) {
+    case "battle":
+      return "Battle";
+    case "boss":
+      return "Boss";
+    case "moon":
+      return "Moon";
+    case "war":
+      return "War";
+    default: {
+      const unexpected: never = category;
+      return unexpected;
+    }
+  }
+}
+
+function newsRowHtml(entry: GalaxyNewsEntry): string {
+  const stamp = formatGalaxyNewsStamp(entry.at);
+  return `<li class="galaxy-news-row" data-testid="galaxy-news-row"><span class="chip galaxy-news-badge galaxy-news-badge-${entry.category}" data-testid="galaxy-news-badge">${newsCategoryLabel(entry.category)}</span><span class="galaxy-news-headline">${escapeHtml(entry.headline)}</span><time class="galaxy-news-when" datetime="${escapeAttr(new Date(entry.at).toISOString())}">${escapeHtml(stamp)}</time></li>`;
+}
+
+/**
+ * Public headlines. Empty when there is nothing to say.
+ * Shown from the events strip on Galaxy and Messages only.
+ */
+export function galaxyNewsFeedHtml(view: PlayerView): string {
+  const rows = view.galaxyNews ?? [];
+  if (rows.length === 0) return "";
+  const latest = rows[0]!;
+  const rest = rows.slice(1).map((entry) => newsRowHtml(entry)).join("");
+  const list =
+    rest.length > 0
+      ? `<ul class="galaxy-news-list" data-testid="galaxy-news-list">${rest}</ul>`
+      : `<ul class="galaxy-news-list" data-testid="galaxy-news-list"></ul>`;
+  return `<section class="galaxy-news" data-testid="galaxy-news" aria-label="Galaxy news"><details class="galaxy-news-details"><summary class="galaxy-news-summary"><span class="galaxy-news-heading">Galaxy news (${fmt(rows.length)})</span>${newsRowHtml(latest)}</summary>${list}</details></section>`;
+}
+
+function lootLine(label: string, resources: Resources): string {
+  return `${label} ${fmtCompact(resources.metal)} metal, ${fmtCompact(resources.crystal)} crystal, ${fmtCompact(resources.deuterium)} deuterium`;
+}
+
+function rivalRowHtml(row: RivalLedgerEntry, busy: boolean): string {
+  const id = escapeAttr(row.playerId);
+  const coords = `${row.lastCoords.galaxy}:${row.lastCoords.system}:${row.lastCoords.slot}`;
+  const revenge = row.theyAttackedLast
+    ? `<span class="chip rival-revenge" data-testid="rival-revenge-${id}">Revenge</span>`
+    : "";
+  const disabled = busy ? " disabled" : "";
+  const winLabel = row.wins === 1 ? "win" : "wins";
+  const lossLabel = row.losses === 1 ? "loss" : "losses";
+  return `<li class="rival-row" data-testid="rival-row-${id}"><div class="rival-main"><strong>${escapeHtml(row.name)}</strong>${revenge}</div><p class="hint" data-testid="rival-tally-${id}">${fmt(row.wins)} ${winLabel} · ${fmt(row.losses)} ${lossLabel} · ${lootLine("Loot taken", row.lootTaken)} · ${lootLine("Loot lost", row.lootLost)} · Last ${escapeHtml(fmtCoords(row.lastCoords))} · ${escapeHtml(formatGalaxyNewsStamp(row.lastAt))}</p><span class="rival-actions"><button type="button" data-testid="rival-spy-${id}" data-rival-mission="espionage" data-rival-coords="${escapeAttr(coords)}"${disabled}>Spy</button><button type="button" data-testid="rival-attack-${id}" data-rival-mission="raid" data-rival-coords="${escapeAttr(coords)}"${disabled}>Attack</button></span></li>`;
+}
+
+/** Private head-to-head ledger. Mounted as the Messages Rivals tab. */
+export function rivalsLedgerHtml(view: PlayerView, busy = false): string {
+  const rows = view.rivals ?? [];
+  const body =
+    rows.length === 0
+      ? `<p class="hint" data-testid="rivals-empty">No rivals yet. A raid against another commander starts the ledger.</p>`
+      : `<ul class="rivals-list" data-testid="rivals-list">${rows.map((row) => rivalRowHtml(row, busy)).join("")}</ul>`;
+  return `<section class="rivals-ledger" data-testid="rivals-ledger" aria-label="Rivals"><h2>Rivals</h2>${body}</section>`;
+}
+
 /** Compact boss status for the fleet-events strip. Empty when no boss is tracked. */
 export function pirateBossEventCard(
   view: PlayerView,
@@ -140,10 +217,13 @@ export function eventsBannerHtml(
 ): string {
   // Galaxy keeps this card and puts Raid boss on it. The in-panel banner is
   // not rendered, so an active mothership is one notice. Cooldown has no button.
+  // News stays off Overview so the first screen is not a second feed.
+  const news =
+    page === "galaxy" || page === "messages" ? galaxyNewsFeedHtml(view) : "";
   const includeRaid = page === "galaxy" && view.pirateBoss?.activeUntil != null;
   const card = pirateBossEventCard(view, now, { includeRaid, busy });
   const rows = eventRows(view);
-  if (rows.length === 0) return card;
+  if (rows.length === 0) return news + card;
 
   const renderRow = ({ fleet, hostile }: { fleet: FleetMission; hostile: boolean }, isSoonest = false) => {
     const presentation = eventPresentation(fleet, hostile);
@@ -180,7 +260,7 @@ export function eventsBannerHtml(
     ? `<ul class="events-dropdown-list" data-testid="events-dropdown-list">${remainingRows.map((r) => renderRow(r, false)).join("")}</ul>`
     : `<ul class="events-dropdown-list" data-testid="events-dropdown-list"></ul>`;
 
-  return card + `<section class="events-banner" aria-label="Fleet events" data-testid="events-banner"><details class="events-dropdown" data-testid="events-dropdown"><summary class="events-dropdown-summary" data-testid="events-dropdown-summary"><h2>Fleet events (${rows.length})</h2>${soonestHtml}</summary>${remainingHtml}</details></section>`;
+  return news + card + `<section class="events-banner" aria-label="Fleet events" data-testid="events-banner"><details class="events-dropdown" data-testid="events-dropdown"><summary class="events-dropdown-summary" data-testid="events-dropdown-summary"><h2>Fleet events (${rows.length})</h2>${soonestHtml}</summary>${remainingHtml}</details></section>`;
 }
 
 let timer: number | undefined;

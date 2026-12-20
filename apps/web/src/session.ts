@@ -100,6 +100,11 @@ export const session = {
   saveProgressOpen: false,
   /** Research page payer. UI only — not saved, not sent unless it is not the open world. */
   researchPayFromId: null as string | null,
+  /**
+   * Wall-clock ms. The first-launch banner paints until this time.
+   * Not a save field.
+   */
+  firstLaunchUntil: 0,
 };
 
 let paintImpl: () => void = () => {};

@@ -918,6 +918,29 @@ export async function claimGoalReward(
   return parse<PlayerView>(res);
 }
 
+export async function claimAllianceChallengeReward(
+  playerId: string,
+): Promise<PlayerView> {
+  const res = await credFetch("/api/alliance/challenge/claim", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ playerId }),
+  });
+  return parse<PlayerView>(res);
+}
+
+export async function claimBountyReward(
+  playerId: string,
+  slot: number,
+): Promise<PlayerView> {
+  const res = await credFetch("/api/bounty/claim", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ playerId, slot }),
+  });
+  return parse<PlayerView>(res);
+}
+
 export async function claimOnboarding(
   playerId: string,
   stepId: string,

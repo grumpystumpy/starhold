@@ -34,6 +34,10 @@ import type {
   WarScore,
   WarSide,
 } from "./types.js";
+import {
+  noteAllianceWarConcluded,
+  noteAllianceWarDeclared,
+} from "./galaxy-news.js";
 import { pushEventLog } from "./world-event-log.js";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
@@ -355,6 +359,7 @@ export function commitScoredWar(
   }
   const war = makeWar(alliance.id, target.id, now, now + WAR_DURATION_MS);
   wars(universe)[war.id] = war;
+  noteAllianceWarDeclared(universe, now, alliance.tag, target.tag);
 }
 
 function scoreBucket(side: WarSide, allianceId: string): WarScore {
@@ -518,6 +523,15 @@ export function resolveWar(
   for (const left of war.sides.a.allianceIds) {
     for (const right of war.sides.b.allianceIds) dropRelation(universe, left, right);
   }
+  noteAllianceWarConcluded(
+    universe,
+    now,
+    {
+      a: allianceTag(universe, war.sides.a.leadAllianceId),
+      b: allianceTag(universe, war.sides.b.leadAllianceId),
+    },
+    winner,
+  );
   delete universe.wars?.[warId];
   if (universe.wars && Object.keys(universe.wars).length === 0) delete universe.wars;
   return { ok: true };

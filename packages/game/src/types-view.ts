@@ -220,6 +220,10 @@ export interface ExpeditionReport {
   newAlienBaseId?: string;
   newBaseCoords?: Coordinates;
   summary: string;
+  /**
+   * Story card for the scripted first expedition. Missing on older reports.
+   */
+  firstLaunch?: boolean;
 }
 
 export interface DebrisField {
@@ -489,6 +493,102 @@ export interface AllianceGalaxyMarker {
   expiresAt: number;
 }
 
+export type AllianceChallengeKind =
+  | "pirateBases"
+  | "expeditions"
+  | "alienBases"
+  | "debris";
+
+/** Resources plus Starshards. Used by weekly alliance challenges and daily bounties. */
+export interface LoopReward {
+  starshards: number;
+  metal: number;
+  crystal: number;
+  deuterium: number;
+}
+
+/**
+ * Shared weekly alliance goal. Missing on older saves.
+ * Replaced when `weekKey` is not the open ISO week.
+ */
+export interface AllianceWeeklyChallenge {
+  weekKey: string;
+  kind: AllianceChallengeKind;
+  /** Frozen when the week opens. */
+  target: number;
+  progress: number;
+  contributions: Record<string, number>;
+  /** playerId → claim time. Kept if the member leaves and rejoins. */
+  claimedBy?: Record<string, number>;
+  /** Member count used to freeze `target`. */
+  memberCountAtOpen?: number;
+}
+
+export interface AllianceChallengeContributionView {
+  playerId: string;
+  name: string;
+  amount: number;
+  /** False when they contributed and then left. */
+  member: boolean;
+}
+
+export interface AllianceChallengeView {
+  weekKey: string;
+  kind: AllianceChallengeKind;
+  title: string;
+  detail: string;
+  progress: number;
+  target: number;
+  /** Next Monday 00:00 UTC. */
+  resetsAt: number;
+  contributions: AllianceChallengeContributionView[];
+  myContribution: number;
+  complete: boolean;
+  claimed: boolean;
+  canClaim: boolean;
+  reward: LoopReward;
+}
+
+export type BountyThreat = "low" | "medium" | "high";
+
+/** One daily bounty target stored on the player. */
+export interface BountySlotState {
+  slot: number;
+  kind: "pirate" | "alien";
+  baseId: string;
+  name: string;
+  coords: Coordinates;
+  tier: number;
+  threat: BountyThreat;
+  bonus: LoopReward;
+}
+
+/**
+ * Daily pirate/alien bounty board. Missing on older saves.
+ * A new UTC `dayKey` replaces the slots.
+ */
+export interface PlayerBountyBoard {
+  dayKey: string;
+  slots: BountySlotState[];
+  /** Slot index → time this commander cleared that base. */
+  completed?: Record<string, number>;
+  /** Slot index → time the bonus was paid. */
+  claimed?: Record<string, number>;
+}
+
+export interface BountySlotView extends BountySlotState {
+  status: "open" | "cleared" | "lost";
+  claimed: boolean;
+  canClaim: boolean;
+}
+
+export interface BountyBoardView {
+  dayKey: string;
+  /** Next 00:00 UTC. */
+  resetsAt: number;
+  slots: BountySlotView[];
+}
+
 /** Fleet deep-link when Joint Strike helpers are present in this build. */
 export interface AcsPrefill {
   coords: Coordinates;
@@ -558,6 +658,11 @@ export interface AllianceRecord {
    * Missing means the alliance may still designate one.
    */
   warCapitalVacated?: boolean;
+  /**
+   * Shared weekly team challenge. Missing on older saves.
+   * Stamped on the next alliance read for the open ISO week.
+   */
+  weeklyChallenge?: AllianceWeeklyChallenge;
 }
 
 export interface AllianceMemberView {
@@ -609,6 +714,11 @@ export interface AllianceView {
   warCapital?: AllianceWarCapitalView;
   /** Newest finished wars first. */
   pastWars?: AlliancePastWar[];
+  /**
+   * This ISO week's shared challenge. Filled by allianceViewFor.
+   * Older responses may omit it.
+   */
+  weeklyChallenge?: AllianceChallengeView;
 }
 
 export interface AllianceRelationView {
@@ -774,6 +884,32 @@ export interface VacationModeState {
   startedAt: number;
 }
 
+/** One other commander on this player's private revenge ledger. */
+export interface RivalLedgerEntry {
+  playerId: string;
+  name: string;
+  wins: number;
+  losses: number;
+  lootTaken: Resources;
+  lootLost: Resources;
+  lastAt: number;
+  /** Target coordinates of the latest encounter. */
+  lastCoords: Coordinates;
+  /** They were the attacker on that latest encounter. */
+  theyAttackedLast: boolean;
+}
+
+/** Public galaxy headline. Colonies are never a category. */
+export type GalaxyNewsCategory = "battle" | "boss" | "moon" | "war";
+
+/** One public headline. Newest first on `UniverseState.galaxyNews`. */
+export interface GalaxyNewsEntry {
+  id: string;
+  at: number;
+  category: GalaxyNewsCategory;
+  headline: string;
+}
+
 export interface PlayerState {
   id: string;
   name: string;
@@ -863,10 +999,27 @@ export interface PlayerState {
    */
   goals?: PlayerGoalState;
   /**
+   * ISO week (`YYYY-Www`) of the alliance challenge this commander already
+   * claimed. Missing on older saves. Blocks a second claim in another
+   * alliance during the same week, including after leave and rejoin.
+   */
+  allianceChallengeClaimedWeek?: string;
+  /**
+   * Daily bounty targets near the active planet. Missing on older saves.
+   * Regenerated when `dayKey` is not today's UTC day.
+   */
+  bountyBoard?: PlayerBountyBoard;
+  /**
    * One-time commander tutorial. Missing on older saves.
    * Steps are evaluated live; this object only stores claims and dismiss.
    */
   onboarding?: PlayerOnboardingState;
+  /**
+   * Set when this commander's first expedition resolves to the scripted
+   * derelict. Missing on older saves. A read does not create it.
+   * A commander who already has an expedition on record skips the script.
+   */
+  firstExpeditionCompleted?: boolean;
   /**
    * Mid-game milestone guide hidden. Missing on older saves.
    * A read does not create this field.
@@ -885,6 +1038,11 @@ export interface PlayerState {
   lastActiveAt?: number;
   /** Synthetic empire alerts. Missing on old saves — migrate to []. */
   eventLog?: EventLogEntry[];
+  /**
+   * Private head-to-head PvP ledger. Newest first, capped at `RIVALS_CAP`.
+   * Missing on older saves. A read does not invent it.
+   */
+  rivals?: RivalLedgerEntry[];
   /** Open monthly season counters. Missing on older saves until the next read. */
   season?: SeasonPlayerCounters;
   /** Owned titles and planet skins. */
@@ -1024,6 +1182,40 @@ export interface NextGoalSuggestion {
   /** Why this step is next, using catalog names and levels only. */
   rationale: string;
   targetNavPage: OnboardingNavPage;
+}
+
+/** Page that clears the next missing prerequisite. */
+export type NextUnlockPage = "buildings" | "research" | "shipyard";
+
+export interface NextUnlockPrerequisite {
+  /** Catalog name and required level, for example `Shipyard level 2`. */
+  label: string;
+  met: boolean;
+  have: number;
+  need: number;
+}
+
+/**
+ * Next curated unlock. Computed on read. Not stored and pays nothing.
+ */
+export interface NextUnlock {
+  /** `ship:<shipId>` or `research:<researchId>`. */
+  id: string;
+  name: string;
+  /** Catalog description. One short benefit line. */
+  flavor: string;
+  /** Floor of met prerequisite levels over required levels, 0–99 while open. */
+  progressPercent: number;
+  prerequisites: NextUnlockPrerequisite[];
+  targetNavPage: NextUnlockPage;
+}
+
+/** View-only story for the scripted first expedition. Not a save field. */
+export interface FirstExpeditionCard {
+  reportId: string;
+  summary: string;
+  cargo: Resources;
+  ships: { name: string; count: number }[];
 }
 
 export interface OnboardingView {
@@ -1174,6 +1366,11 @@ export interface UniverseState {
    * Not the seasonal pirate mothership.
    */
   galaxyEvent?: GalaxyEventState;
+  /**
+   * Public galaxy headlines, newest first, capped at `GALAXY_NEWS_CAP`.
+   * Missing on older saves. Colony founding is never written here.
+   */
+  galaxyNews?: GalaxyNewsEntry[];
   /**
    * Set on a player-scoped request. NPC raids and growth run on the
    * maintenance pass instead of the page-load tick. Not persisted.
@@ -1377,6 +1574,11 @@ export interface PlayerView {
   };
   player: PlayerState;
   planet: PlanetState;
+  /**
+   * Metal and crystal debris in orbit of the active body.
+   * Omitted when the field is empty. Not a save field and not a new query.
+   */
+  orbitalDebris?: { metal: number; crystal: number };
   /** Derived art for the active body (not persisted). */
   planetArt: PlanetArtFields;
   ownedPlanets: Array<
@@ -1489,6 +1691,11 @@ export interface PlayerView {
   /** Daily and weekly goals for the current UTC periods. */
   goals: GoalView[];
   /**
+   * Daily pirate and alien bounty board. Filled by playerView.
+   * Older responses may omit it.
+   */
+  bountyBoard?: BountyBoardView;
+  /**
    * One-time achievements. Filled by playerView. Older responses may omit it.
    */
   achievements?: AchievementView[];
@@ -1499,6 +1706,16 @@ export interface PlayerView {
    * which keep Send max expeditions visible.
    */
   hasResolvedExpedition?: boolean;
+  /**
+   * Next curated unlock. Null when every milestone is already open.
+   * Computed on read. Older responses may omit it.
+   */
+  nextUnlock?: NextUnlock | null;
+  /**
+   * Story card after the scripted first expedition, until a second one
+   * resolves. Omitted when there is nothing to show. Not a save field.
+   */
+  firstExpeditionCard?: FirstExpeditionCard;
   /**
    * What's-new popup for a release this commander has not dismissed.
    * Null when the latest release key is already dismissed. Older responses omit it.
@@ -1518,6 +1735,16 @@ export interface PlayerView {
   pirateBoss?: PirateBossView;
   /** Active galaxy event, if its 24h window covers `now`. */
   galaxyEvent?: GalaxyEventView;
+  /**
+   * This commander's rival ledger. Present on a messages read and a full
+   * read. Omitted from the overview poll.
+   */
+  rivals?: RivalLedgerEntry[];
+  /**
+   * Public galaxy headlines. Present on messages, galaxy, and a full read.
+   * Omitted from the overview poll. Never includes a new colony.
+   */
+  galaxyNews?: GalaxyNewsEntry[];
   /** Active 24h item buffs. */
   activeItemBuffs: ActiveItemBuffView[];
   /** Shop items catalog for UI. */

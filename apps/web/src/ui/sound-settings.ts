@@ -1,5 +1,10 @@
 import { readSoundEnabled } from "../settings";
 
+/** Sound switch on, and a click or key has already unlocked Web Audio. Reduced motion does not mute this. */
+export function queueFinishChimeAllowed(enabled: boolean, gestured: boolean): boolean {
+  return enabled && gestured;
+}
+
 export function soundSettingsHtml(): string {
   const on = readSoundEnabled();
   const pressed = on ? "true" : "false";

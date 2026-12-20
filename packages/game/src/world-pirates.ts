@@ -85,6 +85,7 @@ import {
   PIRATE_MAX_OVERDUE_RAIDS_PER_PLANET,
 } from "./data/tuning.js";
 import { recordCombatReport } from "./combat-share.js";
+import { notePirateBossKilled } from "./galaxy-news.js";
 import {
   galaxyEventDebrisMult,
   galaxyEventShieldMods,
@@ -143,6 +144,8 @@ import {
   utcDayKey,
 } from "./world-boosts.js";
 import { noteAchievementCount } from "./world-achievements.js";
+import { noteAllianceChallenge } from "./world-alliance-challenge.js";
+import { ensureBountyBoard, noteBountyClear } from "./world-bounty.js";
 import { noteGoalMetric } from "./world-goals.js";
 import { emptyCargo, planetAtCoords } from "./world-bootstrap.js";
 import { consumeTickBudget, syncPlanetForTick, tickBudget, tickTimeBudgetExpired } from "./tick-budget.js";
@@ -3080,9 +3083,11 @@ function resolveNpcRaidArrival(
       crystal: loot.crystal + skim.skimmed.crystal,
       deuterium: loot.deuterium,
     };
+    if (owner) ensureBountyBoard(universe, owner, now);
     if (kind === "pirate") {
       markPirateDestroyed(base as PirateBase, now);
       finishSeasonalPirateBoss(universe, base as PirateBase, now);
+      if (bossStrike) notePirateBossKilled(universe, now);
     }
     else markAlienDestroyed(base as AlienBase, now);
     if (owner) {
@@ -3100,7 +3105,11 @@ function resolveNpcRaidArrival(
       if (kind === "pirate") {
         noteGoalMetric(owner, "pirateWin", 1, now);
         noteAchievementCount(owner, "pirateBasesDestroyed", 1);
+        noteAllianceChallenge(universe, owner.id, "pirateBases", 1, now);
+      } else {
+        noteAllianceChallenge(universe, owner.id, "alienBases", 1, now);
       }
+      noteBountyClear(universe, owner, base.id, kind, now);
       attackerXp =
         xpForCombatWin(killed) +
         xpForPirateBaseDestroy(tierAtFight) +

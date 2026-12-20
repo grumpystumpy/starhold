@@ -7,6 +7,7 @@ import {
   defenderFromSpyReport,
   parseCombatSimPaste,
   runCombatSandbox,
+  runMultiCombatSim,
   simulateCombat,
 } from "./combat-sim.js";
 import { emptyDefenses, emptyFleetShips, emptyResearch, resolveCombat } from "./formulas.js";
@@ -155,5 +156,25 @@ describe("combat simulator", () => {
     assert.equal(universe.fleets[fleetId!]!.ships.scout, 1);
     assert.equal(universe.fleets[fleetId!]!.ownerPlayerId, fleet.ownerPlayerId);
     assert.equal(home.ships.scout, 0);
+  });
+});
+
+import { runMultiCombatSim } from "./combat-sim.js";
+
+describe("multi-run combat odds", () => {
+  it("is deterministic with fixed seed and produces win/draw/loss percentages", () => {
+    const input = {
+      attacker: { lightFighter: 20, cruiser: 5 },
+      defender: { lightFighter: 15 },
+      defenses: { laserBattery: 10 },
+      attackerResearch: { weaponsTech: 5, shieldingTech: 3, armourTech: 3 },
+      seed: "multi-test",
+    };
+    const a = runMultiCombatSim(input, 10);
+    const b = runMultiCombatSim(input, 10);
+    assert.deepEqual(a.winPct + a.drawPct + a.lossPct, 100);
+    assert.equal(a.runs, 10);
+    assert.deepEqual(a, b); // deterministic
+    assert.ok(a.sampleResolution);
   });
 });

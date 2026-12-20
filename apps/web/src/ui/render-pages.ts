@@ -35,7 +35,7 @@ import {
 export { WEAKEST_FIRST_DEFENSES, WEAKEST_FIRST_SHIPS };
 import { SHIP_ART, UI_ART } from "./assets";
 import { fmt, fmtCompact, fmtCoords, fmtCoordsLink } from "./format";
-import { planetDiscHtml } from "./planet-disc";
+import { livingPlanetHtml, livingPlanetState, orbitalDebrisFor, planetDiscHtml } from "./planet-disc";
 import type { NavPage } from "./nav";
 import { classPanelHtml } from "./render-class";
 import {
@@ -163,20 +163,34 @@ function overviewPage(view: PlayerView, busy: boolean): string {
       </div>
       <div class="overview-hero">
         <div class="planet-frame" data-testid="planet-skin-frame" data-planet-skin="${escapeAttr(skin)}">
-          ${planetDiscHtml({
-            src:
-              planet.kind === "moon"
-                ? view.planetArt.artThumbUrl
-                : view.planetArt.artUrl,
-            artId: view.planetArt.artId,
-            size: planet.kind === "moon" ? 96 : 168,
-            className:
-              planet.kind === "moon"
-                ? "planet-disc-hero planet-disc-hero-moon"
-                : "planet-disc-hero",
-            testId: "overview-planet-art",
-            lazy: false,
-          })}
+          ${livingPlanetHtml(
+            planetDiscHtml({
+              src:
+                planet.kind === "moon"
+                  ? view.planetArt.artThumbUrl
+                  : view.planetArt.artUrl,
+              artId: view.planetArt.artId,
+              size: planet.kind === "moon" ? 96 : 168,
+              className:
+                planet.kind === "moon"
+                  ? "planet-disc-hero planet-disc-hero-moon"
+                  : "planet-disc-hero",
+              testId: "overview-planet-art",
+              lazy: false,
+            }),
+            livingPlanetState({
+              buildings: planet.buildings,
+              energyProduced: economy.energy.produced,
+              energyUsed: economy.energy.used,
+              buildQueue: planet.buildQueue?.length ?? 0,
+              shipQueue: planet.shipQueue?.length ?? 0,
+              defenseQueue: planet.defenseQueue?.length ?? 0,
+              researchQueue: view.player.researchQueue?.length ?? 0,
+              moonId: planet.moonId,
+              debris: orbitalDebrisFor(view),
+            }),
+            planet.kind === "moon" ? 96 : 168,
+          )}
         </div>
         <div>
           <p class="overview-commander" data-testid="commander-name">${escapeHtml(view.player.name)}</p>
