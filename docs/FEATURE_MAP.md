@@ -638,6 +638,16 @@ A building, ship, defense, or research row that was on the last paint and is gon
 
 
 
+## Private notes, storage bars, and queue progress
+
+These three surfaces are browser-only. They do not add a poll, a route, a D1 write, or a save field.
+
+Private commander notes live in `localStorage` under `starhold-commander-notes` (`apps/web/src/commander-notes.ts`). A note is trimmed to 140 characters. An empty note deletes that commander. The list holds 200 commanders and drops the oldest. Corrupt JSON and a blocked store are ignored and do not throw. The commander dossier (`data-testid="commander-dossier"`) includes `data-testid="commander-note"`, a textarea with `maxlength="140"` and `data-commander-note`. Change and blur save it. The value is escaped. A galaxy list row shows `data-testid="galaxy-commander-note-<slot>"` beside the name when that commander has a note, and a mini row shows `data-testid="galaxy-mini-note-<planetId>"`. At 360px the preview is clipped and the pencil mark stays. The orbital map button uses the note as its `title`.
+
+Metal, crystal, and deuterium tiles in the top bar draw `data-testid="res-fill-metal"`, `res-fill-crystal`, and `res-fill-deuterium` (`storageFillBarHtml` in `apps/web/src/ui/storage-fill.ts`) in `--metal`, `--crystal`, and `--deut`. The percent is the loaded amount over storage capacity, clamped from 0 to 100. The 250ms countdown tick and the poll patch update the width in place. The Full and full-in labels stay. Energy and Starshards have no bar. The phone strip and the galaxy compact strip keep the bar at 2px.
+
+Building, ship, defense, and research queue rows show `data-testid="queue-progress"` (`apps/web/src/ui/queue-progress.ts`, drawn from `apps/web/src/ui/render-queues.ts`) beside the existing countdown. The percent comes from `startedAt` and `completesAt`, or from the row's duration when the item has not started. `paintCountdown` in `apps/web/src/ui/countdown.ts` updates it. A colony rail status line and an empire-table queue header use the same bar when the open planet's queue, or the research queue, already has those times. Cancel, reorder, and the ETA text stay. `prefers-reduced-motion: reduce` drops the width transition.
+
 ## Battle Replay Viewer & Multi-Run Simulator
 
 Additive, save-compatible.

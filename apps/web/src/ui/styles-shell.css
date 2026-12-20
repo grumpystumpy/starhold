@@ -1263,6 +1263,11 @@ button.planet-rename-pencil:focus-visible {
     line-height: 1.15;
   }
 
+  .resource-bar .res-fill {
+    height: 2px;
+    margin-top: 0.08rem;
+  }
+
   .resource-bar .res.energy .sub {
     font-size: 0.58rem;
     letter-spacing: -0.01em;
@@ -1493,6 +1498,10 @@ button.planet-rename-pencil:focus-visible {
   }
   .resource-bar .res .sub {
     font-size: 0.6rem;
+  }
+  .resource-bar .res-fill {
+    height: 2px;
+    margin-top: 0.04rem;
   }
   .flash {
     padding: 0.2rem 0.35rem;

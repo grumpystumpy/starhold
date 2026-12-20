@@ -165,6 +165,10 @@ import {
   toggleGalaxyFavorite,
   jumpTargetFromFavoriteId,
 } from "./galaxy-favorites";
+import {
+  browserCommanderNotesStorage,
+  saveCommanderNote,
+} from "./commander-notes";
 import { saveGalaxyView } from "./galaxy-view";
 import {
   closeGalaxyActionSheet,
@@ -2308,11 +2312,29 @@ export function bindClickHandlers(): void {
     true,
   );
 
+  root.addEventListener(
+    "blur",
+    (ev) => {
+      const el = ev.target;
+      if (!(el instanceof HTMLTextAreaElement) || !el.hasAttribute("data-commander-note")) return;
+      const id = el.getAttribute("data-commander-note");
+      if (!id) return;
+      saveCommanderNote(browserCommanderNotesStorage(), id, el.value);
+      schedulePaint();
+    },
+    true,
+  );
+
   root.addEventListener("change", (ev) => {
     const el = ev.target;
     if (el instanceof HTMLInputElement && el.hasAttribute("data-galaxy-favorite-label")) {
       const id = el.getAttribute("data-galaxy-favorite-label");
       if (id) labelGalaxyFavorite(browserFavoriteStorage(), id, el.value);
+      return;
+    }
+    if (el instanceof HTMLTextAreaElement && el.hasAttribute("data-commander-note")) {
+      const id = el.getAttribute("data-commander-note");
+      if (id) saveCommanderNote(browserCommanderNotesStorage(), id, el.value);
       return;
     }
     if (el instanceof HTMLSelectElement && el.matches("[data-sim-spy]")) {

@@ -1,4 +1,5 @@
-import { storageFillState, storageSubHtml } from "./storage-fill";
+import { queueProgressPercent, formatQueuePercent } from "./queue-progress";
+import { applyStorageFillBar, storageFillState, storageSubHtml } from "./storage-fill";
 import { session } from "../session";
 import { fmtAffordableDuration } from "./affordable";
 import { writeExactResource } from "./exact-resources";
@@ -36,7 +37,29 @@ function paintLocalResources(now: number): void {
     tile.classList.toggle("is-near-full", state.isNearFull && !state.isFull);
     const sub = tile.querySelector(".sub");
     if (sub) sub.innerHTML = storageSubHtml(cls, perHour, cap, state);
+    applyStorageFillBar(tile, cls, amount, cap);
   }
+}
+
+function readClock(value: string | undefined): number | null {
+  if (value == null || value.trim() === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function paintQueueProgress(now: number): void {
+  document.querySelectorAll<HTMLElement>("[data-queue-progress]").forEach((el) => {
+    const pct = queueProgressPercent(now, {
+      startedAt: readClock(el.dataset.queueStarted),
+      completesAt: readClock(el.dataset.queueCompletes),
+      durationMs: readClock(el.dataset.queueDuration),
+    });
+    const shown = formatQueuePercent(pct);
+    el.setAttribute("aria-valuenow", shown);
+    el.setAttribute("aria-label", `Queue progress ${shown}%`);
+    const fill = el.querySelector<HTMLElement>(".queue-progress-fill");
+    if (fill) fill.style.width = `${shown}%`;
+  });
 }
 
 /**
@@ -72,6 +95,7 @@ export function paintCountdown(now = Date.now()): void {
         : "Affordable soon";
   });
   paintLocalResources(now);
+  paintQueueProgress(now);
 }
 
 function startInterval(): void {

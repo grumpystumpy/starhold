@@ -6,11 +6,12 @@ import {
   type PlayerView,
 } from "@starhold/game";
 import { fmt, fmtEta, remainingSeconds } from "./format";
+import { queueProgressHtml, type QueueClock } from "./queue-progress";
 import { escapeHtml } from "./render-escape";
 
-function etaSpan(completesAt: number, now: number): string {
+function etaSpan(completesAt: number, now: number, clock: QueueClock): string {
   const secs = remainingSeconds(completesAt, now);
-  return `<span class="eta" data-eta-until="${completesAt}" data-testid="eta">${fmtEta(secs)}</span>`;
+  return `<span class="eta" data-eta-until="${completesAt}" data-testid="eta">${fmtEta(secs)}</span>${queueProgressHtml(now, clock)}`;
 }
 
 function reorderControls(
@@ -43,21 +44,38 @@ function queueActions(
 }
 
 function queueItemEta(
-  item: { completesAt: number; remainingSeconds?: number; startedAt: number | null },
+  item: {
+    completesAt: number;
+    remainingSeconds?: number;
+    startedAt: number | null;
+    workSeconds?: number;
+  },
   index: number,
   now: number,
   cursorMs: { value: number },
 ): string {
   if (index === 0 && item.startedAt != null) {
     cursorMs.value = Math.max(cursorMs.value, item.completesAt);
-    return etaSpan(item.completesAt, now);
+    const duration =
+      typeof item.workSeconds === "number" && item.workSeconds > 0
+        ? item.workSeconds * 1000
+        : null;
+    return etaSpan(item.completesAt, now, {
+      startedAt: item.startedAt,
+      completesAt: item.completesAt,
+      durationMs: duration,
+    });
   }
   const secs =
     item.remainingSeconds ??
     Math.max(1, Math.ceil((item.completesAt - cursorMs.value) / 1000));
   const until = cursorMs.value + secs * 1000;
   cursorMs.value = until;
-  return etaSpan(until, now);
+  return etaSpan(until, now, {
+    startedAt: null,
+    completesAt: until,
+    durationMs: secs * 1000,
+  });
 }
 
 export function buildQueueHtml(

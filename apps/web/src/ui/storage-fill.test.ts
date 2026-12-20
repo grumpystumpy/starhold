@@ -1,7 +1,14 @@
 import "../test-dom";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { storageFillState, storageSubHtml } from "./storage-fill.js";
+import {
+  applyStorageFillBar,
+  storageFillBarHtml,
+  storageFillPercent,
+  storageFillState,
+  storageSubHtml,
+} from "./storage-fill.js";
 import { resBlock } from "./render-chrome-join.js";
 
 describe("storageFillState", () => {
@@ -47,6 +54,73 @@ describe("storageFillState", () => {
     const s = storageFillState(27_000, 30_000, 0); // 90%
     assert.equal(s.isNearFull, true);
     assert.equal(s.kind, "none");
+  });
+});
+
+describe("storageFillPercent", () => {
+  it("clamps below zero, above the cap, and a missing cap to 0–100", () => {
+    assert.equal(storageFillPercent(50, 100), 50);
+    assert.equal(storageFillPercent(5_000, 30_000), 16.7);
+    assert.equal(storageFillPercent(-20, 100), 0);
+    assert.equal(storageFillPercent(250, 100), 100);
+    assert.equal(storageFillPercent(10, 0), 0);
+    assert.equal(storageFillPercent(10, -5), 0);
+    assert.equal(storageFillPercent(Number.NaN, 100), 0);
+    assert.equal(storageFillPercent(10, Number.POSITIVE_INFINITY), 0);
+  });
+});
+
+describe("storage fill bar", () => {
+  it("renders a clamped bar in the resource tile and keeps the Full label", () => {
+    const full = resBlock("metal", "Metal", 30_000, 1000, 30_000, "/icon.png");
+    assert.match(full, /data-testid="res-full-metal"/);
+    assert.match(full, /data-testid="res-fill-metal"/);
+    assert.match(full, /aria-valuenow="100"/);
+    assert.match(full, /aria-label="Metal storage 100%"/);
+    assert.match(full, /style="width:100%"/);
+    const partial = storageFillBarHtml("crystal", 10_000, 20_000);
+    assert.match(partial, /data-testid="res-fill-crystal"/);
+    assert.match(partial, /aria-valuenow="50"/);
+    assert.match(partial, /style="width:50%"/);
+    const over = resBlock("deuterium", "Deuterium", 40_000, 0, 30_000, "/icon.png");
+    assert.match(over, /data-testid="res-fill-deuterium"/);
+    assert.match(over, /aria-valuenow="100"/);
+    assert.equal(storageFillBarHtml("energy", 10, 100), "");
+  });
+
+  it("paints the existing bar from the latest amount", () => {
+    const fill = { style: { width: "0%" } };
+    const attrs: Record<string, string> = {};
+    const bar = {
+      setAttribute(name: string, value: string) {
+        attrs[name] = value;
+      },
+      querySelector(sel: string) {
+        return sel === ".res-fill-bar" ? fill : null;
+      },
+    };
+    const tile = {
+      querySelector(sel: string) {
+        return sel === '[data-testid="res-fill-metal"]' ? bar : null;
+      },
+    };
+    applyStorageFillBar(tile as unknown as ParentNode, "metal", -5, 100);
+    assert.equal(fill.style.width, "0%");
+    assert.equal(attrs["aria-valuenow"], "0");
+    applyStorageFillBar(tile as unknown as ParentNode, "metal", 150, 100);
+    assert.equal(fill.style.width, "100%");
+    assert.equal(attrs["aria-label"], "Metal storage 100%");
+  });
+
+  it("uses each resource color and stays a thin bar on the phone strip", () => {
+    const panels = readFileSync(new URL("./styles-panels.css", import.meta.url), "utf8");
+    const shell = readFileSync(new URL("./styles-shell.css", import.meta.url), "utf8");
+    const polish = readFileSync(new URL("./styles-polish.css", import.meta.url), "utf8");
+    assert.match(panels, /\.res\.metal \.res-fill-bar \{\s*background: var\(--metal\);/);
+    assert.match(panels, /\.res\.crystal \.res-fill-bar \{\s*background: var\(--crystal\);/);
+    assert.match(panels, /\.res\.deuterium \.res-fill-bar \{\s*background: var\(--deut\);/);
+    assert.match(shell, /\.resource-bar \.res-fill \{\s*height: 2px;/);
+    assert.match(polish, /galaxy-panel[\s\S]*\.resource-bar \.res-fill \{\s*height: 2px;/);
   });
 });
 

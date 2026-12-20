@@ -109,6 +109,29 @@ button.commander-name {
   border-top: 1px solid var(--line, #2a3242);
 }
 
+.commander-note-field {
+  display: block;
+  margin: 0.35rem 0 0.85rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.commander-note-field textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 0.3rem;
+  min-height: 2.6rem;
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
 @media (max-width: 640px) {
   .commander-dossier-stats {
     grid-template-columns: minmax(0, 1fr);
