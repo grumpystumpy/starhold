@@ -110,6 +110,7 @@ import { seasonLeaderboardView } from "./world-seasons.js";
 import { SHOP_ITEMS } from "./world-shop-items.js";
 import { getDebris } from "./world-tick.js";
 import { inboxUnreadAlertCount } from "./world-inbox.js";
+import { planetWithoutExpiredWreck } from "./world-salvage.js";
 import {
   omittedStateSections,
   type StatePollInclude,
@@ -762,7 +763,7 @@ export function playerView(
       fleetSpeed: universe.fleetSpeed,
     },
     player: wirePlayer,
-    planet,
+    planet: planetWithoutExpiredWreck(planet, now),
     ...(orbitalDebris ? { orbitalDebris } : {}),
     planetArt,
     ownedPlanets: player.planetIds

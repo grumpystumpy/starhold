@@ -26,6 +26,7 @@ import { ensureQueueFrontStarted } from "./world-queue-normalize.js";
 import { addSeasonEconomySpend } from "./world-seasons.js";
 import { storageForPlanet } from "./world-boosts.js";
 import { noteGoalMetric } from "./world-goals.js";
+import { claimFinishedWreckRepair } from "./world-salvage.js";
 
 const MIN_UNIT_SECONDS = 1e-9;
 
@@ -170,6 +171,8 @@ export function advancePlanet(
     undefined,
     scoreSpend,
   );
+
+  claimFinishedWreckRepair(state, now);
 
   const elapsedMs = Math.max(0, now - state.lastTickAt);
   if (elapsedMs > 0) {

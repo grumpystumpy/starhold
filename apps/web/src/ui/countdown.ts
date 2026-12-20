@@ -71,6 +71,11 @@ export function paintCountdown(now = Date.now()): void {
         ? `Affordable in ${fmtAffordableDuration(remainingMs / 1000)}`
         : "Affordable soon";
   });
+  document.querySelectorAll<HTMLElement>("[data-wreck-expires]").forEach((el) => {
+    if (el.dataset.wreckRepair === "1") return;
+    const until = Number(el.dataset.wreckExpires);
+    if (Number.isFinite(until) && until <= now) el.hidden = true;
+  });
   paintLocalResources(now);
 }
 

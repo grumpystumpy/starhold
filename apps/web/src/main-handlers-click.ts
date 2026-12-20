@@ -146,6 +146,8 @@ import {
   fleetStrikeTarget,
   doUnlockSkill,
   doUpgrade,
+  doStartSalvageRepair,
+  doBurnWreck,
 } from "./main-actions";
 import { parseFleetCoords, parseGalaxyCoords } from "./galaxy-coords";
 import {
@@ -1436,6 +1438,24 @@ export function bindClickHandlers(): void {
         const board = seasonClaim.getAttribute("data-season-claim");
         const seasonId = seasonClaim.getAttribute("data-season-id");
         if (board) void doClaimSeason(board, seasonId);
+        return;
+      }
+
+      const salvageRepair = closestActionEl(target, "[data-salvage-repair]");
+      if (salvageRepair) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const planetId = salvageRepair.getAttribute("data-planet-id");
+        if (planetId) void doStartSalvageRepair(planetId);
+        return;
+      }
+
+      const salvageBurn = closestActionEl(target, "[data-salvage-burn]");
+      if (salvageBurn) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const planetId = salvageBurn.getAttribute("data-planet-id");
+        if (planetId) void doBurnWreck(planetId);
         return;
       }
 

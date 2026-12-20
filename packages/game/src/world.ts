@@ -58,6 +58,25 @@ export {
   queueDefenseBuild,
   naniteFactoryLevel,
 } from "./world-queues.js";
+export {
+  SALVAGE_MIN_LOSS_VALUE,
+  SALVAGE_REPAIR_BUILD_FRACTION,
+  SALVAGE_REPAIR_MIN_SECONDS,
+  SALVAGE_REPAIR_SHORTEN_CAP,
+  SALVAGE_REPAIR_SHORTEN_PER_LEVEL,
+  WRECK_FIELD_TTL_MS,
+  activeWreckField,
+  burnWreckField,
+  claimFinishedWreckRepair,
+  maybeRecordDefenderWreck,
+  planetWithoutExpiredWreck,
+  salvageRecoveryPercent,
+  salvageRecoveryShare,
+  salvageRepairSeconds,
+  salvageYardLevel,
+  startWreckRepair,
+} from "./world-salvage.js";
+export type { SalvageActionResult } from "./world-salvage.js";
 export { queueResearch } from "./world-research-queue.js";
 export {
   cancelQueueItem,

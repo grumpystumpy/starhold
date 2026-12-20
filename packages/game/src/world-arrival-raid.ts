@@ -54,6 +54,7 @@ import {
   galaxyEventDebrisMult,
   galaxyEventShieldMods,
 } from "./world-galaxy-events.js";
+import { maybeRecordDefenderWreck } from "./world-salvage.js";
 
 /** Resolve outbound raid at target; mutates fleet cargo/ships/reportId. */
 export function resolveRaidArrival(
@@ -128,6 +129,7 @@ export function resolveRaidArrival(
     },
   );
   target.ships = combat.defenderAfter;
+  maybeRecordDefenderWreck(target, defenderBefore, combat.defenderAfter, now);
   const rebuilt = rebuildDefenses(
     defensesBefore,
     combat.defensesAfter,

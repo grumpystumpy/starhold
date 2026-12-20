@@ -232,6 +232,20 @@ export interface DebrisField {
   crystal: number;
 }
 
+/**
+ * One wreck the Salvage Yard can rebuild. Older saves omit it.
+ * `expiresAt` is the deadline to start repair. A started job ignores it.
+ */
+export interface WreckField {
+  ships: Partial<Record<ShipId, number>>;
+  createdAt: number;
+  expiresAt: number;
+  repair?: {
+    startedAt: number;
+    completesAt: number;
+  };
+}
+
 export interface PlanetState {
   id: string;
   ownerPlayerId: string;
@@ -267,6 +281,8 @@ export interface PlanetState {
   pirateHitHistory?: number[];
   /** Wall-clock ms of the last hostile fight that resolved against this planet. Absent means never. */
   lastAttackedAt?: number;
+  /** Recoverable defender hulls. Absent when there is no wreck. */
+  wreckField?: WreckField;
 }
 
 export type AllianceRole = "founder" | "officer" | "member";

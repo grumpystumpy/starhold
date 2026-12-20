@@ -14,8 +14,9 @@ import { advanceUniverse } from "./world-arrival.js";
 import { createUniverse, joinUniverse, setActivePlanet } from "./world.js";
 
 const NOW = 1_700_000_000_000;
-/** SHA-256 of JSON.stringify(universe) after omit-planetId queueResearch on 8bb07adb. */
-const GOLDEN_OMIT_SHA256 = "ba443d43b88e311c050fc246f247a16072b28c529a8613899b94177552684c3f";
+/** SHA-256 of JSON.stringify(universe) after omit-planetId queueResearch.
+ * New worlds include buildings.salvageYard = 0 (Salvage Yard). Older saves still omit it. */
+const GOLDEN_OMIT_SHA256 = "dbece21827d191a3394ce72fd83db23d4a5a4483f372cf5a7e02b428a8cc5e9a";
 
 function moonSeed(): string {
   for (let i = 0; i < 10_000; i++) {

@@ -133,6 +133,7 @@ export const BUILDING_ORDER: BuildingId[] = [
   "echoVault",
   "anomalyForge",
   "driftBeacon",
+  "salvageYard",
 ];
 
 /** Buildings shown / allowed on normal planets. */
@@ -149,6 +150,7 @@ export const PLANET_BUILDING_ORDER: BuildingId[] = [
   "rigFoundry",
   "mantleLoom",
   "chronoLathe",
+  "salvageYard",
 ];
 
 /** Buildings shown / allowed on moons. */
@@ -161,6 +163,7 @@ export const MOON_BUILDING_ORDER: BuildingId[] = [
   "crystalStorage",
   "deutTank",
   "shipyard",
+  "salvageYard",
 ];
 
 /**
