@@ -650,3 +650,31 @@ Additive, save-compatible.
 - **Share**: Existing `formatCombatShareCard` already produces a compact shareable summary from the report (including round lines when present). Replay viewer can copy the same card. No private coordinate leaks beyond what the report already shows.
 
 Tests cover multi-run determinism, timeline fallback, spy→sim mapping, and layout. No schema changes, no new npm dependencies.
+
+## Colony relocation
+
+A commander can move a colony that is not the homeworld, not a moon, and not a mini planet. The attached moon moves with it and keeps the same id. Debris stays on the old coordinates. The move is one update: deuterium, both bodies' coordinates, and `planet.colonyRelocateReadyAt`. There is no timer and no new table.
+
+`COLONY_RELOCATE_DEUT` is 20,000, paid from the colony. `COLONY_RELOCATE_COOLDOWN_MS` is 6 hours, stored like a moon's Fold Bridge `jumpReadyAt`. Older saves omit the stamp and can move as soon as the other checks pass.
+
+The move is refused when the target slot is invalid or occupied, the colony is already there, deuterium or the cooldown is short, or any fleet has that planet or moon as origin or target, shares its current coordinates, or is aimed at the destination slot. That keeps fleet targets from being orphaned.
+
+| Action | Route | Who |
+| --- | --- | --- |
+| Relocate | `POST /api/relocate-colony` `{ playerId, planetId, galaxy, system, slot }` | owning session (401 without a cookie, 403 for another commander) |
+
+Overview shows `data-testid="colony-relocate"` only on a non-home planet. Submit is `data-testid="colony-relocate-submit"`. The route is not called on a page load and adds nothing to the 30s poll except the optional stamp already on the planet. Tests: `packages/game/src/colonies-pack.test.ts`.
+
+## Expedition salvage modules and logbook
+
+A rare expedition outcome, `salvageModule`, is the fractional band 66.1–66.9. Integer 66 and 67 stay `nothing`, so the published bands are unchanged. About 0.9% of rolls land in the band. The find grants one timed `player.itemBuffs` row for 24 hours: `buff_mine` (+10% mine output) or `buff_shipyard` (+15% shipyard speed). A live buff of the same category is extended instead of stacked. The report summary names the bonus and the UTC expiry. Mine output uses the existing `playerBoosts` path. Shipyard speed divides ship build time in `queueShipBuild` and on the shipyard rows.
+
+Optional `player.expeditionLogbook` counts total expeditions, resources found, ships found, modules found, ambushes, black holes, and the best single resource haul. It is written only when an expedition resolves. A missing object reads as zeroes and is not created on load.
+
+The Goals page shows `data-testid="expedition-logbook"` (`logbook-total`, `logbook-resources`, `logbook-ships`, `logbook-modules`, `logbook-ambushes`, `logbook-black-holes`, `logbook-best-haul`). An active module is `logbook-active-buff_mine` or `logbook-active-buff_shipyard`. No new poll and no new table.
+
+## Supply pledges
+
+The Shop Market tab (`shopTab=market`) can post a supply pledge as well as a trade offer. A pledge is an offer with optional `kind: "pledge"`: the poster escrows the offered resource and asks for the needed resource. Missing `kind` remains an ordinary offer. Fill uses the existing `POST /api/market/offers/accept` transfer (fee, storage, newbie, and daily cap included). Cancel refunds the escrow. Pledges count toward the same 3-per-commander and 100-book caps. The book is still loaded only while the Market tab is open.
+
+`POST /api/market/offers` accepts optional `kind: "pledge"`. The form is `data-testid="market-pledge-form"`, the button `data-testid="market-pledge-post"`, and a pledge row's fill button is `data-testid="market-fill-<id>"`. Older saves omit `kind` and still load.

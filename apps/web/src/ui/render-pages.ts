@@ -3,6 +3,7 @@ import {
   DEFENSE_ORDER,
   DEFENSES,
   MAP_GALAXIES,
+  MAP_SLOTS,
   MAP_SYSTEMS,
   MINI_BUILDING_ORDER,
   MINI_FORTRESS_RELOCATE_ACCURACY,
@@ -19,6 +20,8 @@ import {
   HIGHSCORE_RANK_HISTORY_DAYS,
   levelBonuses,
   shipClassAllowed,
+  COLONY_RELOCATE_COOLDOWN_MS,
+  COLONY_RELOCATE_DEUT,
   fortressRelocateDeutCost,
   fortressRelocateLandingWindow,
   type BuildingId,
@@ -34,7 +37,7 @@ import {
 
 export { WEAKEST_FIRST_DEFENSES, WEAKEST_FIRST_SHIPS };
 import { SHIP_ART, UI_ART } from "./assets";
-import { fmt, fmtCompact, fmtCoords, fmtCoordsLink } from "./format";
+import { fmt, fmtCompact, fmtCoords, fmtCoordsLink, fmtExact } from "./format";
 import { livingPlanetHtml, livingPlanetState, orbitalDebrisFor, planetDiscHtml } from "./planet-disc";
 import type { NavPage } from "./nav";
 import { classPanelHtml } from "./render-class";
@@ -202,6 +205,7 @@ function overviewPage(view: PlayerView, busy: boolean): string {
           </div>
           ${planetRenameHtml(planet.name, busy)}
           ${abandonColonyHtml(view, busy)}
+          ${colonyRelocateHtml(view, busy)}
           <p class="coords">${fmtCoordsLink(planet.coords)}</p>
           <p class="hint" data-testid="planet-fields">Fields ${fmt(economy.fields.used)} / ${fmt(economy.fields.cap)} · ${fmt(economy.fields.remaining)} free${loomBonus > 0 ? ` · Land Reclamation +${fmt(loomBonus)}` : ""}</p>
           <p class="hint" data-testid="planet-temperature">Temp ${fmt(tempK)} K · solar ×${solarTemp.toFixed(2)}${helio > 0 ? ` · Solar Relay Satellite +${fmt(helio)}` : ""}</p>
@@ -244,6 +248,28 @@ function planetRenameHtml(name: string, busy: boolean): string {
         <p class="hint">${PLANET_NAME_MAX_LEN} chars max · letters, numbers, spaces</p>
       </form>
     </details>`;
+}
+
+function colonyRelocateHtml(view: PlayerView, busy: boolean): string {
+  const { planet, player, now } = view;
+  if (planet.kind === "moon" || planet.flags?.mini) return "";
+  if (!player.homePlanetId || planet.id === player.homePlanetId) return "";
+  const readyAt = planet.colonyRelocateReadyAt ?? 0;
+  const cooling = readyAt > now;
+  const wait = cooling ? Math.ceil((readyAt - now) / 1000) : 0;
+  const disabled = busy || cooling ? "disabled" : "";
+  const deut = Math.floor(planet.resources?.deuterium ?? 0);
+  const short = deut < COLONY_RELOCATE_DEUT;
+  return `
+    <form id="colony-relocate-form" class="inline-form colony-relocate" data-testid="colony-relocate">
+      <p class="hint" data-testid="colony-relocate-cost">Move this colony and its moon to an empty slot for ${fmtExact(COLONY_RELOCATE_DEUT)} deuterium. Cooldown ${fmtExact(COLONY_RELOCATE_COOLDOWN_MS / 3_600_000)}h. Stock ${fmtExact(deut)} deuterium.</p>
+      ${cooling ? `<p class="hint" data-testid="colony-relocate-cooldown">Colony relocation is on cooldown for ${wait}s.</p>` : ""}
+      ${short && !cooling ? `<p class="hint" data-testid="colony-relocate-short">Need ${fmtExact(COLONY_RELOCATE_DEUT)} deuterium on the colony.</p>` : ""}
+      <label>Galaxy <input id="colony-relocate-galaxy" name="galaxy" type="number" min="1" max="${MAP_GALAXIES}" value="${planet.coords.galaxy}" ${disabled} /></label>
+      <label>System <input id="colony-relocate-system" name="system" type="number" min="1" max="${MAP_SYSTEMS}" value="${planet.coords.system}" ${disabled} /></label>
+      <label>Slot <input id="colony-relocate-slot" name="slot" type="number" min="1" max="${MAP_SLOTS}" value="${planet.coords.slot}" ${disabled} /></label>
+      <button type="submit" data-testid="colony-relocate-submit" ${disabled || short ? "disabled" : ""}>Relocate</button>
+    </form>`;
 }
 
 function abandonColonyHtml(view: PlayerView, busy: boolean): string {
@@ -357,6 +383,16 @@ function researchPage(view: PlayerView, busy: boolean): string {
     </section>`;
 }
 
+function timedBuffMult(view: PlayerView, category: string): number {
+  let mult = 1;
+  for (const buff of view.activeItemBuffs ?? []) {
+    if (buff.category !== category || buff.remainingMs <= 0) continue;
+    const bonus = Number.isFinite(buff.bonus) ? buff.bonus : 0;
+    mult *= 1 + bonus / 100;
+  }
+  return mult > 0 ? mult : 1;
+}
+
 function viewClassMods(view: PlayerView) {
   const lb = levelBonuses(view.player.level ?? 1);
   const cls = classBonuses(view.player.playerClass?.classId);
@@ -372,7 +408,9 @@ function viewClassMods(view: PlayerView) {
       },
     },
     shipCostMult: ally.shipCost,
-    shipTimeMult: lb.shipBuild * cls.shipBuildTime * ally.shipTime,
+    shipTimeMult:
+      (lb.shipBuild * cls.shipBuildTime * ally.shipTime) /
+      timedBuffMult(view, "buff_shipyard"),
     defenseTimeMult: lb.shipBuild * cls.defenseBuildTime,
   };
 }

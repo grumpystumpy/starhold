@@ -198,7 +198,8 @@ export type ExpeditionKind =
   | "miniPlanet"
   | "blackHole"
   | "newPirateBase"
-  | "newAlienBase";
+  | "newAlienBase"
+  | "salvageModule";
 
 export interface ExpeditionReport {
   id: string;
@@ -243,6 +244,11 @@ export interface PlanetState {
   fieldsCap?: number;
   /** Wall-clock ms when Fold Bridge may jump again (moon). */
   jumpReadyAt?: number;
+  /**
+   * Wall-clock ms when this colony may relocate again.
+   * Missing on older saves means ready. Same shape as `jumpReadyAt`.
+   */
+  colonyRelocateReadyAt?: number;
   resources: Resources;
   lastTickAt: number;
   buildings: Record<BuildingId, number>;
@@ -1021,6 +1027,11 @@ export interface PlayerState {
    */
   firstExpeditionCompleted?: boolean;
   /**
+   * Compact expedition totals. Missing on older saves.
+   * Written only when an expedition resolves. A read does not create it.
+   */
+  expeditionLogbook?: ExpeditionLogbook;
+  /**
    * Mid-game milestone guide hidden. Missing on older saves.
    * A read does not create this field.
    */
@@ -1258,6 +1269,17 @@ export interface OnboardingView {
 export type TradeResource = "metal" | "crystal" | "deuterium";
 
 /** Escrowed player-to-player resource offer. Not a Starshard swap. */
+/** Personal expedition totals. Every field is a non-negative whole number. */
+export interface ExpeditionLogbook {
+  total: number;
+  resourcesFound: number;
+  shipsFound: number;
+  modulesFound: number;
+  ambushes: number;
+  blackHoles: number;
+  bestHaul: number;
+}
+
 export interface PlayerTradeOffer {
   id: string;
   posterPlayerId: string;
@@ -1268,6 +1290,11 @@ export interface PlayerTradeOffer {
   requestAmount: number;
   createdAt: number;
   expiresAt: number;
+  /**
+   * Supply pledge ("need request, offering offer") when `"pledge"`.
+   * Missing on older offers, which are ordinary market offers.
+   */
+  kind?: "offer" | "pledge";
 }
 
 export interface UniverseSeedCursor {

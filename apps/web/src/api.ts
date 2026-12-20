@@ -806,6 +806,21 @@ export async function renamePlanet(
   return parse<PlayerView>(res);
 }
 
+export async function relocateColony(
+  playerId: string,
+  planetId: string,
+  galaxy: number,
+  system: number,
+  slot: number,
+): Promise<PlayerView> {
+  const res = await credFetch("/api/relocate-colony", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ playerId, planetId, galaxy, system, slot }),
+  });
+  return parse<PlayerView>(res);
+}
+
 export async function abandonColony(
   playerId: string,
   planetId: string,
@@ -1080,6 +1095,7 @@ export async function postMarketOffer(
   offerAmount: number,
   requestResource: string,
   requestAmount: number,
+  kind: "offer" | "pledge" = "offer",
 ): Promise<PlayerView & { market: PlayerTradeList }> {
   const res = await credFetch("/api/market/offers", {
     method: "POST",
@@ -1091,6 +1107,7 @@ export async function postMarketOffer(
       offerAmount,
       requestResource,
       requestAmount,
+      ...(kind === "pledge" ? { kind } : {}),
     }),
   });
   return parse<PlayerView & { market: PlayerTradeList }>(res);

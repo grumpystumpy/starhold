@@ -44,6 +44,8 @@ export interface PlayerTradeOfferView {
   expiresAt: number;
   acceptorReceives: number;
   posterReceives: number;
+  /** Missing on a view built before pledges. Treat as an ordinary offer. */
+  kind?: "offer" | "pledge";
   own: boolean;
   acceptBlock: string | null;
   cancelBlock: string | null;
@@ -317,6 +319,7 @@ export function listPlayerTradeOffers(
     .sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id))
     .map((offer) => {
       const own = offer.posterPlayerId === playerId;
+      const kind: "offer" | "pledge" = offer.kind === "pledge" ? "pledge" : "offer";
       const acceptorReceives = playerTradeNetAmount(offer.offerAmount);
       const posterReceives = playerTradeNetAmount(offer.requestAmount);
       let acceptBlock: string | null = null;
@@ -367,6 +370,7 @@ export function listPlayerTradeOffers(
         requestAmount: offer.requestAmount,
         createdAt: offer.createdAt,
         expiresAt: offer.expiresAt,
+        kind,
         acceptorReceives,
         posterReceives,
         own,
@@ -396,6 +400,7 @@ export function postPlayerTradeOffer(
   requestResource: unknown,
   requestAmount: unknown,
   now = Date.now(),
+  kind: "offer" | "pledge" = "offer",
 ): PlayerTradeResult {
   tickPlanets(universe, now, [planetId]);
   expirePlayerTradeOffers(universe, now, PLAYER_TRADE_MAX_OPEN_TOTAL);
@@ -454,6 +459,7 @@ export function postPlayerTradeOffer(
     requestAmount,
     createdAt: now,
     expiresAt: now + PLAYER_TRADE_EXPIRE_MS,
+    ...(kind === "pledge" ? { kind: "pledge" as const } : {}),
   };
   ensureBook(universe)[offer.id] = offer;
   return { ok: true, offerId: offer.id };

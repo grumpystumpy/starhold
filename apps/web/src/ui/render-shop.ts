@@ -12,6 +12,7 @@ import { registerLazy } from "./lazy-slots";
 import {
   marketBook,
   marketDraft,
+  pledgeDraft,
 } from "./market-panel";
 import { escapeAttr, escapeHtml } from "./render-escape";
 import {
@@ -236,20 +237,29 @@ function marketPanel(view: PlayerView, busy: boolean): string {
   const book = marketBook();
   const live = book && book.callerPlayerId === view.player.id ? book : null;
   const draft = marketDraft();
+  const pledge = pledgeDraft();
   const post = describeMarketPost(view, live, draft, busy);
+  const pledgePost = describeMarketPost(view, live, pledge, busy);
   const postReason = post.reason;
+  const pledgeReason = pledgePost.reason;
   const offers = (live?.offers ?? [])
     .map((offer) => {
       const acceptReason = offer.acceptBlock;
       const cancelReason = offer.cancelBlock;
       const age = marketSpan(Math.max(0, view.now - offer.createdAt));
       const left = marketSpan(Math.max(0, offer.expiresAt - view.now));
-      return `<article class="market-offer" data-testid="market-offer-${escapeAttr(offer.id)}">
-        <p><strong>${escapeHtml(offer.posterName)}</strong> offers ${fmt(offer.offerAmount)} ${escapeHtml(offer.offerResource)} for ${fmt(offer.requestAmount)} ${escapeHtml(offer.requestResource)}.</p>
+      const pledgeRow = offer.kind === "pledge";
+      const verb = pledgeRow ? "Fill" : "Accept";
+      const testId = pledgeRow ? "market-fill" : "market-accept";
+      const lead = pledgeRow
+        ? `<strong>${escapeHtml(offer.posterName)}</strong> needs ${fmt(offer.requestAmount)} ${escapeHtml(offer.requestResource)}, offering ${fmt(offer.offerAmount)} ${escapeHtml(offer.offerResource)}.`
+        : `<strong>${escapeHtml(offer.posterName)}</strong> offers ${fmt(offer.offerAmount)} ${escapeHtml(offer.offerResource)} for ${fmt(offer.requestAmount)} ${escapeHtml(offer.requestResource)}.`;
+      return `<article class="market-offer" data-testid="market-offer-${escapeAttr(offer.id)}"${pledgeRow ? ` data-market-kind="pledge"` : ""}>
+        <p>${lead}</p>
         <p data-testid="market-offer-when-${escapeAttr(offer.id)}">Posted ${age} ago. Expires in ${left}.</p>
-        <p>Fee ${live?.feePercent ?? 10}%. Buyer receives ${fmt(offer.acceptorReceives)} ${escapeHtml(offer.offerResource)}. Seller receives ${fmt(offer.posterReceives)} ${escapeHtml(offer.requestResource)}.</p>
+        <p>Fee ${live?.feePercent ?? 10}%. ${pledgeRow ? "Filler" : "Buyer"} receives ${fmt(offer.acceptorReceives)} ${escapeHtml(offer.offerResource)}. ${pledgeRow ? "Poster" : "Seller"} receives ${fmt(offer.posterReceives)} ${escapeHtml(offer.requestResource)}.</p>
         <div class="market-offer-actions">
-          <button type="button" data-market-accept="${escapeAttr(offer.id)}" data-testid="market-accept-${escapeAttr(offer.id)}" ${busy || acceptReason ? "disabled" : ""}>Accept</button>
+          <button type="button" data-market-accept="${escapeAttr(offer.id)}" data-testid="${testId}-${escapeAttr(offer.id)}" ${busy || acceptReason ? "disabled" : ""}>${verb}</button>
           ${acceptReason ? `<span class="market-reason">${escapeHtml(acceptReason)}</span>` : ""}
           <button type="button" data-market-cancel="${escapeAttr(offer.id)}" data-testid="market-cancel-${escapeAttr(offer.id)}" ${busy || cancelReason ? "disabled" : ""}>Cancel</button>
           ${cancelReason ? `<span class="market-reason">${escapeHtml(cancelReason)}</span>` : ""}
@@ -288,6 +298,35 @@ function marketPanel(view: PlayerView, busy: boolean): string {
         <button type="button" data-market-post data-testid="market-post" ${postReason ? "disabled" : ""}>Post offer</button>
         <p class="market-fee-preview" data-testid="market-post-preview">${escapeHtml(post.preview)}</p>
         ${postReason ? `<span class="market-reason" data-testid="market-post-reason">${escapeHtml(postReason)}</span>` : ""}
+      </div>
+    </form>
+    <h3>Supply pledges</h3>
+    <p class="hint" data-testid="market-pledge-note">Need a resource, and offer another. The offer is escrowed until someone fills the pledge or you cancel.</p>
+    <form class="market-form" data-testid="market-pledge-form">
+      <label>Need
+        <select data-pledge-field="requestResource" aria-label="Needed resource">
+          <option value="metal"${selected(pledge.requestResource, "metal")}>Metal</option>
+          <option value="crystal"${selected(pledge.requestResource, "crystal")}>Crystal</option>
+          <option value="deuterium"${selected(pledge.requestResource, "deuterium")}>Deuterium</option>
+        </select>
+      </label>
+      <label>Need amount
+        <input data-pledge-field="requestAmount" type="number" min="${PLAYER_TRADE_MIN_AMOUNT}" step="1" value="${Number.isFinite(pledge.requestAmount) ? pledge.requestAmount : ""}" inputmode="numeric" />
+      </label>
+      <label>Offering
+        <select data-pledge-field="offerResource" aria-label="Offered resource">
+          <option value="metal"${selected(pledge.offerResource, "metal")}>Metal</option>
+          <option value="crystal"${selected(pledge.offerResource, "crystal")}>Crystal</option>
+          <option value="deuterium"${selected(pledge.offerResource, "deuterium")}>Deuterium</option>
+        </select>
+      </label>
+      <label>Offer amount
+        <input data-pledge-field="offerAmount" type="number" min="${PLAYER_TRADE_MIN_AMOUNT}" step="1" value="${Number.isFinite(pledge.offerAmount) ? pledge.offerAmount : ""}" inputmode="numeric" />
+      </label>
+      <div class="market-offer-actions">
+        <button type="button" data-market-pledge data-testid="market-pledge-post" ${pledgeReason ? "disabled" : ""}>Post supply pledge</button>
+        <p class="market-fee-preview" data-testid="market-pledge-preview">${escapeHtml(pledgePost.preview.replace("Buyer receives", "Filler receives"))}</p>
+        ${pledgeReason ? `<span class="market-reason" data-testid="market-pledge-reason">${escapeHtml(pledgeReason)}</span>` : ""}
       </div>
     </form>
     <div class="market-offers" data-testid="market-offers">

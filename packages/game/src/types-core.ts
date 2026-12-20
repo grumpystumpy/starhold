@@ -559,7 +559,9 @@ export interface ActiveItemBuff {
     | "buff_hull"
     | "buff_armor"
     | "buff_shield"
-    | "fleet_slots";
+    | "fleet_slots"
+    | "buff_mine"
+    | "buff_shipyard";
   bonus: number;
   expiresAt: number;
 }

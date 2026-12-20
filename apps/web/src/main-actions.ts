@@ -17,6 +17,7 @@ export {
   doSelectPlanet,
   doAbandonColony,
   doRenamePlanet,
+  doRelocateColony,
   doRelocateFortress,
   doSignup,
   doLogin,

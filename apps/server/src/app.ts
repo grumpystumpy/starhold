@@ -19,6 +19,7 @@ import {
   type UniverseState,
   OFFICER_DURATION_OPTIONS_HOURS,
   abandonColony,
+  relocateColony,
   abandonOccupation,
   activateOfficer,
   buyShopItem,
@@ -1442,9 +1443,14 @@ export function createApp(): Hono {
       offerAmount?: unknown;
       requestResource?: unknown;
       requestAmount?: unknown;
+      kind?: unknown;
     };
     const gate = await requireOwnedPlayer(c, body.playerId);
     if (gate instanceof Response) return gate;
+    if (body.kind != null && body.kind !== "offer" && body.kind !== "pledge") {
+      return c.json({ error: "kind must be offer or pledge." }, 400);
+    }
+    const kind = body.kind === "pledge" ? "pledge" : "offer";
     return withUniverse((universe) => {
       const result = postPlayerTradeOffer(
         universe,
@@ -1454,6 +1460,8 @@ export function createApp(): Hono {
         body.offerAmount,
         body.requestResource,
         body.requestAmount,
+        Date.now(),
+        kind,
       );
       if (!result.ok) return c.json({ error: result.error }, 400);
       return c.json(marketMutation(universe, gate.playerId, body.planetId, result.note));
@@ -2068,6 +2076,42 @@ export function createApp(): Hono {
       if (!result.ok) return c.json({ error: result.error }, 400);
       return c.json(playerView(universe, body.playerId!));
     }, { playerIds: [body.playerId] });
+  });
+
+  app.post("/api/relocate-colony", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      playerId?: string;
+      planetId?: string;
+      galaxy?: number;
+      system?: number;
+      slot?: number;
+    };
+    if (!body.playerId || !body.planetId) {
+      return c.json({ error: "playerId and planetId required." }, 400);
+    }
+    const sessionId = readSessionId(c);
+    if (!sessionId) return c.json({ error: "Sign in required." }, 401);
+    const session = await getSession(sessionId);
+    if (!session) return c.json({ error: "Sign in required." }, 401);
+    const account = await getAccountById(session.accountId);
+    if (!account?.playerId) return c.json({ error: "Sign in required." }, 401);
+    if (account.playerId !== body.playerId) {
+      return c.json({ error: "You do not own this player." }, 403);
+    }
+    return withUniverse((universe) => {
+      advanceUniverse(universe);
+      const result = relocateColony(
+        universe,
+        body.playerId!,
+        body.planetId!,
+        body.galaxy ?? Number.NaN,
+        body.system ?? Number.NaN,
+        body.slot ?? Number.NaN,
+        Date.now(),
+      );
+      if (!result.ok) return c.json({ error: result.error }, 400);
+      return c.json(playerView(universe, body.playerId!));
+    }, { playerIds: [body.playerId], planetIds: [body.planetId] });
   });
 
   app.post("/api/abandon-colony", async (c) => {

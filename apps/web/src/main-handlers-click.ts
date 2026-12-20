@@ -25,7 +25,9 @@ import {
   asMarketResource,
   marketBook,
   marketDraft,
+  pledgeDraft,
   setMarketDraft,
+  setPledgeDraft,
 } from "./ui/market-panel";
 import { syncBuildCountReason } from "./ui/render-chrome-rows";
 import {
@@ -108,6 +110,7 @@ import {
   doRaiseOfficer,
   doAbandonColony,
   doRenamePlanet,
+  doRelocateColony,
   doRelocateFortress,
   doLogin,
   doLogout,
@@ -474,7 +477,32 @@ export function bindClickHandlers(): void {
 
   const onMarketField = (ev: Event) => {
     const target = ev.target;
-    if (!(target instanceof Element) || !target.closest("[data-market-field]")) return;
+    if (!(target instanceof Element)) return;
+    const pledgeField = target.closest("[data-pledge-field]");
+    if (pledgeField) {
+      const form = pledgeField.closest("form");
+      const view = session.view;
+      if (!form || !view) return;
+      const readPledge = (name: string) =>
+        form.querySelector<HTMLInputElement | HTMLSelectElement>(
+          `[data-pledge-field="${name}"]`,
+        )?.value ?? "";
+      setPledgeDraft({
+        offerResource: asMarketResource(readPledge("offerResource")),
+        requestResource: asMarketResource(readPledge("requestResource")),
+        offerAmount: Number(readPledge("offerAmount")),
+        requestAmount: Number(readPledge("requestAmount")),
+      });
+      const described = describeMarketPost(view, marketBook(), pledgeDraft(), session.busy);
+      const preview = form.querySelector("[data-testid='market-pledge-preview']");
+      if (preview) {
+        preview.textContent = described.preview.replace("Buyer receives", "Filler receives");
+      }
+      const button = form.querySelector<HTMLButtonElement>("[data-testid='market-pledge-post']");
+      if (button) button.disabled = described.reason != null;
+      return;
+    }
+    if (!target.closest("[data-market-field]")) return;
     const form = target.closest("form");
     const view = session.view;
     if (!form || !view) return;
@@ -753,6 +781,24 @@ export function bindClickHandlers(): void {
           offerAmount: Number(read("offerAmount")),
           requestResource: read("requestResource"),
           requestAmount: Number(read("requestAmount")),
+        });
+        return;
+      }
+
+      const marketPledge = closestActionEl(target, "[data-market-pledge]");
+      if (marketPledge) {
+        ev.preventDefault();
+        const form = marketPledge.closest("form");
+        const read = (name: string) =>
+          form?.querySelector<HTMLInputElement | HTMLSelectElement>(
+            `[data-pledge-field="${name}"]`,
+          )?.value ?? "";
+        void doPostMarket({
+          offerResource: read("offerResource"),
+          offerAmount: Number(read("offerAmount")),
+          requestResource: read("requestResource"),
+          requestAmount: Number(read("requestAmount")),
+          kind: "pledge",
         });
         return;
       }
@@ -2646,6 +2692,15 @@ export function bindClickHandlers(): void {
     if (form.id === "abandon-colony-form") {
       ev.preventDefault();
       void doAbandonColony();
+      return;
+    }
+
+    if (form.id === "colony-relocate-form") {
+      ev.preventDefault();
+      const g = Number(form.querySelector<HTMLInputElement>("#colony-relocate-galaxy")?.value ?? "");
+      const s = Number(form.querySelector<HTMLInputElement>("#colony-relocate-system")?.value ?? "");
+      const slot = Number(form.querySelector<HTMLInputElement>("#colony-relocate-slot")?.value ?? "");
+      void doRelocateColony(g, s, slot);
       return;
     }
 

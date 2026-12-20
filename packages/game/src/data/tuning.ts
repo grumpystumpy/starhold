@@ -1255,6 +1255,18 @@ export const MINI_FORTRESS_RELOCATE_GALAXY_RANGE = 1;
 /** Landing accuracy: final system is random within ±N of chosen (clamped 1–MAP_SYSTEMS). */
 export const MINI_FORTRESS_RELOCATE_ACCURACY = 10;
 /** Deut cost: base + per |Δgalaxy| + per |Δsystem| of the chosen aim. */
+/**
+ * Colony relocation. Deuterium is paid from the colony itself.
+ * Cooldown is stored on the planet as `colonyRelocateReadyAt`, the same
+ * shape as a moon's Fold Bridge `jumpReadyAt`.
+ */
+export const COLONY_RELOCATE_DEUT = 20_000;
+export const COLONY_RELOCATE_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+/** Timed expedition salvage module. Plugs into `player.itemBuffs`. */
+export const SALVAGE_MODULE_DURATION_MS = 24 * 60 * 60 * 1000;
+export const SALVAGE_MINE_BONUS = 10;
+export const SALVAGE_SHIPYARD_BONUS = 15;
+
 export const MINI_FORTRESS_RELOCATE_DEUT_BASE = 10_000;
 export const MINI_FORTRESS_RELOCATE_DEUT_PER_GALAXY = 25_000;
 export const MINI_FORTRESS_RELOCATE_DEUT_PER_SYSTEM = 200;

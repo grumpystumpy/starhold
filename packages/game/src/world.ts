@@ -262,7 +262,9 @@ export {
 } from "./planet-art.js";
 export { pruneSpyReports } from "./world-spy-prune.js";
 export {
+  emptyExpeditionLogbook,
   expeditionKindFromRoll,
+  expeditionLogbookOf,
   expeditionRoll,
   firstExpeditionCardFor,
   playerHasResolvedExpedition,
@@ -453,6 +455,8 @@ export {
   startOccupation,
 } from "./world-occupation.js";
 export { abandonColony } from "./world-abandon-colony.js";
+export { relocateColony } from "./world-relocate-colony.js";
+export type { ColonyRelocateResult } from "./world-relocate-colony.js";
 export {
   maybeDestroyMoonWithTitans,
   resolveMiniPlanetChoice,

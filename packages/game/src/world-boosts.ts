@@ -31,6 +31,8 @@ export interface PlayerBoosts {
   hullBuff: number;
   armorBuff: number;
   shieldBuff: number;
+  /** 1 means normal shipyard time. A salvage module above 1 shortens it. */
+  shipyardSpeed: number;
 }
 
 export function emptyBoosts(): PlayerBoosts {
@@ -46,6 +48,7 @@ export function emptyBoosts(): PlayerBoosts {
     hullBuff: 1,
     armorBuff: 1,
     shieldBuff: 1,
+    shipyardSpeed: 1,
   };
 }
 
@@ -140,6 +143,10 @@ export function playerBoosts(
         boosts.armorBuff *= 1 + itemBuff.bonus / 100;
       } else if (itemBuff.category === "buff_shield") {
         boosts.shieldBuff *= 1 + itemBuff.bonus / 100;
+      } else if (itemBuff.category === "buff_mine") {
+        boosts.mineOutput *= 1 + itemBuff.bonus / 100;
+      } else if (itemBuff.category === "buff_shipyard") {
+        boosts.shipyardSpeed *= 1 + itemBuff.bonus / 100;
       }
     }
   }

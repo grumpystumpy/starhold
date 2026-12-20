@@ -3773,3 +3773,15 @@ code {
     padding: 0.2rem 0.35rem;
   }
 }
+
+.colony-relocate {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.colony-relocate input,
+.colony-relocate button {
+  min-height: 44px;
+  font-size: 16px;
+}
