@@ -1,5 +1,11 @@
 import type { PlayerView } from "@starhold/game";
-import { forgetSoundBaseline, observeViewSounds } from "../settings";
+import {
+  forgetSoundBaseline,
+  observeViewSounds,
+  playQueueFinishChime,
+  readSoundEnabled,
+  soundGestureArmed,
+} from "../settings";
 import { schedulePaint, session } from "../session";
 import { startCountdownTick } from "./countdown";
 import { setLazyPainter } from "./lazy-slots";
@@ -29,6 +35,9 @@ import {
   stopEventsCountdown,
   watchFleetLaunches,
 } from "./render-events";
+import { forgetQueueFinishBaseline, observeQueueFinishes, queueFinishLiveHtml } from "./queue-finish";
+import { prefersReducedMotion } from "./reduced-motion";
+import { queueFinishChimeAllowed } from "./sound-settings";
 import { syncPwaChrome } from "../pwa";
 
 setLazyPainter(schedulePaint);
@@ -95,6 +104,7 @@ export function renderApp(
 
   if (!state.view) {
     forgetSoundBaseline();
+    forgetQueueFinishBaseline();
     closeCommanderDossier();
     closeQuickJump();
     stopEventsCountdown();
@@ -125,6 +135,11 @@ export function renderApp(
   const fleetDraft = fleetDraftForPage(root, state.activePage);
   watchFleetLaunches(state.view, state.onEventsRefresh);
   observeViewSounds(state.view);
+  const finishes = observeQueueFinishes(state.view);
+  if (finishes.length > 0 && queueFinishChimeAllowed(readSoundEnabled(), soundGestureArmed())) {
+    playQueueFinishChime();
+  }
+  const finishHtml = queueFinishLiveHtml(finishes, prefersReducedMotion());
   startEventsCountdown(state.view, state.onEventsRefresh);
 
   if (
@@ -145,9 +160,10 @@ export function renderApp(
     fleetDraft,
     state.activePage,
   );
-  const column = session.accountMenu
-    ? pageColumn
-    : eventsBannerHtml(state.view, Date.now(), state.activePage, state.busy) + pageColumn;
+  const eventsHtml = session.accountMenu
+    ? ""
+    : eventsBannerHtml(state.view, Date.now(), state.activePage, state.busy);
+  const column = eventsHtml + finishHtml + pageColumn;
 
   if (menuMatches && canPatchShell(root, state.view, state.activePage)) {
     patchLiveChrome(root, state.view, state);
@@ -179,13 +195,9 @@ export function renderApp(
     fleetDraft,
     state.activePage,
   );
-  if (!session.accountMenu) {
-    root
-      .querySelector<HTMLElement>("#page-main")
-      ?.insertAdjacentHTML(
-        "afterbegin",
-        eventsBannerHtml(state.view, Date.now(), state.activePage, state.busy),
-      );
+  const lead = eventsHtml + finishHtml;
+  if (lead) {
+    root.querySelector<HTMLElement>("#page-main")?.insertAdjacentHTML("afterbegin", lead);
   }
   startCountdownTick();
   syncCommanderDossier(root, state.view);
