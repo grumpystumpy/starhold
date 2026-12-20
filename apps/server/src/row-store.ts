@@ -49,6 +49,9 @@ import {
   UNIVERSE_SCHEMA_VERSION,
   cappedOverduePirateRaidIds,
   MAINTENANCE_INTERVAL_MS,
+  HIGHSCORE_CACHE_MS,
+  MESSAGE_RETENTION_MS,
+  RETENTION_BATCH,
   type PirateRaidCapRow,
 } from "@starhold/game";
 import type { D1Like, D1RunResult, D1Stmt } from "./d1-store.js";
@@ -58,7 +61,7 @@ import { addCpu, currentScope } from "./request-context.js";
 import { commitPush, dropPush, watchPush } from "./push-bridge.js";
 import { sliceStamps, splitUniverse, withoutNpcBases, type SliceStamps } from "./universe-docs.js";
 
-export const HIGHSCORE_TTL_MS = 30 * 60 * 1000;
+export const HIGHSCORE_TTL_MS = HIGHSCORE_CACHE_MS;
 export const ROW_LOCK_MS = 2_500;
 const CHUNK = 25;
 /** D1 rejects a compound SELECT with 6 or more terms. Keep every multi-row write at or under 5. */
@@ -110,8 +113,14 @@ export interface UniverseWork {
   lockSystemOwners?: boolean;
   /** Join: player names and slot coordinates, not planet bodies. */
   catalog?: boolean;
-  /** Cron: every owned planet, refresh highscores when due. Does not raid. */
+  /** Cron: every owned planet. Does not raid and does not rebuild highscores. */
   maintenance?: boolean;
+  /**
+   * Highscore page. When the cached board is older than HIGHSCORE_CACHE_MS,
+   * this read loads the roster and writes a fresh board. Other pages serve
+   * the cache.
+   */
+  refreshScores?: boolean;
   /**
    * Set by withRowUniverse when a maintenance pass still has a due-fleet
    * backlog. Loads only that batch and skips the highscore rebuild.
@@ -2768,7 +2777,7 @@ export async function loadWorkingSet(db: D1Like, work: UniverseWork | undefined)
   const planetIds = [...new Set((work?.planetIds ?? []).filter((id): id is string => Boolean(id)))];
   const wide =
     !work?.fleetDrain &&
-    (Boolean(work?.maintenance || work?.full) ||
+    (Boolean(work?.maintenance || work?.full || work?.refreshScores) ||
       (requestedIds.length === 0 && !work?.catalog && !work?.npc));
   // Maintenance and other wide reads still take every player.
   // The NPC cron pages by id so it does not scan every player doc at once.
@@ -3263,7 +3272,12 @@ function syncNpcBaseCount(loaded: LoadedRows): void {
   universe.npcBaseCount = Math.max(0, universe.npcBaseCount + (bodies - loaded.npcBodiesAtLoad));
 }
 
-async function saveWorkingSet(db: D1Like, loaded: LoadedRows, rebuildScores: boolean): Promise<void> {
+async function saveWorkingSet(
+  db: D1Like,
+  loaded: LoadedRows,
+  rebuildScores: boolean,
+  pruneMail = false,
+): Promise<void> {
   const universe = loaded.universe;
   delete universe.skipNpcRaids;
   delete universe.skipPirateTopUp;
@@ -3698,7 +3712,46 @@ async function saveWorkingSet(db: D1Like, loaded: LoadedRows, rebuildScores: boo
   }
 
   if (guards) stmts.push(bind(db, "DELETE FROM save_assert", []));
+  if (pruneMail) await queueRetainedMessageDeletes(db, stmts);
   await commitRows(db, stmts);
+}
+
+/** Delete a small batch of messages and reports older than 14 days. */
+export async function pruneRetainedMessages(db: D1Like): Promise<number> {
+  await ensureRowTables(db);
+  const stmts: D1Stmt[] = [];
+  const removed = await queueRetainedMessageDeletes(db, stmts);
+  if (stmts.length) await commitRows(db, stmts);
+  return removed;
+}
+
+async function queueRetainedMessageDeletes(
+  db: D1Like,
+  stmts: D1Stmt[],
+): Promise<number> {
+  const rows = await all<{ id: string }>(
+    db,
+    `SELECT id FROM save_messages
+     WHERE CAST(COALESCE(json_extract(doc, '$.at'), json_extract(doc, '$.createdAt'), 0) AS INTEGER) > 0
+       AND CAST(COALESCE(json_extract(doc, '$.at'), json_extract(doc, '$.createdAt'), 0) AS INTEGER) < (
+         SELECT COALESCE(MAX(CAST(COALESCE(json_extract(doc, '$.at'), json_extract(doc, '$.createdAt'), 0) AS INTEGER)), 0)
+         FROM save_messages
+       ) - ?
+     LIMIT ?`,
+    MESSAGE_RETENTION_MS,
+    RETENTION_BATCH,
+  );
+  for (let i = 0; i < rows.length; i += SQL_ROWS) {
+    const ids = rows.slice(i, i + SQL_ROWS).map((row) => row.id);
+    stmts.push(
+      bind(
+        db,
+        `DELETE FROM save_messages WHERE id IN (${ids.map(() => "?").join(", ")})`,
+        ids,
+      ),
+    );
+  }
+  return rows.length;
 }
 
 async function readScoreCache(db: D1Like): Promise<{
@@ -3962,11 +4015,18 @@ async function attachBoard(db: D1Like, work: UniverseWork | undefined): Promise<
   const board = cached.board;
   if (!scope) return;
   scope.allianceHighscores = cached.alliances;
-  if (work?.maintenance) {
+  if (work?.refreshScores) {
     scope.priorHighscoreRows = board?.cache.rows ?? [];
     scope.highscores = undefined;
     scope.hallOfFame = undefined;
     scope.hallOfShame = undefined;
+    return;
+  }
+  if (work?.maintenance) {
+    scope.priorHighscoreRows = board?.cache.rows ?? [];
+    scope.highscores = board?.cache.rows ?? [];
+    scope.hallOfFame = board?.cache.hallOfFame ?? [];
+    scope.hallOfShame = board?.cache.hallOfShame ?? [];
     return;
   }
   scope.priorHighscoreRows = undefined;
@@ -4372,6 +4432,12 @@ export async function withRowUniverse<T>(
     throw new Error("Row save is not migrated.");
   }
   let job = work;
+  if (job?.refreshScores) {
+    const board = await readBoard(db);
+    if (board && !highscoreCacheExpired(board.builtAt)) {
+      job = { ...job, refreshScores: false };
+    }
+  }
   if (work?.maintenance && !work.full && !work.fleetDrain) {
     const capped = await capOverduePirateRaids(db);
     const orphans = await disbandOrphanPirateRaids(db);
@@ -4390,7 +4456,11 @@ export async function withRowUniverse<T>(
     }
   }
   const broad = Boolean(
-    (job?.maintenance && !job.fleetDrain) || job?.catalog || job?.npc || job?.full,
+    (job?.maintenance && !job.fleetDrain) ||
+      job?.catalog ||
+      job?.npc ||
+      job?.full ||
+      job?.refreshScores,
   );
   const requested = [...new Set((job?.playerIds ?? []).filter(Boolean))] as string[];
   const due =
@@ -4436,14 +4506,17 @@ export async function withRowUniverse<T>(
     if (job?.npc) continueNpcBasePage(loaded);
     restoreUnresolvedFleets(loaded);
     loaded.pendingSystems = await planSystemWrites(db, loaded);
-    const scoresDue = Boolean(job?.maintenance && !job.fleetDrain);
-    return { loaded, result, scoresDue };
+    const scoresDue = Boolean(
+      job?.refreshScores || (job?.maintenance && !job.fleetDrain),
+    );
+    const pruneMail = Boolean(job?.maintenance && !job.fleetDrain);
+    return { loaded, result, scoresDue, pruneMail };
   };
 
   const runOnce = async () => {
     for (let attempt = 0; attempt < 3; attempt++) {
-      const { loaded, result } = await play();
-      if (!changed(loaded)) {
+      const { loaded, result, scoresDue, pruneMail } = await play();
+      if (!changed(loaded) && !scoresDue && !pruneMail) {
         dropPush(loaded.universe);
         return result;
       }
@@ -4452,7 +4525,7 @@ export async function withRowUniverse<T>(
         return result;
       }
       try {
-        await saveWorkingSet(db, loaded, false);
+        await saveWorkingSet(db, loaded, scoresDue, pruneMail);
         commitPush(loaded.universe);
         return result;
       } catch (err) {
@@ -4476,8 +4549,8 @@ export async function withRowUniverse<T>(
         try {
           const played = await play();
           try {
-            if (changed(played.loaded) || played.scoresDue) {
-              await saveWorkingSet(db, played.loaded, played.scoresDue);
+            if (changed(played.loaded) || played.scoresDue || played.pruneMail) {
+              await saveWorkingSet(db, played.loaded, played.scoresDue, played.pruneMail);
               commitPush(played.loaded.universe);
             } else {
               dropPush(played.loaded.universe);

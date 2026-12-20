@@ -29,12 +29,12 @@ migrations_dir = "migrations"
 STARHOLD_RUNTIME = "workers"
 STARHOLD_PASSWORD_KDF = "pbkdf2"
 
-# Free-plan logs. Shows exceededCpu vs exceededMemory on a killed request.
+# Workers Logs, traces, and tail stay off on the free plan.
 [observability]
-enabled = true
-head_sampling_rate = 1
+enabled = false
 
-# */10 catches pirate (90 min) and alien (1h) raids. */30 rebuilds highscores.
+# */10 catches pirate and alien raids. */30 drains the fleet backlog.
+# Highscores refresh on a highscore-page read, not on this cron.
 # Page loads do not raid.
 [triggers]
 crons = ["*/10 * * * *", "*/30 * * * *"]

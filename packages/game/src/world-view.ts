@@ -877,6 +877,9 @@ export function playerView(
     galaxyEvent: galaxyEventView(universe, now),
     activeItemBuffs,
     shopCatalog,
+    ...(universe.seedCursor && !universe.seedCursor.done
+      ? { seedPending: true as const }
+      : {}),
     ...(include
       ? {
           omitted: omittedStateSections(include),

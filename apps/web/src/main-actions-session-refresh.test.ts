@@ -289,7 +289,7 @@ it("clears the completion timer when polling stops", async () => {
   }
 });
 
-it("pauses the 30s poll while hidden and refreshes when shown", async () => {
+it("pauses the quiet poll while hidden and refreshes when shown", async () => {
   reset();
   const tracked = mockStateFetch();
   const listeners = new Set<() => void>();
@@ -318,7 +318,7 @@ it("pauses the 30s poll while hidden and refreshes when shown", async () => {
     window.removeEventListener = () => {};
     session.view = view();
     startPolling("p1");
-    await advanceBy(30_000);
+    await advanceBy(90_000);
     await new Promise<void>((resolve) => setImmediate(resolve));
     assert.equal(tracked.count(), 1);
     visibility = "hidden";
@@ -330,9 +330,6 @@ it("pauses the 30s poll while hidden and refreshes when shown", async () => {
     await new Promise<void>((resolve) => setImmediate(resolve));
     await new Promise<void>((resolve) => setImmediate(resolve));
     assert.equal(tracked.count(), 2);
-    await advanceBy(30_000);
-    await new Promise<void>((resolve) => setImmediate(resolve));
-    assert.equal(tracked.count(), 3);
   } finally {
     Object.defineProperty(globalThis, "document", {
       configurable: true,

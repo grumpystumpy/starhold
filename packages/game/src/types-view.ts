@@ -1545,6 +1545,8 @@ export interface PlayerView {
   messagesOmitted?: boolean;
   /** Unread alerts when message lists were omitted. */
   inboxUnread?: number;
+  /** True while the map seed still has systems or pirates left. */
+  seedPending?: boolean;
 }
 
 /** Sections a page-scoped `/api/state` poll can leave out. */

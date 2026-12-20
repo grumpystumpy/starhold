@@ -2,10 +2,12 @@ import {
   FLEET_SAVE_MIN_LEAD_MS,
   MAP_GALAXIES,
   MAP_SYSTEMS,
+  POLL_INTERVAL_MS,
   sensorPhalanxRange,
   type FleetSaveSuggestion,
   type PlayerView,
 } from "@starhold/game";
+import { pollDelayFor } from "./poll-cadence";
 import type { NavPage } from "./ui/nav";
 import {
   ApiError,
@@ -61,8 +63,8 @@ import { refreshMarketIfOpen } from "./main-actions-market";
 import { neighborSystems } from "./galaxy-orbit";
 import { closeGalaxyActionSheet } from "./ui/galaxy-action-sheet";
 
-/** Background refresh cadence. Actions apply their own response immediately. */
-export const POLL_INTERVAL_MS = 30_000;
+/** Background refresh while something is due soon. Quiet play uses 90s. */
+export { POLL_INTERVAL_MS };
 /** One silent retry before a poll shows an overload flash. */
 export const POLL_RETRY_DELAY_MS = 400;
 const SCOPED_REFRESH_PAGES: ReadonlySet<NavPage> = new Set([
@@ -317,11 +319,15 @@ setBeforePaintImpl(() => {
 
 /** Push the next background poll out. Does not send a request. */
 export function deferBackgroundPoll(): void {
-  schedulePoll(POLL_INTERVAL_MS);
+  schedulePoll();
 }
 
-function schedulePoll(delay: number): void {
+function schedulePoll(delay = pollDelayFor(session.view)): void {
   clearPollTimer();
+  if (typeof window !== "undefined") {
+    const host = window as Window & { starhold?: { pollIntervalMs: number } };
+    if (host.starhold) host.starhold.pollIntervalMs = delay;
+  }
   if (!pollsAllowed()) return;
   session.pollTimer = window.setTimeout(() => {
     session.pollTimer = undefined;
@@ -341,7 +347,7 @@ function pollNow(): Promise<void> {
       await refreshCommanderMailIfOpen();
     } finally {
       pollChain = null;
-      if (pollPlayerId === playerId) schedulePoll(POLL_INTERVAL_MS);
+      if (pollPlayerId === playerId) schedulePoll();
     }
   })();
   return pollChain;
@@ -497,7 +503,7 @@ export function startPolling(playerId: string): void {
   ensureVisibilityListener();
   ensureActivityListeners();
   scheduleIdleCheck();
-  schedulePoll(POLL_INTERVAL_MS);
+  schedulePoll();
   void refreshMarketIfOpen();
 }
 

@@ -6,7 +6,7 @@ import { createUniverse, UNIVERSE_SCHEMA_VERSION } from "@starhold/game";
 import { runWithScope } from "./request-context.js";
 import {
   LOCAL_LOCK_MAX_WAIT_MS,
-  redisCredentials,
+  storageMode,
   UNIVERSE_LOCK_MS,
   resetMemoryUniverse,
   withUniverse,
@@ -14,39 +14,12 @@ import {
 } from "./store.js";
 import type { KvStore } from "./kv.js";
 
-describe("redisCredentials env fallback", () => {
-  it("prefers UPSTASH_REDIS_REST_* when both pairs exist", () => {
-    const creds = redisCredentials({
-      UPSTASH_REDIS_REST_URL: "https://upstash.example",
-      UPSTASH_REDIS_REST_TOKEN: "upstash-token",
-      KV_REST_API_URL: "https://kv.example",
-      KV_REST_API_TOKEN: "kv-token",
+describe("storage mode", () => {
+  it("is memory unless a request scope names a store", () => {
+    assert.equal(storageMode(), "memory");
+    runWithScope({ kv: null, mode: "d1", method: "GET", cpuMs: 0 }, () => {
+      assert.equal(storageMode(), "d1");
     });
-    assert.deepEqual(creds, {
-      url: "https://upstash.example",
-      token: "upstash-token",
-      mode: "upstash",
-    });
-  });
-
-  it("falls back to KV_REST_API_* (Vercel Upstash integration)", () => {
-    const creds = redisCredentials({
-      KV_REST_API_URL: "https://kv.example",
-      KV_REST_API_TOKEN: "kv-token",
-    });
-    assert.deepEqual(creds, {
-      url: "https://kv.example",
-      token: "kv-token",
-      mode: "kv",
-    });
-  });
-
-  it("returns null without either pair", () => {
-    assert.equal(redisCredentials({}), null);
-    assert.equal(
-      redisCredentials({ KV_REST_API_URL: "https://only-url.example" }),
-      null,
-    );
   });
 });
 
