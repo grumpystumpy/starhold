@@ -37,6 +37,8 @@ import {
   changePlayerClass,
   choosePlayerClass,
   claimDailyLogin,
+  claimAllReadyRewards,
+  claimDailyChest,
   claimOnboardingStep,
   claimPlayerGoal,
   claimAllianceWeeklyChallenge,
@@ -1089,6 +1091,43 @@ export function createApp(): Hono {
       if (!result.ok) return c.json({ error: result.error }, 400);
       return c.json(playerView(universe, body.playerId!));
     }, { playerIds: [body.playerId] });
+  });
+
+  app.post("/api/claim-all-rewards", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      playerId?: string;
+    };
+    const owned = await requireOwnedPlayer(c, body.playerId);
+    if (owned instanceof Response) return owned;
+    return withUniverse((universe) => {
+      const result = claimAllReadyRewards(universe, owned.playerId, Date.now());
+      if (!result.ok) return c.json({ error: result.error }, 400);
+      return c.json({
+        view: playerView(universe, owned.playerId),
+        claimed: result.claimed,
+        skipped: result.skipped,
+      });
+    }, { playerIds: [owned.playerId] });
+  });
+
+  app.post("/api/claim-daily-chest", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      playerId?: string;
+      milestone?: number;
+    };
+    const owned = await requireOwnedPlayer(c, body.playerId);
+    if (owned instanceof Response) return owned;
+    const milestone = body.milestone;
+    if (typeof milestone !== "number" || !Number.isInteger(milestone)) {
+      return c.json({ error: "playerId and milestone required." }, 400);
+    }
+    return withUniverse((universe) => {
+      const now = Date.now();
+      advanceUniverse(universe, now);
+      const result = claimDailyChest(universe, owned.playerId, milestone, now);
+      if (!result.ok) return c.json({ error: result.error }, 400);
+      return c.json(playerView(universe, owned.playerId));
+    }, { playerIds: [owned.playerId] });
   });
 
   app.post("/api/onboarding/dismiss", async (c) => {

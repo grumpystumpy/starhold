@@ -307,9 +307,9 @@ Fleet composer hides built-in `moonDestruction` and `miniPlanetDestruction` unti
 
 ## Weekly goals
 
-Daily and weekly goals share `player.goals` on the universe document (`dailyKey`, optional `weeklyKey`, `progress`, `claimed`). No new table and no extra query on a page load. Older saves omit `weeklyKey` and any weekly progress keys. `migrateOrResetUniverse` leaves them in place (`didReset` stays false, in-flight fleets stay). The next read in `ensureGoalBoard` (`packages/game/src/world-goals.ts`) stamps the open ISO week (`YYYY-Www`, Monday 00:00 UTC) and starts weekly progress at zero. A matching `dailyKey` keeps that day's progress and claims.
+Daily and weekly goals share `player.goals` on the universe document (`dailyKey`, optional `weeklyKey`, `progress`, `claimed`, optional `dailyChestClaimed`). No new table and no extra query on a page load. Older saves omit `weeklyKey`, `dailyChestClaimed`, and any weekly progress keys. `migrateOrResetUniverse` leaves them in place (`didReset` stays false, in-flight fleets stay). The next read in `ensureGoalBoard` (`packages/game/src/world-goals.ts`) stamps the open ISO week (`YYYY-Www`, Monday 00:00 UTC) and starts weekly progress at zero. A matching `dailyKey` keeps that day's progress and claims.
 
-The same `noteGoalMetric` calls that advance daily missions also advance the weekly row for that metric. A claim pays once per id per open period. Rolling the day clears only daily ids. Rolling the week clears only weekly ids. Unclaimed rewards from a closed period are dropped. Resource rewards still have to fit in storage on the active world.
+The same `noteGoalMetric` calls that advance daily missions also advance the weekly row for that metric. A claim pays once per id per open period. Rolling the day clears only daily ids and `dailyChestClaimed`. Rolling the week clears only weekly ids and keeps chest claims. Unclaimed rewards from a closed period are dropped. Resource rewards still have to fit in storage on the active world.
 
 Tuning lives in `packages/game/src/data/tuning.ts` (`GOALS`).
 
@@ -328,8 +328,15 @@ Tuning lives in `packages/game/src/data/tuning.ts` (`GOALS`).
 | Week board | `data-testid="goals-weekly"` | rendered by `render-goals.ts` from `render-pages.ts` |
 | One row | `data-testid="goal-<id>"` | progress `goal-progress-<id>`, claim `claim-goal-<id>` |
 | Claim | button `data-claim-goal` | `POST /api/claim-goal` `{ playerId, goalId }` |
+| Claim all | `data-testid="claim-all-rewards"` on the Goals page | `POST /api/claim-all-rewards` `{ playerId }` |
+| Daily chest bar | `data-testid="daily-chest-bar"` | derived in `playerView` |
+| Chest marker | `data-testid="daily-chest-<points>"` | `POST /api/claim-daily-chest` `{ playerId, milestone }` |
 
-`POST /api/claim-goal` is the existing goal claim. It is not called on a normal page load.
+`POST /api/claim-goal` is the existing goal claim. It is not called on a normal page load. Single-claim rules and rewards are unchanged.
+
+`POST /api/claim-all-rewards` claims every finished unclaimed daily and weekly goal, every completed unclaimed onboarding step, and every reached unclaimed daily chest milestone in one world load. It uses the onboarding session check (401 without a cookie, 403 for another commander, 400 when `playerId` is missing) and returns `{ view, claimed, skipped }`. A goal or chest whose cargo does not fit stays unclaimed and is listed in `skipped`. Onboarding cargo is still clamped, and the step still counts as claimed. A repeat pays nothing again. The button is only on the Goals page (`render-goals.ts`), above Today, and only when something is ready. It is not called on a page load.
+
+The daily bonus chest sits on that same Today section. Each finished daily goal is worth 20 points whether or not its own reward is claimed yet (0 to 100). Milestones are 25, 50, 75, and 100 points, reached at 2, 3, 4, and 5 finished daily goals. Rewards are set B in `DAILY_CHEST_REWARDS` (`packages/game/src/data/tuning.ts`): 25 pays 1,000 metal, 500 crystal, and 250 deuterium; 50 pays 1,500 metal, 750 crystal, and 375 deuterium; 75 pays 15 Starshards; 100 pays 25 Starshards. Optional `player.goals.dailyChestClaimed` stores the milestone points claimed today. Missing means none claimed. `POST /api/claim-daily-chest` uses the same session check, rejects an unknown or unreached or already-claimed milestone, and refuses a resource reward that does not fit storage. The chest view is derived with the goals view. A page load does not add a read.
 
 ## Weekly alliance team challenges
 

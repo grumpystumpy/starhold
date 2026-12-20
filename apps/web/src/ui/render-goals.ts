@@ -1,5 +1,7 @@
 import type {
   AchievementView,
+  DailyChestMilestoneState,
+  DailyChestView,
   GoalCadence,
   GoalRewardView,
   GoalView,
@@ -70,6 +72,7 @@ function goalSection(
   rows: GoalView[],
   busy: boolean,
   hintTestId: string,
+  lead = "",
 ): string {
   const body =
     rows.length > 0
@@ -78,8 +81,74 @@ function goalSection(
   return `<section class="panel" data-testid="${testId}">
     <h2>${escapeHtml(title)}</h2>
     <p class="hint" data-testid="${hintTestId}">${escapeHtml(hint)}</p>
+    ${lead}
     <ul class="goal-list">${body}</ul>
   </section>`;
+}
+
+function readyRewardCount(view: PlayerView): number {
+  let ready = 0;
+  for (const goal of view.goals ?? []) {
+    if (!goal.claimed && goal.progress >= goal.target) ready += 1;
+  }
+  for (const step of view.onboarding?.steps ?? []) {
+    if (step.completed && !step.claimed) ready += 1;
+  }
+  for (const milestone of view.dailyChest?.milestones ?? []) {
+    if (milestone.state === "ready") ready += 1;
+  }
+  return ready;
+}
+
+function claimAllHtml(view: PlayerView, busy: boolean): string {
+  const ready = readyRewardCount(view);
+  if (ready <= 0) return "";
+  const label = `Claim all (${ready} ready)`;
+  return `<p class="claim-all-rewards">
+    <button type="button" data-claim-all-rewards="1" data-testid="claim-all-rewards" ${busy ? "disabled" : ""}>${escapeHtml(label)}</button>
+  </p>`;
+}
+
+function chestStateLabel(state: DailyChestMilestoneState): string {
+  switch (state) {
+    case "locked":
+      return "Locked";
+    case "ready":
+      return "Ready";
+    case "claimed":
+      return "Claimed";
+    default: {
+      const _exhaustive: never = state;
+      return _exhaustive;
+    }
+  }
+}
+
+function dailyChestHtml(chest: DailyChestView | undefined, busy: boolean): string {
+  if (!chest) return "";
+  const cap = chest.cap > 0 ? chest.cap : 100;
+  const pct = Math.max(0, Math.min(100, Math.round((chest.points / cap) * 100)));
+  const markers = chest.milestones.map((milestone) => {
+    const points = String(milestone.points);
+    const canClaim = !busy && milestone.state === "ready";
+    return `<li class="daily-chest-marker daily-chest-${escapeAttr(milestone.state)}" data-testid="daily-chest-${escapeAttr(points)}" data-chest-state="${escapeAttr(milestone.state)}">
+      <strong>${escapeHtml(points)}</strong>
+      <span class="hint" data-testid="daily-chest-reward-${escapeAttr(points)}">${escapeHtml(goalRewardText(milestone.reward))}</span>
+      <span class="hint" data-testid="daily-chest-state-${escapeAttr(points)}">${chestStateLabel(milestone.state)}</span>
+      <button type="button" data-claim-chest="${escapeAttr(points)}" data-testid="claim-chest-${escapeAttr(points)}" ${canClaim ? "" : "disabled"}>Claim</button>
+    </li>`;
+  }).join("");
+  return `<div class="daily-chest" data-testid="daily-chest">
+    <h3>Daily bonus chest</h3>
+    <p class="hint">${escapeHtml(String(chest.pointsPerGoal))} points for each finished daily goal. Claim each chest once today.</p>
+    <div data-testid="daily-chest-bar">
+      <p data-testid="daily-chest-points">${fmt(chest.points)} / ${fmt(cap)} points</p>
+      <div class="goal-meter daily-chest-meter" role="meter" aria-valuemin="0" aria-valuemax="${cap}" aria-valuenow="${Math.floor(chest.points)}" aria-label="Daily chest points">
+        <span style="width:${pct}%"></span>
+      </div>
+    </div>
+    <ul class="daily-chest-markers">${markers}</ul>
+  </div>`;
 }
 
 function achievementRow(row: AchievementView): string {
@@ -259,6 +328,7 @@ export function goalsPageHtml(view: PlayerView, busy: boolean, timeZone?: string
   const goals = view.goals ?? [];
   const now = typeof view.now === "number" && Number.isFinite(view.now) ? view.now : Date.now();
   return `<div data-testid="goals-panel">
+    ${claimAllHtml(view, busy)}
     ${onboardingGoalsHtml(view, busy)}
     <p class="hint"><a href="#achievements" data-testid="goals-achievements-link">Achievements</a></p>
     ${goalSection(
@@ -268,6 +338,7 @@ export function goalsPageHtml(view: PlayerView, busy: boolean, timeZone?: string
       goalsFor(goals, "daily"),
       busy,
       "goals-daily-reset",
+      dailyChestHtml(view.dailyChest, busy),
     )}
     ${goalSection(
       "This week",

@@ -4,13 +4,16 @@ import {
   quoteResourceMerchant,
   type OfficerId,
   type PlayerClassId,
+  type PlayerView,
 } from "@starhold/game";
 import {
   activateOfficerHire,
   buyShopItem,
   changeClass,
   chooseClass,
+  claimAllRewards,
   claimDaily,
+  claimDailyChestReward,
   claimGoalReward,
   claimAllianceChallengeReward,
   claimBountyReward,
@@ -154,6 +157,93 @@ export async function doClaimBounty(slot: number): Promise<void> {
   }
 }
 
+function readyRewardSnapshot(view: PlayerView) {
+  return {
+    goals: (view.goals ?? [])
+      .filter((goal) => !goal.claimed && goal.progress >= goal.target)
+      .map((goal) => goal.id),
+    steps: (view.onboarding?.steps ?? [])
+      .filter((step) => step.completed && !step.claimed)
+      .map((step) => step.id),
+    chests: (view.dailyChest?.milestones ?? [])
+      .filter((milestone) => milestone.state === "ready")
+      .map((milestone) => milestone.points),
+  };
+}
+
+function landedRewardCount(
+  before: ReturnType<typeof readyRewardSnapshot>,
+  view: PlayerView,
+): number {
+  let landed = 0;
+  for (const id of before.goals) {
+    if (view.player.goals?.claimed.includes(id)) landed += 1;
+  }
+  for (const id of before.steps) {
+    if (view.player.onboarding?.claimed?.includes(id)) landed += 1;
+  }
+  const claimedChests = view.player.goals?.dailyChestClaimed ?? [];
+  for (const points of before.chests) {
+    if (claimedChests.includes(points)) landed += 1;
+  }
+  return landed;
+}
+
+function claimAllNotice(count: number): string {
+  return count === 1 ? "Claimed 1 reward." : `Claimed ${count} rewards.`;
+}
+
+export async function doClaimAllRewards(): Promise<void> {
+  if (!session.view || session.busy) return;
+  const before = readyRewardSnapshot(session.view);
+  session.busy = true;
+  clearFlash();
+  schedulePaint();
+  try {
+    const result = await claimAllRewards(session.view.player.id);
+    session.view = result.view;
+    const skipped = result.skipped
+      .map((row) => `${row.id}: ${row.reason}`)
+      .join(" ");
+    const head = claimAllNotice(result.claimed.length);
+    setFlash("notice", skipped ? `${head} Skipped ${skipped}` : head);
+  } catch (err) {
+    await settleMutation({
+      err,
+      failureFallback: "Claim all failed.",
+      applied: (view) => landedRewardCount(before, view) > 0,
+      successNotice: (view) => claimAllNotice(landedRewardCount(before, view)),
+    });
+  } finally {
+    session.busy = false;
+    releaseActionFocus();
+    schedulePaint();
+  }
+}
+
+export async function doClaimDailyChest(milestone: number): Promise<void> {
+  if (!session.view || session.busy) return;
+  const points = Math.floor(Number(milestone));
+  session.busy = true;
+  clearFlash();
+  schedulePaint();
+  try {
+    session.view = await claimDailyChestReward(session.view.player.id, points);
+    setFlash("notice", `Claimed the ${points} point chest.`);
+  } catch (err) {
+    await settleMutation({
+      err,
+      failureFallback: "Daily chest claim failed.",
+      applied: (view) =>
+        view.player.goals?.dailyChestClaimed?.includes(points) ?? false,
+      successNotice: () => `Claimed the ${points} point chest.`,
+    });
+  } finally {
+    session.busy = false;
+    releaseActionFocus();
+    schedulePaint();
+  }
+}
 export async function doClaimOnboarding(stepId: string): Promise<void> {
   if (!session.view || session.busy) return;
   const title =

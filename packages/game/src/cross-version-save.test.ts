@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { MINI_DRIFT_INTERVAL_MS, SPY_REPORT_TTL_MS, UNIVERSE_SCHEMA_VERSION, WAR_DURATION_MS } from "./catalog.js";
 import { allianceBonusesForPlayer, emptyDefenses, flightSecondsOneWay, fuelCostOneWay, resolveCombat, effectiveCombatResearch } from "./formulas.js";
 import { advanceUniverse, playerStateTickDue } from "./world-arrival.js";
-import { createAlliance, createUniverse, ensureAllianceWars, joinUniverse, launchFleet, leaveAlliance, playerView } from "./world.js";
+import { claimDailyChest, createAlliance, createUniverse, dailyChestView, ensureAllianceWars, joinUniverse, launchFleet, leaveAlliance, noteGoalMetric, playerView } from "./world.js";
 import { migrateOrResetUniverse } from "./world-migrate.js";
 import { galaxyEventDebrisMult, galaxyEventShieldMods } from "./world-galaxy-events.js";
 import { goalsView, utcWeekKey } from "./world-goals.js";
@@ -680,5 +680,52 @@ describe("quiet state tick", () => {
     assert.equal(locked.ok, false);
     if (!locked.ok) assert.match(locked.error, /Membership is locked by war until /);
     assert.equal(loaded.universe.alliances![gammaId]!.warAftermath, undefined);
+  });
+
+  it("loads goals with no daily chest field and can claim a chest", () => {
+    const path = fileURLToPath(
+      new URL("./fixtures/pre-weekly-goals-inflight.json", import.meta.url),
+    );
+    const raw = JSON.parse(readFileSync(path, "utf8")) as UniverseState;
+    const fleetId = Object.keys(raw.fleets)[0];
+    assert.ok(fleetId);
+    const savedFleet = raw.fleets[fleetId]!;
+    const ownerId = savedFleet.ownerPlayerId;
+    const ownerBefore = raw.players[ownerId]!;
+    assert.equal(ownerBefore.goals?.dailyChestClaimed, undefined);
+    assert.equal(ownerBefore.goals?.progress.dailyPirateWins, 2);
+    assert.equal(savedFleet.ships.scout, 1);
+
+    const loaded = migrateOrResetUniverse(structuredClone(raw));
+    assert.equal(loaded.didReset, false);
+    const owner = loaded.universe.players[ownerId]!;
+    assert.equal(owner.goals?.dailyChestClaimed, undefined);
+    assert.equal(owner.goals?.progress.dailyPirateWins, 2);
+    assert.equal(owner.goals?.progress.dailyBuildingUpgrades, 1);
+    assert.equal(loaded.universe.fleets[fleetId]!.ships.scout, 1);
+    assert.equal(loaded.universe.fleets[fleetId]!.phase, "outbound");
+
+    const now = savedFleet.departedAt;
+    noteGoalMetric(owner, "pirateWin", 1, now);
+    noteGoalMetric(owner, "researchComplete", 1, now);
+    noteGoalMetric(owner, "expedition", 5, now);
+    noteGoalMetric(owner, "buildingUpgrade", 3, now);
+    const chest = dailyChestView(owner, now);
+    assert.equal(owner.goals?.dailyChestClaimed, undefined);
+    assert.equal(chest.points, 80);
+    assert.equal(chest.milestones.find((row) => row.points === 75)?.state, "ready");
+    const home = loaded.universe.planets[owner.homePlanetId]!;
+    const metalBefore = home.resources.metal;
+    const deutBefore = home.resources.deuterium;
+    const claimed = claimDailyChest(loaded.universe, ownerId, 75, now);
+    assert.equal(claimed.ok, true);
+    assert.deepEqual(owner.goals?.dailyChestClaimed, [75]);
+    assert.equal(owner.starshards, 15);
+    assert.equal(owner.goals?.progress.dailyPirateWins, 3);
+    assert.equal(home.resources.metal, metalBefore);
+    assert.equal(home.resources.deuterium, deutBefore);
+    assert.equal(loaded.universe.fleets[fleetId]!.ships.scout, 1);
+    assert.equal(loaded.universe.fleets[fleetId]!.phase, "outbound");
+    assert.equal(loaded.universe.fleets[fleetId]!.arrivesAt, savedFleet.arrivesAt);
   });
 });

@@ -1073,6 +1073,11 @@ export interface PlayerGoalState {
   weeklyKey?: string;
   progress: Record<string, number>;
   claimed: string[];
+  /**
+   * Daily chest milestone points claimed for `dailyKey`.
+   * Missing on older saves means none claimed. Cleared when the day rolls.
+   */
+  dailyChestClaimed?: number[];
 }
 
 /** One paid achievement. `at` is the universe clock used when it unlocked. */
@@ -1110,6 +1115,26 @@ export interface GoalView {
   target: number;
   claimed: boolean;
   reward: GoalRewardView;
+}
+
+export type DailyChestMilestoneState = "locked" | "ready" | "claimed";
+
+/** One daily-chest marker. Derived on read. Not stored except `claimed`. */
+export interface DailyChestMilestoneView {
+  points: number;
+  state: DailyChestMilestoneState;
+  reward: GoalRewardView;
+}
+
+/**
+ * Daily bonus chest for the open UTC day.
+ * Points are 20 per finished daily goal. Filled by `playerView`.
+ */
+export interface DailyChestView {
+  points: number;
+  pointsPerGoal: number;
+  cap: number;
+  milestones: DailyChestMilestoneView[];
 }
 
 /** One row on the achievements board. Locked rows stay visible. */
@@ -1695,6 +1720,11 @@ export interface PlayerView {
    * Older responses may omit it.
    */
   bountyBoard?: BountyBoardView;
+  /**
+   * Daily bonus chest derived from finished daily goals.
+   * Older responses may omit it. A page load does not add a read for it.
+   */
+  dailyChest?: DailyChestView;
   /**
    * One-time achievements. Filled by playerView. Older responses may omit it.
    */

@@ -83,6 +83,7 @@ import {
   sensorPhalanxRange,
 } from "./world-moons.js";
 import { goalsView } from "./world-goals.js";
+import { dailyChestView } from "./world-daily-chest.js";
 import {
   achievementsView,
   evaluatePlayerAchievements,
@@ -876,6 +877,7 @@ export function playerView(
     openAcsGroups: listOpenAcsForAlliance(universe, player.allianceId),
     goals: goalsView(player, now),
     bountyBoard: bountyBoardView(universe, player, now),
+    dailyChest: dailyChestView(player, now),
     achievements: achievementsView(universe, player, now, achievementCtx),
     onboarding: onboardingViewFor(universe, player),
     hasResolvedExpedition: playerHasResolvedExpedition(player, universe),
