@@ -80,7 +80,7 @@ import {
 } from "./world-occupation.js";
 import { formatEventCount, pushEventLog } from "./world-event-log.js";
 import { batchUnitsProduced } from "./formulas-build.js";
-import { PIRATE_BOSS_DURATION_MS } from "./data/tuning.js";
+import { PIRATE_BOSS_DURATION_MS, WORKERS_SEED_SLICE_MS } from "./data/tuning.js";
 import { resolveMiniPlanetChoice } from "./world-round2.js";
 import {
   addCargoToPlanet,
@@ -725,6 +725,7 @@ export function advanceUniverse(universe: UniverseState, now = Date.now()): void
       systems: budget?.seedSystems ?? 10_000,
       minis: budget?.seedMinis ?? 10_000,
       pirates: budget?.seedPirates ?? 10_000,
+      ...(budget ? { budgetMs: WORKERS_SEED_SLICE_MS } : {}),
     });
     if (deferTick) return;
   }

@@ -238,8 +238,8 @@ async function main() {
   });
   await submitChat(pageA, chatBody);
   try {
-    // Covers at least one full 30s alliance chat poll.
-    await pageB.getByText(chatBody).waitFor({ timeout: 60_000 });
+    // Quiet commanders poll every 90s, and alliance chat rides that poll.
+    await pageB.getByText(chatBody).waitFor({ timeout: 120_000 });
   } catch (error) {
     await logChatWaitFailure(pageB, pageBApiRequestsAfterPost, error);
     throw error;
@@ -286,8 +286,8 @@ async function main() {
 
   await pageB.getByTestId("nav-alliances").click();
   const openIntel = pageB.locator('[data-testid^="alliance-intel-open-"]').first();
-  // Covers at least one full 30s alliance refresh.
-  await openIntel.waitFor({ timeout: 60_000 });
+  // Quiet commanders poll every 90s, and shared intel rides that poll.
+  await openIntel.waitFor({ timeout: 120_000 });
   const intelText = await pageB.getByTestId("alliance-intel").innerText();
   if (!intelText.includes(commanderB)) {
     throw new Error(`ally intel missing target ${commanderB}: ${intelText}`);
@@ -312,8 +312,8 @@ async function main() {
   logs.push("marker_placed");
 
   await pageB.getByTestId("nav-galaxy").click();
-  // Covers at least one full 30s alliance refresh.
-  await pageB.getByTestId("galaxy-marker-1").waitFor({ timeout: 60_000 });
+  // Quiet commanders poll every 90s, and shared markers ride that poll.
+  await pageB.getByTestId("galaxy-marker-1").waitFor({ timeout: 120_000 });
   logs.push("marker_visible_ally");
 
   await pageA.reload({ waitUntil: "networkidle" });

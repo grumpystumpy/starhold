@@ -1725,6 +1725,21 @@ export const PIRATE_RAID_DISTANCE_REF = 400;
  * The player still has to send; this only gates the suggestion.
  */
 export const FLEET_SAVE_MIN_LEAD_MS = 60_000;
+
+/** Background poll while a fleet, build, research job, or hostile inbound is due soon. */
+export const POLL_INTERVAL_MS = 30_000;
+/** Background poll when nothing of the player's is due inside POLL_DUE_SOON_MS. */
+export const POLL_INTERVAL_QUIET_MS = 90_000;
+/** Horizon that keeps the shorter poll. */
+export const POLL_DUE_SOON_MS = 90_000;
+/** Client retry while the universe seed cursor is still open. */
+export const SEED_RETRY_MS = 50;
+/** Cached highscore board. A highscore-page read refreshes it when older than this. */
+export const HIGHSCORE_CACHE_MS = 5 * 60 * 1000;
+/** Messages and reports older than this are deleted a few rows at a time on writes. */
+export const MESSAGE_RETENTION_MS = 14 * 24 * 60 * 60 * 1000;
+/** Rows removed per write. Stays under the D1 multi-row cap when deleted in fives. */
+export const RETENTION_BATCH = 24;
 export const PIRATE_TECH_OFFSET = 3;
 
 /** Max catch-up raid firings per base per tick (lazy Hobby path). */
@@ -1752,6 +1767,8 @@ export const WORKERS_TICK_SEED_SYSTEMS = 8;
 export const WORKERS_TICK_SEED_MINIS = 1;
 /** Pirate bases placed per Workers request once the map scan finishes. */
 export const WORKERS_TICK_SEED_PIRATES = 4;
+/** Stop a seed slice before this much wall time so the request stays under 10 ms CPU. */
+export const WORKERS_SEED_SLICE_MS = 4;
 
 /**
  * Npc-job level-ups, applied on grow slices. Raid count stays derived in

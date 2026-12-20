@@ -123,13 +123,13 @@ async function runViewport(browser, viewport) {
   });
   await page.waitForSelector('[data-testid="resources"]', { timeout: 15_000 });
   const interval = await page.evaluate(() => window.starhold?.pollIntervalMs);
-  if (interval !== 30_000) {
+  if (interval !== 90_000) {
     throw new Error(`${viewport.name} pollIntervalMs=${interval}`);
   }
 
   let log = await readLog(page);
   if (stateGets(log).length !== 0) {
-    throw new Error(`${viewport.name} polled before 30s: ${JSON.stringify(log)}`);
+    throw new Error(`${viewport.name} polled before 90s: ${JSON.stringify(log)}`);
   }
   const joinPosts = log.filter(
     (entry) => entry.method === "POST" && entry.url.includes("/api/join"),
@@ -148,11 +148,11 @@ async function runViewport(browser, viewport) {
     throw new Error(`${viewport.name} join was not one request: ${JSON.stringify(log)}`);
   }
 
-  await page.clock.fastForward(29_000);
+  await page.clock.fastForward(89_000);
   await new Promise((resolve) => setTimeout(resolve, 150));
   log = await readLog(page);
   if (stateGets(log).length !== 0) {
-    throw new Error(`${viewport.name} polled at 29s: ${JSON.stringify(log)}`);
+    throw new Error(`${viewport.name} polled at 89s: ${JSON.stringify(log)}`);
   }
 
   const firstPoll = waitForState(page);
@@ -161,14 +161,18 @@ async function runViewport(browser, viewport) {
   await new Promise((resolve) => setTimeout(resolve, 100));
   log = await waitForLog(page, (entries) => stateGets(entries).length === 1);
 
+  // 90s + 90s lands on the 3-minute idle pause, which would cancel this poll.
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+  });
   const secondPoll = waitForState(page);
-  await page.clock.fastForward(30_000);
+  await page.clock.fastForward(90_000);
   await secondPoll;
   await new Promise((resolve) => setTimeout(resolve, 100));
   log = await waitForLog(page, (entries) => stateGets(entries).length === 2);
   const polls = stateGets(log);
   const gap = polls[1].t - polls[0].t;
-  if (gap < 30_000) {
+  if (gap < 90_000) {
     throw new Error(`${viewport.name} poll gap ${gap}ms`);
   }
   const between = log.filter(
@@ -251,11 +255,15 @@ async function runViewport(browser, viewport) {
     );
   }
 
-  await page.clock.fastForward(29_000);
+  const afterAction = await page.evaluate(() => window.starhold?.pollIntervalMs);
+  if (afterAction !== 30_000 && afterAction !== 90_000) {
+    throw new Error(`${viewport.name} post-action pollIntervalMs=${afterAction}`);
+  }
+  await page.clock.fastForward(afterAction - 1_000);
   await new Promise((resolve) => setTimeout(resolve, 150));
   const mid = await readLog(page);
   if (stateGets(mid).length !== stateGets(log).length) {
-    throw new Error(`${viewport.name} polled 29s after an action`);
+    throw new Error(`${viewport.name} polled early after an action`);
   }
   await page.clock.fastForward(1_000);
   const after = await waitForLog(
@@ -264,7 +272,7 @@ async function runViewport(browser, viewport) {
   );
   const lastGap =
     stateGets(after).at(-1).t - stateGets(log).at(-1).t;
-  if (lastGap < 30_000) {
+  if (lastGap < afterAction) {
     throw new Error(`${viewport.name} post-action poll gap ${lastGap}ms`);
   }
 
