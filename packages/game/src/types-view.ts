@@ -1377,6 +1377,11 @@ export interface PlayerView {
   };
   player: PlayerState;
   planet: PlanetState;
+  /**
+   * Metal and crystal debris in orbit of the active body.
+   * Omitted when the field is empty. Not a save field and not a new query.
+   */
+  orbitalDebris?: { metal: number; crystal: number };
   /** Derived art for the active body (not persisted). */
   planetArt: PlanetArtFields;
   ownedPlanets: Array<

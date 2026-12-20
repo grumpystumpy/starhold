@@ -124,6 +124,10 @@ export function noteSoundGesture(): void {
   unlockGeneratedAudio();
 }
 
+export function soundGestureArmed(): boolean {
+  return gestured;
+}
+
 export function installSoundGestureArm(target: {
   addEventListener(type: string, listener: () => void): void;
 } | null): void {
@@ -197,6 +201,27 @@ export function playGeneratedCue(cue: SoundCue): void {
         void neverCue;
       }
     }
+  };
+  try {
+    if (ctx.state === "suspended") {
+      void ctx.resume().then(start).catch(() => {});
+      return;
+    }
+    start();
+  } catch {
+    /* A missing output device stays silent. */
+  }
+}
+
+/** Bright three-note chime. No audio file. Silent until a gesture has unlocked the context. */
+export function playQueueFinishChime(): void {
+  const ctx = audioContext;
+  if (!ctx) return;
+  const start = (): void => {
+    const at = ctx.currentTime;
+    tone(ctx, 523.25, at, 0.08, 0.04);
+    tone(ctx, 659.25, at + 0.09, 0.1, 0.045);
+    tone(ctx, 783.99, at + 0.2, 0.16, 0.04);
   };
   try {
     if (ctx.state === "suspended") {

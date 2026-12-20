@@ -730,6 +730,11 @@ export function playerView(
       remainingMs: Math.max(0, b.expiresAt - now),
     }));
 
+  const debrisField = getDebris(universe, planet.coords);
+  const orbitalDebris =
+    debrisField && (debrisField.metal > 0 || debrisField.crystal > 0)
+      ? { metal: debrisField.metal, crystal: debrisField.crystal }
+      : undefined;
   const shopCatalog = wantShop ? SHOP_CATALOG : {};
   const wirePlayer = wantMessages ? player : { ...player, eventLog: [] };
   const directory = wantAlliances ? allianceDirectory(universe) : [];
@@ -746,6 +751,7 @@ export function playerView(
     },
     player: wirePlayer,
     planet,
+    ...(orbitalDebris ? { orbitalDebris } : {}),
     planetArt,
     ownedPlanets: player.planetIds
       .map((id) => {

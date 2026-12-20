@@ -32,12 +32,14 @@ import {
   loadGalaxyFavorites,
   type GalaxyFavorite,
 } from "../galaxy-favorites";
+import { galaxyFlightLayerHtml } from "../fleet-flight";
 import {
   nearbySystemNumbers,
   orbitPoint,
   systemInScannerRange,
   type ScannerMoonCoords,
 } from "../galaxy-orbit";
+import { prefersReducedMotion } from "./reduced-motion";
 import { loadGalaxyView, type GalaxyViewMode } from "../galaxy-view";
 import {
   browserQuickShipStorage,
@@ -491,8 +493,8 @@ function nearbySystemsStripHtml(
   return `<div class="galaxy-nearby-strip" data-testid="galaxy-nearby-strip" role="navigation" aria-label="Nearby systems">${items}</div>`;
 }
 
-function orbitalMapHtml(bodies: string, system: number): string {
-  return `<div class="galaxy-orbital-map" data-testid="galaxy-orbital-map" role="group" aria-label="System ${fmt(system)} orbital map"><div class="galaxy-orbit-star" data-testid="galaxy-orbit-star" aria-hidden="true"></div><div class="galaxy-orbit-ring galaxy-orbit-ring-inner" style="--ring:22%" data-testid="galaxy-orbit-ring-inner"></div><div class="galaxy-orbit-ring galaxy-orbit-ring-outer" style="--ring:38%" data-testid="galaxy-orbit-ring-outer"></div>${bodies}</div>`;
+function orbitalMapHtml(bodies: string, system: number, flights: string): string {
+  return `<div class="galaxy-orbital-map" data-testid="galaxy-orbital-map" role="group" aria-label="System ${fmt(system)} orbital map"><div class="galaxy-orbit-star" data-testid="galaxy-orbit-star" aria-hidden="true"></div><div class="galaxy-orbit-ring galaxy-orbit-ring-inner" style="--ring:22%" data-testid="galaxy-orbit-ring-inner"></div><div class="galaxy-orbit-ring galaxy-orbit-ring-outer" style="--ring:38%" data-testid="galaxy-orbit-ring-outer"></div>${flights}${bodies}</div>`;
 }
 
 /**
@@ -1028,7 +1030,7 @@ export function galaxyPanel(
       <p class="hint galaxy-inactive-legend" data-testid="galaxy-inactive-legend">${galaxyInactivityBadge("i", "galaxy-inactive-legend-i")} inactive 7+ days · ${galaxyInactivityBadge("I", "galaxy-inactive-legend-I")} inactive 28+ days</p>
       ${
         galaxyViewMode === "map"
-          ? `${orbitalMapHtml(orbitBodies.join(""), galaxy.system)}<div class="galaxy-map-sheets" data-testid="galaxy-map-sheets">${slotSheets.join("")}</div>`
+          ? `${orbitalMapHtml(orbitBodies.join(""), galaxy.system, galaxyFlightLayerHtml({ view, galaxy: galaxy.galaxy, system: galaxy.system, now: view.now ?? Date.now(), reducedMotion: prefersReducedMotion() }))}<div class="galaxy-map-sheets" data-testid="galaxy-map-sheets">${slotSheets.join("")}</div>`
           : `<ul class="roster galaxy-slots" data-testid="galaxy-slots">${rows}</ul>`
       }
       ${

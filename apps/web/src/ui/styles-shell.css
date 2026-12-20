@@ -541,6 +541,189 @@
   margin-bottom: 0.75rem;
 }
 
+.living-planet {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+
+.living-planet .planet-disc-hero,
+.living-planet-atmosphere,
+.living-planet-lights,
+.living-planet-ring,
+.living-planet-energy {
+  grid-area: 1 / 1;
+}
+
+.living-planet .planet-disc-hero {
+  position: relative;
+  z-index: 1;
+}
+
+.living-planet-atmosphere,
+.living-planet-lights,
+.living-planet-ring,
+.living-planet-energy,
+.living-planet-moon,
+.living-planet-debris {
+  pointer-events: none;
+}
+
+.living-planet-atmosphere {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  z-index: 2;
+  background:
+    radial-gradient(circle at 32% 28%, color-mix(in srgb, #fff 28%, transparent), transparent 42%),
+    radial-gradient(circle at 70% 68%, color-mix(in srgb, #7ec8e3 22%, transparent), transparent 46%);
+  animation: living-shimmer 7s ease-in-out infinite, living-spin 72s linear infinite;
+}
+
+.living-planet-lights {
+  position: relative;
+  z-index: 3;
+  width: 72%;
+  height: 72%;
+  border-radius: 50%;
+  animation: living-spin 96s linear infinite;
+}
+
+.living-planet-light {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  border-radius: 50%;
+  background: #ffe7a3;
+  box-shadow: 0 0 5px #ffe7a3;
+}
+
+.living-planet.tier-2 .living-planet-light { width: 5px; height: 5px; }
+.living-planet.tier-3 .living-planet-light,
+.living-planet.tier-4 .living-planet-light {
+  width: 6px;
+  height: 6px;
+  box-shadow: 0 0 7px #ffe7a3;
+}
+
+.living-planet-ring {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  z-index: 4;
+  border: 2px solid color-mix(in srgb, var(--accent) 80%, #fff);
+  animation: living-pulse 1.8s ease-in-out infinite;
+}
+
+.living-planet-energy {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  z-index: 4;
+  background: radial-gradient(circle, transparent 46%, color-mix(in srgb, #c45a2a 62%, transparent) 78%, color-mix(in srgb, #8c2f2f 40%, transparent) 100%);
+}
+
+.living-planet.is-low-energy .planet-disc-hero {
+  filter: sepia(0.45) saturate(0.85);
+}
+
+.living-planet-moon {
+  position: absolute;
+  z-index: 5;
+  right: 4%;
+  top: 14%;
+  width: 18%;
+  height: 18%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #f7f9fc, #9aa6b5 58%, #5d6b7a);
+  box-shadow: 0 0 8px color-mix(in srgb, #d5deea 50%, transparent);
+}
+
+.living-planet-debris {
+  position: absolute;
+  z-index: 0;
+  inset: 7%;
+  border-radius: 50%;
+  border: 2px dotted color-mix(in srgb, var(--metal) 75%, transparent);
+  transform: rotate(-16deg) scaleX(1.12);
+}
+
+@keyframes living-shimmer {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.85; }
+}
+
+@keyframes living-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes living-pulse {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 1; }
+}
+
+.queue-finish-live {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0 0 0.5rem;
+}
+
+.queue-finish {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  margin: 0;
+  padding: 0.2rem 0.65rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ok) 16%, var(--bg1));
+  border: 1px solid color-mix(in srgb, var(--ok) 55%, var(--line));
+  animation: queue-finish-glow 1.8s ease-out;
+}
+
+.queue-finish-pop {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  font-weight: 700;
+  color: var(--ok);
+  animation: queue-finish-float 1.6s ease-out;
+}
+
+.queue-finish.is-static,
+.queue-finish.is-static .queue-finish-pop {
+  animation: none;
+}
+
+@keyframes queue-finish-glow {
+  0% { box-shadow: 0 0 0 0 transparent; }
+  35% { box-shadow: 0 0 16px 2px color-mix(in srgb, var(--ok) 70%, transparent); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+@keyframes queue-finish-float {
+  0% { transform: translateY(8px); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translateY(-4px); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .living-planet-atmosphere,
+  .living-planet-lights,
+  .living-planet-ring,
+  .living-planet-light,
+  .queue-finish,
+  .queue-finish-pop {
+    animation: none;
+  }
+}
+
 .away-recap {
   display: flex;
   flex-wrap: wrap;
