@@ -240,6 +240,7 @@ export { pruneSpyReports } from "./world-spy-prune.js";
 export {
   expeditionKindFromRoll,
   expeditionRoll,
+  firstExpeditionCardFor,
   playerHasResolvedExpedition,
   resolveExpeditionArrival,
 } from "./world-expedition.js";
@@ -375,7 +376,7 @@ export {
   type MidgameBriefingCard,
   type MidgameBriefingFacts,
 } from "./world-midgame.js";
-export { nextGoalSuggestionFor } from "./next-goal.js";
+export { nextGoalSuggestionFor, nextUnlockFor } from "./next-goal.js";
 export {
   CURRENT_RELEASE_ID,
   RELEASE_NOTES,

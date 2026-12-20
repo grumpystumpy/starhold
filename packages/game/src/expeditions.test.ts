@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { EXPEDITION_SLOT, PIRATE_TARGET_BASE_COUNT, SHIPS, SHIP_ORDER } from "./catalog.js";
+import { FIRST_EXPEDITION_CARGO, FIRST_EXPEDITION_SHIPS } from "./data/tuning.js";
 import {
   EXPEDITION_BLACK_HOLE_CHANCE,
   EXPEDITION_NEW_ALIEN_BASE_ROLL_COUNT,
@@ -32,6 +33,11 @@ import {
  * `launchFleet` ids include `Math.random()`. A black-hole roll deletes the
  * fleet on arrival, so a return-path test rebinds to an id that stays.
  */
+/** These cases cover the normal outcome table, not the scripted first run. */
+function markExpeditionVeteran(player: { firstExpeditionCompleted?: boolean }): void {
+  player.firstExpeditionCompleted = true;
+}
+
 function fleetIdThatReturns(arrivesAt: number): string {
   for (let n = 0; n < 10_000; n++) {
     const id = `flt_deep_${n}`;
@@ -114,6 +120,7 @@ describe("P2 expeditions", () => {
   it("handles black hole outcome (fleet lost completely) vs just above threshold", () => {
     const universe = createUniverse("BlackHole Test", 8);
     const p = joinUniverse(universe, "Captain", 100_000);
+    markExpeditionVeteran(p.player);
     const planet = universe.planets[p.planet.id]!;
     planet.ships.hauler = 10;
     planet.resources.deuterium = 10_000;
@@ -186,6 +193,7 @@ describe("P2 expeditions", () => {
   it("nothing outcome leaves ships, resources, and XP unchanged", () => {
     const universe = createUniverse("Nothing Test", 8);
     const p = joinUniverse(universe, "Explorer", 100_000);
+    markExpeditionVeteran(p.player);
     const planet = universe.planets[p.planet.id]!;
     planet.ships.hauler = 5;
     planet.resources.deuterium = 5_000;
@@ -231,6 +239,7 @@ describe("P2 expeditions", () => {
     const universe = createUniverse("New NPC Base Test", 8);
     universe.pirateBossNextSpawnAt = Number.MAX_SAFE_INTEGER;
     const p = joinUniverse(universe, "Pioneer", 100_000);
+    markExpeditionVeteran(p.player);
     const planet = universe.planets[p.planet.id]!;
     planet.ships.hauler = 10;
     planet.resources.deuterium = 10_000;
@@ -368,6 +377,7 @@ describe("P2 expeditions", () => {
   it("does not spawn a pirate base when the living cap is full", () => {
     const universe = createUniverse("Cap expedition", 8);
     const p = joinUniverse(universe, "Pioneer", 100_000);
+    markExpeditionVeteran(p.player);
     const planet = universe.planets[p.planet.id]!;
     planet.ships.hauler = 10;
     planet.resources.deuterium = 10_000;
@@ -679,6 +689,7 @@ describe("P2 expeditions", () => {
 
     const universe = createUniverse("Forbidden Ship Finds", 8);
     const { player, planet } = joinUniverse(universe, "Voyager", 150_000_000);
+    markExpeditionVeteran(player);
     for (let roll = 40; roll < 55; roll++) {
       const fleet = {
         id: "",
@@ -817,6 +828,7 @@ describe("P2 expeditions", () => {
   it("resolves pirate and alien encounters via resolveCombat with CombatReport and non-30% summary", () => {
     const universe = createUniverse("Ambush Combat Test", 8);
     const p = joinUniverse(universe, "Warrior", 100_000);
+    markExpeditionVeteran(p.player);
     const planet = universe.planets[p.planet.id]!;
 
     // Find pirate outcome time
@@ -915,6 +927,7 @@ describe("P2 expeditions", () => {
   it("leaves alien ambush behavior unchanged (fleet.ships matches combat.attackerAfter)", () => {
     const universe = createUniverse("Alien Ambush Test", 8);
     const p = joinUniverse(universe, "Warrior", 100_000);
+    markExpeditionVeteran(p.player);
     const planet = universe.planets[p.planet.id]!;
 
     // Block galaxy 9 so newAlienBase falls back to resolveNpcAmbush(true)
@@ -985,6 +998,8 @@ describe("P2 expeditions", () => {
     const universe = createUniverse("PvP Expedition Test", 8);
     const p1 = joinUniverse(universe, "Commander1", 100_000);
     const p2 = joinUniverse(universe, "Commander2", 100_000);
+    markExpeditionVeteran(p1.player);
+    markExpeditionVeteran(p2.player);
 
     const targetCoords = { galaxy: 1, system: 10, slot: EXPEDITION_SLOT };
 
@@ -1045,5 +1060,132 @@ describe("P2 expeditions", () => {
     assert.match(pvpCombatReports[0]!.shareCode ?? "", /^sh_/);
     assert.ok(universe.players[p1.player.id]?.combatStats);
     assert.ok(universe.players[p2.player.id]?.combatStats);
+  });
+});
+
+describe("first expedition", () => {
+  function arrive(
+    universe: ReturnType<typeof createUniverse>,
+    playerId: string,
+    planetId: string,
+    coords: { galaxy: number; system: number; slot: number },
+    id: string,
+    at: number,
+  ) {
+    const fleet = {
+      id,
+      ownerPlayerId: playerId,
+      originPlanetId: planetId,
+      targetPlanetId: null,
+      targetPlayerId: null,
+      targetCoords: { ...coords, slot: EXPEDITION_SLOT },
+      mission: "expedition" as const,
+      ships: { scout: 1 },
+      cargo: { metal: 0, crystal: 0, deuterium: 0 },
+      departedAt: at - 1_000,
+      arrivesAt: at,
+      phase: "outbound" as const,
+      reportId: null,
+    };
+    resolveExpeditionArrival(universe, fleet, at);
+    return fleet;
+  }
+
+  it("returns a derelict even when the roll would be a black hole, empty, or ambush", () => {
+    const universe = createUniverse("First derelict", 3);
+    const { player, planet } = joinUniverse(universe, "Rookie", 2_000_000);
+    assert.equal(player.firstExpeditionCompleted, undefined);
+    let at = 2_000_100;
+    const id = "flt_first_script";
+    while (
+      !expeditionBlackHoleRoll(id, at) &&
+      expeditionKindFromRoll(expeditionRoll(id, at)) !== "nothing" &&
+      expeditionKindFromRoll(expeditionRoll(id, at)) !== "pirates"
+    ) {
+      at += 1;
+    }
+    const fleet = arrive(universe, player.id, planet.id, planet.coords, id, at);
+    const report = universe.expeditionReports[fleet.reportId!];
+    assert.ok(report);
+    assert.equal(player.firstExpeditionCompleted, true);
+    assert.equal(report.firstLaunch, true);
+    assert.equal(report.kind, "resources");
+    assert.notEqual(report.kind, "nothing");
+    assert.notEqual(report.kind, "blackHole");
+    assert.notEqual(report.kind, "pirates");
+    assert.deepEqual(report.cargoGained, { ...FIRST_EXPEDITION_CARGO });
+    assert.equal(report.shipsDelta.scout, FIRST_EXPEDITION_SHIPS.scout);
+    assert.equal(report.shipsDelta.hauler, FIRST_EXPEDITION_SHIPS.hauler);
+    assert.equal(fleet.ships.scout, 1 + (FIRST_EXPEDITION_SHIPS.scout ?? 0));
+    assert.equal(fleet.ships.hauler, FIRST_EXPEDITION_SHIPS.hauler);
+    assert.match(report.summary, /derelict/i);
+    assert.equal(Object.values(universe.reports).length, 0);
+  });
+
+  it("keeps the flag and uses the normal table on the next expedition", () => {
+    const universe = createUniverse("Second expedition", 3);
+    const { player, planet } = joinUniverse(universe, "Rookie", 3_000_000);
+    arrive(universe, player.id, planet.id, planet.coords, "flt_first_only", 3_000_100);
+    assert.equal(player.firstExpeditionCompleted, true);
+    const flagged = player.firstExpeditionCompleted;
+
+    let nothingAt = 3_100_000;
+    const nothingId = "flt_second_nothing";
+    while (
+      expeditionBlackHoleRoll(nothingId, nothingAt) ||
+      expeditionKindFromRoll(expeditionRoll(nothingId, nothingAt)) !== "nothing"
+    ) {
+      nothingAt += 1;
+    }
+    const second = arrive(
+      universe,
+      player.id,
+      planet.id,
+      planet.coords,
+      nothingId,
+      nothingAt,
+    );
+    const report = universe.expeditionReports[second.reportId!];
+    assert.equal(report.kind, "nothing");
+    assert.equal(report.firstLaunch, undefined);
+    assert.equal(report.shipsDelta.scout, undefined);
+    assert.deepEqual(report.cargoGained, { metal: 0, crystal: 0, deuterium: 0 });
+    assert.equal(player.firstExpeditionCompleted, flagged);
+
+    let holeAt = 3_200_000;
+    const holeId = "flt_third_hole";
+    while (!expeditionBlackHoleRoll(holeId, holeAt)) holeAt += 1;
+    const third = arrive(universe, player.id, planet.id, planet.coords, holeId, holeAt);
+    const hole = universe.expeditionReports[third.reportId!];
+    assert.equal(hole.kind, "blackHole");
+    assert.equal(hole.firstLaunch, undefined);
+    assert.equal(player.firstExpeditionCompleted, true);
+  });
+
+  it("leaves a veteran with an existing report on the normal table and does not write the flag", () => {
+    const universe = createUniverse("Veteran expedition", 3);
+    const { player, planet } = joinUniverse(universe, "Veteran", 4_000_000);
+    universe.expeditionReports = {
+      old: {
+        id: "old",
+        at: 3_000_000,
+        missionId: "flt_old",
+        playerId: player.id,
+        targetCoords: { ...planet.coords, slot: EXPEDITION_SLOT },
+        kind: "nothing",
+        cargoGained: { metal: 0, crystal: 0, deuterium: 0 },
+        shipsDelta: {},
+        summary: "Empty find.",
+      },
+    };
+    let at = 4_000_100;
+    const id = "flt_veteran_hole";
+    while (!expeditionBlackHoleRoll(id, at)) at += 1;
+    const fleet = arrive(universe, player.id, planet.id, planet.coords, id, at);
+    const report = universe.expeditionReports[fleet.reportId!];
+    assert.equal(report.kind, "blackHole");
+    assert.equal(report.firstLaunch, undefined);
+    assert.equal(player.firstExpeditionCompleted, undefined);
+    assert.equal(player.achievements?.expeditions, 1);
   });
 });

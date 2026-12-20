@@ -9,6 +9,7 @@ import {
   createUniverse,
   joinUniverse,
   migrateOrResetUniverse,
+  nextUnlockFor,
   onboardingViewFor,
   setOnboardingDismissed,
 } from "./world.js";
@@ -216,6 +217,92 @@ describe("next goal suggestion", () => {
       assert.deepEqual(loaded.universe.fleets, fleets);
       assert.equal(loaded.universe.fleets[fleetId]?.phase, "outbound");
       assert.equal(loaded.universe.fleets[fleetId]?.ships[shipId], shipCount);
+      assert.equal(player.firstExpeditionCompleted, undefined);
+      const unlock = nextUnlockFor(loaded.universe, player);
+      assert.equal(player.firstExpeditionCompleted, undefined);
+      assert.equal(player.onboarding, undefined);
+      assert.ok(unlock === null || typeof unlock.progressPercent === "number");
+      assert.equal(planet.resources.metal, metal);
+      assert.deepEqual(loaded.universe.fleets, fleets);
     }
+  });
+});
+
+describe("coming next unlock", () => {
+  it("points a new commander at the Colonizer and does not write the save", () => {
+    const { universe, player } = fresh();
+    const planet = home(universe, player.id);
+    const research = { ...player.research };
+    const buildings = { ...planet.buildings };
+    const unlock = nextUnlockFor(universe, player);
+    assert.equal(unlock?.id, "ship:colonyShip");
+    assert.equal(unlock?.name, SHIPS.colonyShip.name);
+    assert.equal(unlock?.targetNavPage, "shipyard");
+    assert.equal(unlock?.progressPercent, 0);
+    assert.equal(unlock?.flavor, SHIPS.colonyShip.description);
+    const missing = unlock?.prerequisites.filter((row) => !row.met) ?? [];
+    assert.deepEqual(
+      missing.map((row) => row.label),
+      [`${BUILDINGS.shipyard.name} level ${SHIPS.colonyShip.shipyardLevel}`],
+    );
+    assert.equal(player.firstExpeditionCompleted, undefined);
+    assert.equal(player.onboarding, undefined);
+    assert.deepEqual(player.research, research);
+    assert.deepEqual(planet.buildings, buildings);
+  });
+
+  it("follows the tech tree from a lab gap, to Stellar Cartography, to a late hull", () => {
+    const { universe, player } = fresh();
+    const planet = home(universe, player.id);
+    planet.buildings.shipyard = 4;
+    planet.buildings.researchLab = 2;
+    player.research.espionageTech = 4;
+    player.research.combustionDrive = 3;
+    const labGap = nextUnlockFor(universe, player);
+    assert.equal(labGap?.id, "research:astrophysics");
+    assert.equal(labGap?.name, RESEARCH.astrophysics.name);
+    assert.equal(labGap?.targetNavPage, "buildings");
+    assert.equal(labGap?.progressPercent, Math.floor((9 / 11) * 100));
+    assert.equal(
+      labGap?.prerequisites.find((row) => !row.met)?.label,
+      `${BUILDINGS.researchLab.name} level 3`,
+    );
+
+    planet.buildings.researchLab = 3;
+    player.research.espionageTech = 2;
+    const researchGap = nextUnlockFor(universe, player);
+    assert.equal(researchGap?.id, "research:astrophysics");
+    assert.equal(researchGap?.targetNavPage, "research");
+    assert.equal(researchGap?.progressPercent, Math.floor((8 / 11) * 100));
+    assert.equal(
+      researchGap?.prerequisites.find((row) => !row.met)?.label,
+      `${RESEARCH.espionageTech.name} level 4`,
+    );
+    assert.match(researchGap?.flavor ?? "", /colony/);
+
+    planet.buildings.shipyard = 14;
+    planet.buildings.researchLab = 12;
+    player.research.energyTech = 8;
+    player.research.combustionDrive = 4;
+    player.research.espionageTech = 4;
+    player.research.astrophysics = 1;
+    player.research.weaponsTech = 14;
+    player.research.armourTech = 14;
+    player.research.shieldingTech = 14;
+    player.research.gravityWell = 1;
+    const late = nextUnlockFor(universe, player);
+    assert.equal(late?.id, "ship:worldEater");
+    assert.equal(late?.name, SHIPS.worldEater.name);
+    assert.equal(late?.targetNavPage, "shipyard");
+    assert.equal(late?.progressPercent, Math.floor((57 / 58) * 100));
+    assert.equal(
+      late?.prerequisites.find((row) => !row.met)?.label,
+      `${BUILDINGS.shipyard.name} level ${SHIPS.worldEater.shipyardLevel}`,
+    );
+
+    planet.buildings.shipyard = 15;
+    assert.equal(nextUnlockFor(universe, player), null);
+    assert.equal(player.onboarding, undefined);
+    assert.equal(player.starshards ?? 0, 0);
   });
 });

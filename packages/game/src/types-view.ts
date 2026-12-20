@@ -220,6 +220,10 @@ export interface ExpeditionReport {
   newAlienBaseId?: string;
   newBaseCoords?: Coordinates;
   summary: string;
+  /**
+   * Story card for the scripted first expedition. Missing on older reports.
+   */
+  firstLaunch?: boolean;
 }
 
 export interface DebrisField {
@@ -894,6 +898,12 @@ export interface PlayerState {
    */
   onboarding?: PlayerOnboardingState;
   /**
+   * Set when this commander's first expedition resolves to the scripted
+   * derelict. Missing on older saves. A read does not create it.
+   * A commander who already has an expedition on record skips the script.
+   */
+  firstExpeditionCompleted?: boolean;
+  /**
    * Mid-game milestone guide hidden. Missing on older saves.
    * A read does not create this field.
    */
@@ -1055,6 +1065,40 @@ export interface NextGoalSuggestion {
   /** Why this step is next, using catalog names and levels only. */
   rationale: string;
   targetNavPage: OnboardingNavPage;
+}
+
+/** Page that clears the next missing prerequisite. */
+export type NextUnlockPage = "buildings" | "research" | "shipyard";
+
+export interface NextUnlockPrerequisite {
+  /** Catalog name and required level, for example `Shipyard level 2`. */
+  label: string;
+  met: boolean;
+  have: number;
+  need: number;
+}
+
+/**
+ * Next curated unlock. Computed on read. Not stored and pays nothing.
+ */
+export interface NextUnlock {
+  /** `ship:<shipId>` or `research:<researchId>`. */
+  id: string;
+  name: string;
+  /** Catalog description. One short benefit line. */
+  flavor: string;
+  /** Floor of met prerequisite levels over required levels, 0–99 while open. */
+  progressPercent: number;
+  prerequisites: NextUnlockPrerequisite[];
+  targetNavPage: NextUnlockPage;
+}
+
+/** View-only story for the scripted first expedition. Not a save field. */
+export interface FirstExpeditionCard {
+  reportId: string;
+  summary: string;
+  cargo: Resources;
+  ships: { name: string; count: number }[];
 }
 
 export interface OnboardingView {
@@ -1540,6 +1584,16 @@ export interface PlayerView {
    * which keep Send max expeditions visible.
    */
   hasResolvedExpedition?: boolean;
+  /**
+   * Next curated unlock. Null when every milestone is already open.
+   * Computed on read. Older responses may omit it.
+   */
+  nextUnlock?: NextUnlock | null;
+  /**
+   * Story card after the scripted first expedition, until a second one
+   * resolves. Omitted when there is nothing to show. Not a save field.
+   */
+  firstExpeditionCard?: FirstExpeditionCard;
   /**
    * What's-new popup for a release this commander has not dismissed.
    * Null when the latest release key is already dismissed. Older responses omit it.

@@ -88,6 +88,28 @@ function expeditionNotice(
     : `Sent ${fmt(launched)} ${noun} (Expedition preset).`;
 }
 
+const FIRST_LAUNCH_MS = 1_500;
+
+/** Lift-off banner for the commander's first expedition launch. */
+function celebrateFirstLaunch(
+  before: NonNullable<typeof session.view>,
+  after: NonNullable<typeof session.view>,
+): void {
+  if (before.player.firstExpeditionCompleted === true) return;
+  if (before.hasResolvedExpedition === true) return;
+  if (before.fleets.some((fleet) => fleet.mission === "expedition")) return;
+  const added = after.fleets.some(
+    (fleet) =>
+      fleet.mission === "expedition" &&
+      !before.fleets.some((prior) => prior.id === fleet.id),
+  );
+  if (!added) return;
+  session.firstLaunchUntil = Date.now() + FIRST_LAUNCH_MS;
+  window.setTimeout(() => {
+    if (Date.now() >= session.firstLaunchUntil) schedulePaint();
+  }, FIRST_LAUNCH_MS + 100);
+}
+
 function scanNotice(view: NonNullable<typeof session.view>, before: number): string {
   const launched = Math.max(
     0,
@@ -120,8 +142,10 @@ export async function doLaunchFleet(opts: {
   clearFlash();
   schedulePaint();
   captureGameEvent("fleet_send", { mission: opts.mission });
+  const beforeView = session.view;
   try {
     session.view = await launchFleetMission(session.view.player.id, opts);
+    if (opts.mission === "expedition") celebrateFirstLaunch(beforeView, session.view);
     setFlash("notice", fleetNotice(session.view, opts.mission));
     resetFleetComposer();
   } catch (err) {
@@ -497,6 +521,7 @@ export async function doLaunchMaxExpeditions(): Promise<void> {
   session.busy = true;
   clearFlash();
   schedulePaint();
+  const beforeView = session.view;
   try {
     const before = session.view.fleets.filter((f) => f.mission === "expedition")
       .length;
@@ -505,6 +530,7 @@ export async function doLaunchMaxExpeditions(): Promise<void> {
       system: session.view.galaxy.system,
       originPlanetId: session.view.planet.id,
     });
+    celebrateFirstLaunch(beforeView, session.view);
     setFlash("notice", expeditionNotice(session.view, before, false));
   } catch (err) {
     const before = session.view?.fleets.filter((f) => f.mission === "expedition").length ?? 0;
@@ -540,6 +566,7 @@ export async function doLaunchQuickExpeditions(): Promise<void> {
   session.busy = true;
   clearFlash();
   schedulePaint();
+  const beforeView = session.view;
   try {
     const before = session.view.fleets.filter((f) => f.mission === "expedition")
       .length;
@@ -549,6 +576,7 @@ export async function doLaunchQuickExpeditions(): Promise<void> {
       originPlanetId: session.view.planet.id,
       shipTypes,
     });
+    celebrateFirstLaunch(beforeView, session.view);
     setFlash("notice", expeditionNotice(session.view, before, true));
   } catch (err) {
     const before = session.view?.fleets.filter((f) => f.mission === "expedition").length ?? 0;

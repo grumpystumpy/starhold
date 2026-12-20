@@ -88,7 +88,11 @@ import {
   evaluatePlayerAchievements,
 } from "./world-achievements.js";
 import { onboardingViewFor } from "./world-onboarding.js";
-import { playerHasResolvedExpedition } from "./world-expedition.js";
+import { nextUnlockFor } from "./next-goal.js";
+import {
+  firstExpeditionCardFor,
+  playerHasResolvedExpedition,
+} from "./world-expedition.js";
 import { inactivityMark } from "./player-activity.js";
 import { whatsNewViewFor } from "./release-notes.js";
 import { pirateBossSummary } from "./world-pirate-boss.js";
@@ -739,6 +743,7 @@ export function playerView(
       : undefined;
   const shopCatalog = wantShop ? SHOP_CATALOG : {};
   const wirePlayer = wantMessages ? player : { ...player, eventLog: [] };
+  const firstExpeditionCard = firstExpeditionCardFor(player, universe);
   const directory = wantAlliances ? allianceDirectory(universe) : [];
 
   const seasonView = seasonLeaderboardView(universe, player, now);
@@ -872,6 +877,8 @@ export function playerView(
     achievements: achievementsView(universe, player, now, achievementCtx),
     onboarding: onboardingViewFor(universe, player),
     hasResolvedExpedition: playerHasResolvedExpedition(player, universe),
+    nextUnlock: nextUnlockFor(universe, player),
+    ...(firstExpeditionCard ? { firstExpeditionCard } : {}),
     whatsNew: whatsNewViewFor(player),
     presetUnlockPlanets: player.planetIds
       .map((id) => universe.planets[id])

@@ -554,6 +554,11 @@ function renderReportSubwindow(view: PlayerView, busy = false): string {
             <button type="button" class="report-subwindow-close ghost" data-close-report data-testid="close-report-window" aria-label="Close">✕</button>
           </div>
           <div class="report-section">
+            ${
+              report.firstLaunch
+                ? `<div class="first-expedition-story" data-testid="first-expedition-report"><p class="coming-next-kicker">Derelict cache</p><p>${escapeHtml(report.summary)}</p></div>`
+                : ""
+            }
             <p class="meta"><strong>Coordinates:</strong> ${fmtCoords(report.targetCoords)}</p>
             <p class="meta"><strong>Outcome Kind:</strong> ${escapeHtml(report.kind)}</p>
             <p class="meta"><strong>Summary:</strong> ${escapeHtml(report.summary)}</p>
@@ -914,7 +919,7 @@ function expeditionItems(
       kind: "expedition" as const,
       id: r.id,
       at: r.at,
-      title: "Expedition returned",
+      title: r.firstLaunch ? "Derelict cache" : "Expedition returned",
       body: `${r.summary} @ ${fmtCoords(r.targetCoords)}${cargo}${shards}${debrisAt}`,
       unread: false,
     };
@@ -1099,13 +1104,20 @@ export function messagesPageHtml(
                 : "";
             const spyActions = spy ? spyReportActionsHtml(spy, view, busy) : "";
             const bucket = inboxBucket(item.kind);
-            return `<li class="message-row${item.unread ? " message-unread" : ""}${combatClasses}" id="msg-${escapeAttr(item.kind)}-${escapeAttr(item.id)}" data-testid="message-${escapeAttr(item.kind)}-${escapeAttr(item.id)}" data-kind="${escapeAttr(item.kind)}" data-bucket="${bucket}"${combatAttr}${item.unread ? ' data-unread="1"' : ""}>
+            const expedition =
+              item.kind === "expedition"
+                ? (view.expeditionReports ?? []).find((report) => report.id === item.id)
+                : undefined;
+            const story = expedition?.firstLaunch
+              ? `<div class="first-expedition-story" data-testid="first-expedition-story"><p class="coming-next-kicker">Derelict cache</p><p>${escapeHtml(expedition.summary)}</p></div>`
+              : "";
+            return `<li class="message-row${item.unread ? " message-unread" : ""}${combatClasses}${expedition?.firstLaunch ? " first-expedition-row" : ""}" id="msg-${escapeAttr(item.kind)}-${escapeAttr(item.id)}" data-testid="message-${escapeAttr(item.kind)}-${escapeAttr(item.id)}" data-kind="${escapeAttr(item.kind)}" data-bucket="${bucket}"${combatAttr}${item.unread ? ' data-unread="1"' : ""}>
               <div class="message-head">
                 <span class="message-badges">${messageBadgesHtml(item.kind)}</span>
                 <time class="message-when meta" datetime="${escapeAttr(new Date(item.at).toISOString())}">${escapeHtml(fmtWhen(item.at))}</time>
               </div>
               ${title}
-              <span class="meta message-body">${escapeHtml(item.body)}</span>
+              ${story || `<span class="meta message-body">${escapeHtml(item.body)}</span>`}
               ${openReportBtn}
               ${spyActions}
               ${shareBtn}
