@@ -46,7 +46,7 @@ describe("message retention", () => {
     const db = sqliteD1();
     const now = 1_800_000_000_000;
     const old = now - MESSAGE_RETENTION_MS - 1_000;
-    await pruneRetainedMessages(db, now);
+    await pruneRetainedMessages(db);
     const insert = db.prepare(
       "INSERT INTO save_messages (id, owner_id, defender_id, kind, version, doc) VALUES (?, ?, ?, ?, ?, ?)",
     );
@@ -68,13 +68,13 @@ describe("message retention", () => {
       1,
       JSON.stringify({ id: "fresh", at: now }),
     ).run();
-    const removed = await pruneRetainedMessages(db, now);
+    const removed = await pruneRetainedMessages(db);
     assert.equal(removed, RETENTION_BATCH);
     const left = await db.prepare("SELECT id FROM save_messages ORDER BY id").all<{ id: string }>();
     const ids = (left.results ?? []).map((row) => row.id);
     assert.equal(ids.includes("fresh"), true);
     assert.equal(ids.length, 4);
-    const rest = await pruneRetainedMessages(db, now);
+    const rest = await pruneRetainedMessages(db);
     assert.equal(rest, 3);
     const finalRows = await db
       .prepare("SELECT id FROM save_messages")

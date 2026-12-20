@@ -3272,7 +3272,12 @@ function syncNpcBaseCount(loaded: LoadedRows): void {
   universe.npcBaseCount = Math.max(0, universe.npcBaseCount + (bodies - loaded.npcBodiesAtLoad));
 }
 
-async function saveWorkingSet(db: D1Like, loaded: LoadedRows, rebuildScores: boolean): Promise<void> {
+async function saveWorkingSet(
+  db: D1Like,
+  loaded: LoadedRows,
+  rebuildScores: boolean,
+  pruneMail = false,
+): Promise<void> {
   const universe = loaded.universe;
   delete universe.skipNpcRaids;
   delete universe.skipPirateTopUp;
@@ -3707,18 +3712,15 @@ async function saveWorkingSet(db: D1Like, loaded: LoadedRows, rebuildScores: boo
   }
 
   if (guards) stmts.push(bind(db, "DELETE FROM save_assert", []));
-  await queueRetainedMessageDeletes(db, stmts, Date.now());
+  if (pruneMail) await queueRetainedMessageDeletes(db, stmts);
   await commitRows(db, stmts);
 }
 
 /** Delete a small batch of messages and reports older than 14 days. */
-export async function pruneRetainedMessages(
-  db: D1Like,
-  now = Date.now(),
-): Promise<number> {
+export async function pruneRetainedMessages(db: D1Like): Promise<number> {
   await ensureRowTables(db);
   const stmts: D1Stmt[] = [];
-  const removed = await queueRetainedMessageDeletes(db, stmts, now);
+  const removed = await queueRetainedMessageDeletes(db, stmts);
   if (stmts.length) await commitRows(db, stmts);
   return removed;
 }
@@ -3726,16 +3728,17 @@ export async function pruneRetainedMessages(
 async function queueRetainedMessageDeletes(
   db: D1Like,
   stmts: D1Stmt[],
-  now: number,
 ): Promise<number> {
-  const cutoff = now - MESSAGE_RETENTION_MS;
   const rows = await all<{ id: string }>(
     db,
     `SELECT id FROM save_messages
      WHERE CAST(COALESCE(json_extract(doc, '$.at'), json_extract(doc, '$.createdAt'), 0) AS INTEGER) > 0
-       AND CAST(COALESCE(json_extract(doc, '$.at'), json_extract(doc, '$.createdAt'), 0) AS INTEGER) < ?
+       AND CAST(COALESCE(json_extract(doc, '$.at'), json_extract(doc, '$.createdAt'), 0) AS INTEGER) < (
+         SELECT COALESCE(MAX(CAST(COALESCE(json_extract(doc, '$.at'), json_extract(doc, '$.createdAt'), 0) AS INTEGER)), 0)
+         FROM save_messages
+       ) - ?
      LIMIT ?`,
-    cutoff,
+    MESSAGE_RETENTION_MS,
     RETENTION_BATCH,
   );
   for (let i = 0; i < rows.length; i += SQL_ROWS) {
@@ -4503,14 +4506,17 @@ export async function withRowUniverse<T>(
     if (job?.npc) continueNpcBasePage(loaded);
     restoreUnresolvedFleets(loaded);
     loaded.pendingSystems = await planSystemWrites(db, loaded);
-    const scoresDue = Boolean(job?.refreshScores);
-    return { loaded, result, scoresDue };
+    const scoresDue = Boolean(
+      job?.refreshScores || (job?.maintenance && !job.fleetDrain),
+    );
+    const pruneMail = Boolean(job?.maintenance && !job.fleetDrain);
+    return { loaded, result, scoresDue, pruneMail };
   };
 
   const runOnce = async () => {
     for (let attempt = 0; attempt < 3; attempt++) {
-      const { loaded, result, scoresDue } = await play();
-      if (!changed(loaded) && !scoresDue) {
+      const { loaded, result, scoresDue, pruneMail } = await play();
+      if (!changed(loaded) && !scoresDue && !pruneMail) {
         dropPush(loaded.universe);
         return result;
       }
@@ -4519,7 +4525,7 @@ export async function withRowUniverse<T>(
         return result;
       }
       try {
-        await saveWorkingSet(db, loaded, scoresDue);
+        await saveWorkingSet(db, loaded, scoresDue, pruneMail);
         commitPush(loaded.universe);
         return result;
       } catch (err) {
@@ -4543,8 +4549,8 @@ export async function withRowUniverse<T>(
         try {
           const played = await play();
           try {
-            if (changed(played.loaded) || played.scoresDue) {
-              await saveWorkingSet(db, played.loaded, played.scoresDue);
+            if (changed(played.loaded) || played.scoresDue || played.pruneMail) {
+              await saveWorkingSet(db, played.loaded, played.scoresDue, played.pruneMail);
               commitPush(played.loaded.universe);
             } else {
               dropPush(played.loaded.universe);
