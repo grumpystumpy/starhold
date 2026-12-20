@@ -48,6 +48,8 @@ import {
   doChooseClass,
   doClaimDaily,
   doClaimGoal,
+  doClaimAllianceChallenge,
+  doClaimBounty,
   doClaimOnboarding,
   doDismissMidgameBriefing,
   doDismissOnboarding,
@@ -1663,6 +1665,31 @@ export function bindClickHandlers(): void {
         ev.preventDefault();
         const goalId = goalBtn.getAttribute("data-claim-goal");
         if (goalId) void doClaimGoal(goalId);
+        return;
+      }
+
+      if (closestActionEl(target, "[data-claim-alliance-challenge]")) {
+        ev.preventDefault();
+        void doClaimAllianceChallenge();
+        return;
+      }
+
+      const bountyClaim = closestActionEl(target, "[data-claim-bounty]");
+      if (bountyClaim) {
+        ev.preventDefault();
+        const slot = Number(bountyClaim.getAttribute("data-claim-bounty"));
+        if (Number.isInteger(slot)) void doClaimBounty(slot);
+        return;
+      }
+
+      const bountyJump = closestActionEl(target, "[data-bounty-jump]");
+      if (bountyJump) {
+        ev.preventDefault();
+        const raw = bountyJump.getAttribute("data-bounty-jump") ?? "";
+        const [galaxy, system] = raw.split(":").map((part) => Number(part));
+        if (Number.isInteger(galaxy) && Number.isInteger(system)) {
+          void doGalaxyJump(galaxy, system);
+        }
         return;
       }
 

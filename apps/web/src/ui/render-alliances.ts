@@ -743,6 +743,61 @@ function pastWarsHtml(view: PlayerView): string {
   return `<section class="alliance-section" data-testid="alliance-past-wars"><h3>Past wars</h3>${items}</section>`;
 }
 
+function challengeRewardText(reward: {
+  starshards: number;
+  metal: number;
+  crystal: number;
+  deuterium: number;
+}): string {
+  const parts: string[] = [];
+  if (reward.starshards > 0) parts.push(`${fmt(reward.starshards)} Starshards`);
+  if (reward.metal > 0) parts.push(`${fmt(reward.metal)} metal`);
+  if (reward.crystal > 0) parts.push(`${fmt(reward.crystal)} crystal`);
+  if (reward.deuterium > 0) parts.push(`${fmt(reward.deuterium)} deuterium`);
+  return parts.join(" · ") || "none";
+}
+
+function challengeSection(view: PlayerView, busy: boolean): string {
+  const challenge = view.alliance?.weeklyChallenge;
+  if (!challenge) return "";
+  const pct =
+    challenge.target <= 0
+      ? 0
+      : Math.max(
+          0,
+          Math.min(100, Math.round((challenge.progress / challenge.target) * 100)),
+        );
+  const shown = challenge.contributions.slice(0, 12);
+  const extra = challenge.contributions.length - shown.length;
+  const rows =
+    shown.length > 0
+      ? shown
+          .map((row) => {
+            const left = row.member ? "" : " · left";
+            return `<li data-testid="alliance-challenge-contribution-${escapeAttr(row.playerId)}">${escapeHtml(row.name)}${left} · ${fmt(row.amount)}</li>`;
+          })
+          .join("")
+      : `<li class="hint">No contributions yet.</li>`;
+  const more =
+    extra > 0
+      ? `<p class="hint" data-testid="alliance-challenge-more">and ${fmt(extra)} more</p>`
+      : "";
+  const claimLabel = challenge.claimed ? "Claimed" : "Claim";
+  return `<section class="alliance-section alliance-challenge" data-testid="alliance-challenge">
+    <h3 data-testid="alliance-challenge-title">${escapeHtml(challenge.title)}</h3>
+    <p class="hint">${escapeHtml(challenge.detail)}</p>
+    <p class="hint" data-testid="alliance-challenge-reset" data-local-until="${challenge.resetsAt}">Resets at the next Monday 00:00 UTC</p>
+    <div class="goal-meter" role="progressbar" aria-valuemin="0" aria-valuemax="${challenge.target}" aria-valuenow="${Math.min(challenge.progress, challenge.target)}" aria-label="${escapeAttr(challenge.title)}" data-testid="alliance-challenge-bar">
+      <span style="width:${pct}%"></span>
+    </div>
+    <p class="hint" data-testid="alliance-challenge-progress">${fmt(challenge.progress)} / ${fmt(challenge.target)}</p>
+    <p class="hint" data-testid="alliance-challenge-reward">${escapeHtml(challengeRewardText(challenge.reward))}</p>
+    <ul class="alliance-roster" data-testid="alliance-challenge-contributions">${rows}</ul>
+    ${more}
+    <button type="button" class="tap-44" data-claim-alliance-challenge data-testid="alliance-challenge-claim" ${!busy && challenge.canClaim ? "" : "disabled"}>${claimLabel}</button>
+  </section>`;
+}
+
 export function alliancesPageHtml(
   view: PlayerView,
   busy: boolean,
@@ -802,6 +857,7 @@ export function alliancesPageHtml(
         ${escapeHtml(alliance.name)} · ${escapeHtml(joinModeLabel(alliance.joinMode))} ·
         ${fmt(alliance.memberCount)}/${fmt(alliance.maxMembers)} · you are ${escapeHtml(roleLabel(alliance.myRole))}
       </p>
+      ${challengeSection(view, busy)}
       ${recruitmentSummary(alliance.id, page)}
       ${rosterHtml(view, busy)}
       ${requestsHtml(view, busy)}

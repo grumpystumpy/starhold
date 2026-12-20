@@ -119,6 +119,30 @@ export {
   allianceTreasuryOf,
 } from "./world-alliances.js";
 export {
+  ALLIANCE_CHALLENGE_CATALOG,
+  ALLIANCE_CHALLENGE_KINDS,
+  allianceChallengeScale,
+  allianceChallengeViewFor,
+  challengeDetail,
+  challengeKindForWeek,
+  challengeTitle,
+  ensureAllianceChallenge,
+  nextUtcWeekStart,
+  noteAllianceChallenge,
+  scaleChallengeTarget,
+  settleAllianceChallengeClaim,
+} from "./world-alliance-challenge.js";
+export type { LoopActionResult } from "./world-alliance-challenge.js";
+export {
+  bountyBoardView,
+  ensureBountyBoard,
+  nextUtcDayStart,
+  noteBountyClear,
+  pickBountySlots,
+  settleBountyClaim,
+} from "./world-bounty.js";
+export type { BountyActionResult } from "./world-bounty.js";
+export {
   acceptAllianceNap,
   cancelAllianceRelation,
   declareAllianceWar,
@@ -309,6 +333,8 @@ export {
   canClaimDailyLogin,
   claimDailyLogin,
   claimPlayerGoal,
+  claimAllianceWeeklyChallenge,
+  claimDailyBounty,
   emptyBoosts,
   expeditionStarshardsAmount,
   grantPirateDestroyStarshards,

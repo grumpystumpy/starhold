@@ -315,6 +315,59 @@ Tuning lives in `packages/game/src/data/tuning.ts` (`GOALS`).
 
 `POST /api/claim-goal` is the existing goal claim. It is not called on a normal page load.
 
+## Weekly alliance team challenges
+
+Each alliance has one shared goal for the open ISO week (`YYYY-Www`, Monday 00:00 UTC, same key as personal weekly goals). The week key picks the kind for every alliance. The target is frozen from the member count when that week's board is first stamped, so later joins and leaves do not move the bar.
+
+| Members at open | Scale |
+| --- | --- |
+| 1–2 | 50% |
+| 3–6 | 100% (the catalog number) |
+| 7–12 | 150% |
+| 13+ | 200% |
+
+| Kind | Catalog target | Counts |
+| --- | --- | --- |
+| `pirateBases` | 10 | Pirate bases destroyed by a member, including the seasonal mothership |
+| `expeditions` | 50 | Finished expeditions, including an empty find |
+| `alienBases` | 5 | Alien bases destroyed by a member |
+| `debris` | 500,000 | Metal + crystal picked up by a harvest arrival |
+
+Debris targets round to the nearest 1,000. A 1-member pirate week is 5 bases; a 6-member week is 10. Rewards are Starshards plus resources sized to fit a level-0 vault (see `ALLIANCE_CHALLENGE_CATALOG` in `packages/game/src/world-alliance-challenge.ts`). Tuning is open for Micah.
+
+Optional `alliance.weeklyChallenge` stores `weekKey`, `kind`, `target`, `progress`, `contributions` (`playerId → amount`), and `claimedBy`. Optional `player.allianceChallengeClaimedWeek` is the week that commander already collected. Older saves omit both. `ensureUniverseShape` only repairs a board that is already present. The next alliance read stamps the open week at zero. A week change replaces the board before a claim is judged, so a request that arrives after Monday 00:00 UTC cannot collect the previous week.
+
+**Who can claim:** a current member whose contribution is greater than zero, once. Contributions stay on the board if they leave, so a rejoin can still claim if they have not yet. `claimedBy` is kept across leave and rejoin. The player week key blocks claiming again in a different alliance the same week. A member who did not contribute cannot claim. A repeat `POST` does not pay again.
+
+| Surface | Selector | Route |
+| --- | --- | --- |
+| Alliances card | `data-testid="alliance-challenge"` | `apps/web/src/ui/render-alliances.ts` |
+| Reset | `data-testid="alliance-challenge-reset"` `data-local-until` | local weekday and countdown, painted in the browser |
+| Progress | `data-testid="alliance-challenge-bar"` | shared total |
+| Contributions | `data-testid="alliance-challenge-contribution-<playerId>"` | amount per member |
+| Claim | `data-testid="alliance-challenge-claim"` | `POST /api/alliance/challenge/claim` `{ playerId }` |
+
+The route is not called on a page load.
+
+## Daily pirate bounty board
+
+Each commander gets a deterministic board of 2 or 3 pirate or alien bases for the UTC day (fewer only when the neighborhood has fewer). The seasonal mothership is excluded. Targets are the nearest bases to the active planet, then a stable rotation inside that neighborhood from `universe.seed`, player id, and `YYYY-MM-DD`. A base destroyed earlier the same UTC day stays eligible, so another commander's kill does not reshuffle a board that has not been saved yet. A quiet page read computes that list and does not write the player (Workers CPU). The board is stored on optional `player.bountyBoard` when a listed base is cleared or a bonus is claimed, which freezes that day's slots, completions, and claims. A new UTC day replaces them. Older saves omit the field.
+
+Clearing a listed base on the existing pirate or alien victory path sets `completed[slot]`. Another commander's kill does not. A base that is gone and was not cleared by this commander is `lost` and cannot be claimed. The bonus is snapshotted on the slot (Starshards plus resources, higher for aliens and tier). A repeat claim does not pay again. A claim after the UTC day rolls is judged against the new board.
+
+The card is on the Galaxy page, under the system map (`data-testid="bounty-board"`), so the phone's first screen stays the nav and slots. A Bounties chip (`data-testid="bounty-board-link"`) jumps to it. Overview was not used: the first-hour audit needs the starter claims on the first 390×844 screen.
+
+| Surface | Selector | Route |
+| --- | --- | --- |
+| Card | `data-testid="bounty-board"` | `apps/web/src/ui/render-fleets-panels.ts` |
+| Reset | `data-testid="bounty-reset"` `data-local-until` | local time, painted in the browser |
+| Row | `data-testid="bounty-slot-<n>"` | threat `bounty-threat-<n>` |
+| Jump | `data-testid="bounty-jump-<n>"` | opens that system |
+| Attack | `data-testid="bounty-attack-<n>"` | existing pirate or alien fleet action |
+| Claim | `data-testid="bounty-claim-<n>"` | `POST /api/bounty/claim` `{ playerId, slot }` |
+
+Jump, Attack, and Claim are at least 44px. The row wraps so a 390px screen does not scroll sideways. The claim route is not called on a page load.
+
 ## Achievements
 
 One-time achievements pay a small Starshard reward once each. Definitions and amounts live in `ACHIEVEMENTS` in `packages/game/src/data/tuning.ts` (12 rows). Optional `player.achievements` stores `{ unlocked: [{ id, at }], shipsDestroyed?, expeditions?, pirateBasesDestroyed? }`. Older saves omit it and still load. There is no claim route and no new query on a page load.

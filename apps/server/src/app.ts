@@ -39,6 +39,8 @@ import {
   claimDailyLogin,
   claimOnboardingStep,
   claimPlayerGoal,
+  claimAllianceWeeklyChallenge,
+  claimDailyBounty,
   classCatalog,
   createAlliance,
   acceptAllianceNap,
@@ -1021,6 +1023,35 @@ export function createApp(): Hono {
         body.playerId!,
         body.goalId!,
       );
+      if (!result.ok) return c.json({ error: result.error }, 400);
+      return c.json(playerView(universe, body.playerId!));
+    }, { playerIds: [body.playerId] });
+  });
+
+  app.post("/api/alliance/challenge/claim", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      playerId?: string;
+    };
+    if (!body.playerId) {
+      return c.json({ error: "playerId required." }, 400);
+    }
+    return withUniverse((universe) => {
+      const result = claimAllianceWeeklyChallenge(universe, body.playerId!);
+      if (!result.ok) return c.json({ error: result.error }, 400);
+      return c.json(playerView(universe, body.playerId!));
+    }, { playerIds: [body.playerId] });
+  });
+
+  app.post("/api/bounty/claim", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      playerId?: string;
+      slot?: number;
+    };
+    if (!body.playerId || !Number.isInteger(body.slot)) {
+      return c.json({ error: "playerId and slot required." }, 400);
+    }
+    return withUniverse((universe) => {
+      const result = claimDailyBounty(universe, body.playerId!, body.slot!);
       if (!result.ok) return c.json({ error: result.error }, 400);
       return c.json(playerView(universe, body.playerId!));
     }, { playerIds: [body.playerId] });

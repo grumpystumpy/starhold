@@ -39,6 +39,7 @@ import { tickGalaxyEvents } from "./world-galaxy-events.js";
 import { PLAYER_TRADE_EXPIRE_PER_TICK } from "./data/tuning.js";
 import { bindPlayerTradePlanetTick, expirePlayerTradeOffers } from "./world-player-trade.js";
 import { isNewbieBonusActive, NEWBIE_PRODUCTION_MULT } from "./world-protection.js";
+import { noteAllianceChallenge } from "./world-alliance-challenge.js";
 import { harvestAsteroidField } from "./world-asteroids.js";
 import {
   emptyBuildings,
@@ -355,6 +356,15 @@ export function resolveFleetArrival(
         field.crystal -= takeCrystal;
         if (field.metal <= 0 && field.crystal <= 0) {
           delete universe.debris[coordsKey(fleet.targetCoords)];
+        }
+        if (owner) {
+          noteAllianceChallenge(
+            universe,
+            owner.id,
+            "debris",
+            takeMetal + takeCrystal,
+            now,
+          );
         }
       }
     } else if (fleet.mission === "harvestAsteroid") {
