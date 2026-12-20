@@ -86,6 +86,7 @@ import {
 } from "./data/tuning.js";
 import { recordCombatReport } from "./combat-share.js";
 import { notePirateBossKilled } from "./galaxy-news.js";
+import { maybeRecordDefenderWreck } from "./world-salvage.js";
 import {
   galaxyEventDebrisMult,
   galaxyEventShieldMods,
@@ -2381,6 +2382,7 @@ function fightNpcRaidOnPlanet(
   );
   planet.ships = combat.defenderAfter;
   planet.defenses = rebuilt.defensesAfter;
+  maybeRecordDefenderWreck(planet, defenderBefore, combat.defenderAfter, now);
   const debrisCreated = battleDebris(
     raidFleet,
     combat.attackerAfter,

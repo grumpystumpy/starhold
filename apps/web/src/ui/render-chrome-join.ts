@@ -6,13 +6,19 @@ import {
   MANTLE_LOOM_LAB_REQ,
   MANTLE_LOOM_SOLAR_REQ,
   RIG_FOUNDRY_SHIPYARD_REQ,
+  SHIPS,
+  SHIP_ORDER,
+  activeWreckField,
   buildingUpgradeSeconds,
   levelBonuses,
   previewBuildingUpgrade,
+  salvageRepairSeconds,
+  salvageRecoveryPercent,
   storageCap,
   type BuildingId,
   type BuildingPreviewMods,
   type PlayerView,
+  type ShipId,
 } from "@starhold/game";
 import { BUILDING_ART, PLANET_ART } from "./assets";
 import { iconFrame } from "./icon-frame";
@@ -614,6 +620,50 @@ function upgradeButtonLabel(error: string | null): string {
   return "Unavailable";
 }
 
+function wreckShipLine(ships: Partial<Record<ShipId, number>>): string {
+  const parts: string[] = [];
+  for (const id of SHIP_ORDER) {
+    const n = Math.max(0, Math.floor(ships[id] ?? 0));
+    if (n <= 0) continue;
+    parts.push(`${fmt(n)}× ${SHIPS[id].name}`);
+  }
+  return parts.join(", ");
+}
+
+function wreckFieldHtml(
+  id: BuildingId,
+  planet: PlayerView["planet"],
+  speed: number,
+  now: number,
+): string {
+  if (id !== "salvageYard") return "";
+  const field = activeWreckField(planet, now);
+  if (!field) return "";
+  const level = planet.buildings.salvageYard ?? 0;
+  const hulls = wreckShipLine(field.ships);
+  const repairing = Boolean(field.repair);
+  const eta = repairing
+    ? field.repair!.completesAt
+    : field.expiresAt;
+  const etaLabel = repairing ? "Repair finishes" : "Expires";
+  const repairSecs = Math.max(
+    1,
+    Math.ceil(salvageRepairSeconds(field.ships, level) / Math.max(0.0001, speed || 1)),
+  );
+  const start = repairing
+    ? ""
+    : `<button type="button" data-salvage-repair="1" data-planet-id="${escapeAttr(planet.id)}" data-testid="salvage-start-repair">Start Repair</button>`;
+  return `
+    <div class="wreck-field" data-testid="wreck-field" data-wreck-expires="${field.expiresAt}" data-wreck-repair="${repairing ? "1" : "0"}">
+      <p data-testid="wreck-ships">Recoverable: ${escapeHtml(hulls)} · ${fmt(salvageRecoveryPercent(level))}% at this yard</p>
+      <p class="meta">${etaLabel} <span data-eta-until="${eta}" data-testid="wreck-eta">${fmtEta(Math.max(0, (eta - now) / 1000))}</span>${repairing ? "" : ` · repair ${fmtEta(repairSecs)}`}</p>
+      <div class="wreck-actions">
+        ${start}
+        <button type="button" data-salvage-burn="1" data-planet-id="${escapeAttr(planet.id)}" data-testid="salvage-burn-wreck">Clear Wreck</button>
+      </div>
+    </div>`;
+}
+
 export function buildingRow(
   id: BuildingId,
   planet: PlayerView["planet"],
@@ -694,6 +744,7 @@ export function buildingRow(
   const energyHtml = energyPreview
     ? ` · <span class="building-energy-preview${energyPreview.deficit ? " deficit" : ""}" data-testid="building-energy-preview-${id}">${escapeHtml(energyPreview.text)}</span>`
     : "";
+  const wreckHtml = wreckFieldHtml(id, planet, speed, now);
   return `
     <article class="item item-thumb catalog-row" data-building-id="${id}" data-testid="building-${id}">
       ${iconFrame("building", `<img class="thumb" src="${BUILDING_ART[id]}" alt="${escapeAttr(def.name)}" width="48" height="48" />`)}
@@ -701,6 +752,7 @@ export function buildingRow(
         <h3>${escapeHtml(def.name)} <span class="meta" data-testid="building-level-${id}">L${fmt(level)}</span> ${tip.html}</h3>
         <p>${escapeHtml(def.description)}</p>
         <div class="meta">Next: ${fmtCost(cost)} · ${fmtEta(secs)}${energyHtml}${storageLine ? `<span class="catalog-phone-extra"> · ${escapeHtml(storageLine)}</span>` : ""}</div>
+        ${wreckHtml}
       </div>
       <div class="actions">
         <button type="button" data-upgrade="${id}" data-building-id="${id}" data-locked="${blocked ? "1" : "0"}" data-testid="upgrade-${id}" ${blocked ? "disabled" : ""} ${blocked ? `aria-describedby="blocked-upgrade-${id}"` : ""} title="${tip.title}">${label}</button>

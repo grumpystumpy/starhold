@@ -28,7 +28,8 @@ export type BuildingId =
   | "riftSiphon"
   | "echoVault"
   | "anomalyForge"
-  | "driftBeacon";
+  | "driftBeacon"
+  | "salvageYard";
 
 export type BodyKind = "planet" | "moon";
 

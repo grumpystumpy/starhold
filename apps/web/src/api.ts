@@ -711,6 +711,30 @@ export async function upgradeBuilding(
   return parse<PlayerView>(res);
 }
 
+export async function startSalvageRepair(
+  playerId: string,
+  planetId: string,
+): Promise<PlayerView> {
+  const res = await credFetch("/api/salvage/repair", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ playerId, planetId }),
+  });
+  return parse<PlayerView>(res);
+}
+
+export async function burnWreckField(
+  playerId: string,
+  planetId: string,
+): Promise<PlayerView> {
+  const res = await credFetch("/api/salvage/burn", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ playerId, planetId }),
+  });
+  return parse<PlayerView>(res);
+}
+
 export async function buildShip(
   playerId: string,
   shipId: ShipId,

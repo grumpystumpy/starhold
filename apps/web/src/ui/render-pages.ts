@@ -100,6 +100,7 @@ const FACILITY_BUILDINGS_PLANET: BuildingId[] = [
   "rigFoundry",
   "mantleLoom",
   "chronoLathe",
+  "salvageYard",
 ];
 const FACILITY_BUILDINGS_MOON: BuildingId[] = MOON_BUILDING_ORDER.filter(
   (id) => !RESOURCE_BUILDINGS.includes(id),

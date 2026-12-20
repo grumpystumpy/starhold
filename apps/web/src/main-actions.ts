@@ -46,6 +46,8 @@ export {
   doResearch,
   doCancelQueue,
   doReorderQueue,
+  doStartSalvageRepair,
+  doBurnWreck,
 } from "./main-actions-build.js";
 export {
   doApplyFleetPreset,

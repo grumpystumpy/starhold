@@ -3996,3 +3996,41 @@ code {
     transition: none;
   }
 }
+
+.wreck-field {
+  margin-top: 0.4rem;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid color-mix(in srgb, var(--accent, #e0a45a) 55%, var(--line));
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--bg1) 82%, var(--bg0));
+  color: var(--text);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.wreck-field p {
+  margin: 0 0 0.2rem;
+}
+
+.wreck-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+}
+
+.wreck-actions button {
+  flex: 1 1 8.5rem;
+  min-height: 44px;
+  padding: 0.35rem 0.6rem;
+}
+
+@media (max-width: 390px) {
+  .wreck-field {
+    padding: 0.4rem;
+  }
+
+  .wreck-actions button {
+    flex-basis: 100%;
+  }
+}

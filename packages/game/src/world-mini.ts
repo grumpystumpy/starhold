@@ -82,6 +82,7 @@ function emptyMiniBuildings(): PlanetState["buildings"] {
     echoVault: 0,
     anomalyForge: 0,
     driftBeacon: 0,
+    salvageYard: 0,
   };
 }
 
@@ -472,6 +473,7 @@ export function vacateMiniPlanet(
   planet.buildQueue = [];
   planet.shipQueue = [];
   planet.defenseQueue = [];
+  delete planet.wreckField;
   universe.planets[planet.id] = planet;
 }
 
@@ -554,6 +556,7 @@ export function captureMiniPlanet(
   planet.buildQueue = [];
   planet.shipQueue = [];
   planet.defenseQueue = [];
+  delete planet.wreckField;
   universe.planets[planet.id] = planet;
   return { ok: true };
 }

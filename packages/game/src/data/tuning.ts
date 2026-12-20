@@ -994,6 +994,16 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
     baseBuildSeconds: 60,
     maxLevel: 5,
   },
+  salvageYard: {
+    id: "salvageYard",
+    name: "Salvage Yard",
+    description:
+      "Orbital dock that rebuilds ships lost defending this world. Level 1 recovers 15% of destroyed hulls (not Spy Satellites), up to 35% at level 11. Higher levels shorten repair.",
+    baseCost: { metal: 2500, crystal: 1500, deuterium: 500 },
+    costGrowth: 2,
+    baseBuildSeconds: 36,
+    maxLevel: 11,
+  },
 
 };
 
