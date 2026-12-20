@@ -549,3 +549,16 @@ Expansionist commanders (`playerClass.classId` `"expansionist"`, the colonizing 
 `apps/web/index.html` has a meta description and `<link rel="canonical" href="https://thestarhold.com/">`. Open Graph title and description reuse that same text. `apps/web/public/robots.txt` allows the site, disallows `/api/`, and points at `https://thestarhold.com/sitemap.xml`. `apps/web/public/sitemap.xml` lists the public pages `/` and `/credits`. Guests can open Credits (`docs/FEATURE_MAP.md` Credits and art pass). Security stays signed-in only, and the other game paths are the same shell after sign-in, so they are not separate sitemap URLs. These files are static. The service worker does not cache them (`classifyRequest` bypasses unknown paths). No save fields.
 
 
+
+## Battle Replay Viewer & Multi-Run Simulator
+
+Additive, save-compatible.
+
+- **Replay timeline**: `buildReplayTimeline` in `apps/web/src/ui/render-battle-replay.ts` turns any `CombatReport` (or sim result) into a round sequence. Legacy reports without `roundLog` fall back to a 1-step start-vs-end visual.
+- **SVG modal**: Pure SVG + CSS viewer (no new deps). Shows attacker left / defender right. Controls: Play/Pause, Step Round, Speed 1x/2x, Skip to Summary. Respects `prefers-reduced-motion`. Tap targets ≥44px. Responsive for 390px and 1280px.
+- **Watch Replay**: One-tap button on combat reports in Messages (`data-watch-replay`, `data-testid="watch-replay-<id>"`).
+- **Multi-run odds**: `runMultiCombatSim` in `packages/game/src/combat-sim.ts` (default 20 seeded runs). Returns win/draw/loss %, average losses, expected debris, rough net profit, and a sample resolution. Exposed on the Combat Simulator as “20-run odds” + “Watch Sample Battle”.
+- **Spy prefill**: “Simulate” button on espionage reports (`data-spy-simulate`) loads the target into the simulator via existing `loadCombatSimSpy` and navigates to `/simulator`.
+- **Share**: Existing `formatCombatShareCard` already produces a compact shareable summary from the report (including round lines when present). Replay viewer can copy the same card. No private coordinate leaks beyond what the report already shows.
+
+Tests cover multi-run determinism, timeline fallback, spy→sim mapping, and layout. No schema changes, no new npm dependencies.

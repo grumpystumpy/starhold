@@ -3038,3 +3038,76 @@ code {
     animation: none;
   }
 }
+
+/* Battle Replay Modal — additive SVG viewer */
+.battle-replay-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(5, 10, 20, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+.battle-replay-inner {
+  background: #0e1624;
+  border: 1px solid #243044;
+  border-radius: 12px;
+  max-width: 920px;
+  width: 100%;
+  max-height: 90vh;
+  overflow: auto;
+  color: #e6edf3;
+}
+.battle-replay-inner header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  border-bottom: 1px solid #243044;
+}
+.battle-replay-close {
+  min-width: 44px;
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+  color: #e6edf3;
+  font-size: 24px;
+}
+.battle-replay-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: #0b1220;
+}
+.battle-replay-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+}
+.battle-replay-controls button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  background: #1f2a3d;
+  color: #e6edf3;
+  border: 1px solid #3d4f6f;
+  border-radius: 8px;
+}
+.battle-replay-banner {
+  padding: 12px 14px;
+  text-align: center;
+  font-weight: 600;
+  background: #122033;
+  border-top: 1px solid #243044;
+}
+@media (max-width: 420px) {
+  .battle-replay-modal { padding: 4px; }
+  .battle-replay-inner { max-width: 100%; }
+  .battle-replay-controls button { flex: 1 1 45%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .battle-replay-svg .volley { display: none; }
+}
