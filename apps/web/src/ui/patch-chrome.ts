@@ -14,8 +14,9 @@ import { patchFlash } from "./render-chrome-join.js";
 import { escapeHtml } from "./render-escape";
 import { infoTooltip, storageFillTitle } from "./render-tooltips";
 import { energyBarText, levelBonusHelpTooltip } from "./render-shell";
-import { storageFillState, storageSubHtml } from "./storage-fill";
+import { applyStorageFillBar, storageFillState, storageSubHtml } from "./storage-fill";
 import { inboxUnreadCount } from "./render-messages";
+import { colonyQueueClocks } from "./queue-progress";
 import { planetChipNameHtml, planetOptionText, planetStatusInnerHtml } from "./planet-status";
 
 function writeHtmlIfChanged(el: { innerHTML: string }, html: string): void {
@@ -235,6 +236,7 @@ export function patchLiveChrome(
   syncPhoneMore(root);
 
   // Keep empire rail labels in sync without remounting chips.
+  const clocks = colonyQueueClocks(view);
   for (const p of view.ownedPlanets) {
     const chip = root.querySelector<HTMLElement>(
       `[data-select-planet="${p.id.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"]`,
@@ -246,7 +248,7 @@ export function patchLiveChrome(
     if (statusEl) {
       writeHtmlIfChanged(
         statusEl,
-        planetStatusInnerHtml(p, view.hostileInbound ?? [], view.now),
+        planetStatusInnerHtml(p, view.hostileInbound ?? [], view.now, clocks),
       );
     }
     chip.classList.toggle("active", p.isActive);
@@ -326,6 +328,7 @@ function patchRes(
   el.classList.toggle("is-near-full", state.isNearFull && !state.isFull);
   const sub = el.querySelector(".sub");
   if (sub) sub.innerHTML = storageSubHtml(cls, perHour, cap, state);
+  applyStorageFillBar(el, cls, amount, cap);
   writeExactResource(root, cls, amount, cap, perHour);
 }
 

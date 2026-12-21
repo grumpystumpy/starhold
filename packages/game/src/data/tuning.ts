@@ -994,6 +994,16 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
     baseBuildSeconds: 60,
     maxLevel: 5,
   },
+  salvageYard: {
+    id: "salvageYard",
+    name: "Salvage Yard",
+    description:
+      "Orbital dock that rebuilds ships lost defending this world. Level 1 recovers 15% of destroyed hulls (not Spy Satellites), up to 35% at level 11. Higher levels shorten repair.",
+    baseCost: { metal: 2500, crystal: 1500, deuterium: 500 },
+    costGrowth: 2,
+    baseBuildSeconds: 36,
+    maxLevel: 11,
+  },
 
 };
 
@@ -1255,6 +1265,18 @@ export const MINI_FORTRESS_RELOCATE_GALAXY_RANGE = 1;
 /** Landing accuracy: final system is random within ±N of chosen (clamped 1–MAP_SYSTEMS). */
 export const MINI_FORTRESS_RELOCATE_ACCURACY = 10;
 /** Deut cost: base + per |Δgalaxy| + per |Δsystem| of the chosen aim. */
+/**
+ * Colony relocation. Deuterium is paid from the colony itself.
+ * Cooldown is stored on the planet as `colonyRelocateReadyAt`, the same
+ * shape as a moon's Fold Bridge `jumpReadyAt`.
+ */
+export const COLONY_RELOCATE_DEUT = 20_000;
+export const COLONY_RELOCATE_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+/** Timed expedition salvage module. Plugs into `player.itemBuffs`. */
+export const SALVAGE_MODULE_DURATION_MS = 24 * 60 * 60 * 1000;
+export const SALVAGE_MINE_BONUS = 10;
+export const SALVAGE_SHIPYARD_BONUS = 15;
+
 export const MINI_FORTRESS_RELOCATE_DEUT_BASE = 10_000;
 export const MINI_FORTRESS_RELOCATE_DEUT_PER_GALAXY = 25_000;
 export const MINI_FORTRESS_RELOCATE_DEUT_PER_SYSTEM = 200;
@@ -2586,6 +2608,17 @@ export const ALLIANCE_CHAT_RATE_PER_MIN = 20;
 export const COMMANDER_MAIL_MAX_CHARS = 500;
 export const COMMANDER_MAIL_MAX_PER_RECIPIENT = 100;
 export const COMMANDER_MAIL_RATE_PER_MIN = 20;
+/** Friends list on the player. Missing on older saves. Not on the 30s poll. */
+export const FRIENDS_CAP = 40;
+/** Pending friend requests, incoming and outgoing counted separately. */
+export const FRIEND_REQUEST_CAP = 20;
+/** Commanders this player will not accept mail from. */
+export const BLOCKED_COMMANDERS_CAP = 40;
+/** Pinned alliance notices. Leader and Officers edit them. */
+export const ALLIANCE_NOTICE_CAP = 5;
+export const ALLIANCE_NOTICE_MAX_CHARS = 280;
+/** Cosmetic roster label. Does not change Leader / Officer / Member. */
+export const ALLIANCE_TITLE_MAX_CHARS = 24;
 export const ALLIANCE_INTEL_MAX_REPORTS = 50;
 export const ALLIANCE_MARKERS_MAX = 30;
 /** Galaxy marker lifetime. Lazy purge on read — no cron. */

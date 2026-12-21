@@ -1,11 +1,12 @@
-import type {
-  AchievementView,
-  DailyChestMilestoneState,
-  DailyChestView,
-  GoalCadence,
-  GoalRewardView,
-  GoalView,
-  PlayerView,
+import {
+  expeditionLogbookOf,
+  type AchievementView,
+  type DailyChestMilestoneState,
+  type DailyChestView,
+  type GoalCadence,
+  type GoalRewardView,
+  type GoalView,
+  type PlayerView,
 } from "@starhold/game";
 import { fmt } from "./format";
 import { escapeAttr, escapeHtml } from "./render-escape";
@@ -324,12 +325,45 @@ export function formatGoalResetHint(
   }
 }
 
+function expeditionLogbookHtml(view: PlayerView): string {
+  const book = expeditionLogbookOf(view.player);
+  const modules = (view.activeItemBuffs ?? [])
+    .filter(
+      (buff) =>
+        (buff.category === "buff_mine" || buff.category === "buff_shipyard") &&
+        buff.remainingMs > 0,
+    )
+    .map((buff) => {
+      const label =
+        buff.category === "buff_mine"
+          ? `+${fmt(buff.bonus)}% mine output`
+          : `+${fmt(buff.bonus)}% shipyard speed`;
+      const until = new Date(buff.expiresAt).toISOString().replace(/\.\d{3}Z$/, "Z");
+      return `<li data-testid="logbook-active-${escapeAttr(buff.category)}">${escapeHtml(label)} until ${escapeHtml(until)}</li>`;
+    })
+    .join("");
+  return `<section class="panel" data-testid="expedition-logbook">
+    <h2>Expedition logbook</h2>
+    <ul class="goal-list">
+      <li data-testid="logbook-total">Expeditions ${fmt(book.total)}</li>
+      <li data-testid="logbook-resources">Resources found ${fmt(book.resourcesFound)}</li>
+      <li data-testid="logbook-ships">Ships found ${fmt(book.shipsFound)}</li>
+      <li data-testid="logbook-modules">Modules found ${fmt(book.modulesFound)}</li>
+      <li data-testid="logbook-ambushes">Ambushes ${fmt(book.ambushes)}</li>
+      <li data-testid="logbook-black-holes">Black holes ${fmt(book.blackHoles)}</li>
+      <li data-testid="logbook-best-haul">Best haul ${fmt(book.bestHaul)}</li>
+      ${modules}
+    </ul>
+  </section>`;
+}
+
 export function goalsPageHtml(view: PlayerView, busy: boolean, timeZone?: string): string {
   const goals = view.goals ?? [];
   const now = typeof view.now === "number" && Number.isFinite(view.now) ? view.now : Date.now();
   return `<div data-testid="goals-panel">
     ${claimAllHtml(view, busy)}
     ${onboardingGoalsHtml(view, busy)}
+    ${expeditionLogbookHtml(view)}
     <p class="hint"><a href="#achievements" data-testid="goals-achievements-link">Achievements</a></p>
     ${goalSection(
       "Today",

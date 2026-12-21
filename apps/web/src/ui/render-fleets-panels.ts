@@ -6,6 +6,7 @@ import {
   FIELD_MIN,
   MAP_SYSTEMS,
   moonChanceLabel,
+  moonChancePercent,
   SHIP_ORDER,
   SHIPS,
   ALLIANCE_MARKER_NOTE_MAX,
@@ -23,7 +24,8 @@ import {
 import { fmt, fmtCompact, fmtCoords, fmtCoordsLink, fmtEta, remainingSeconds } from "./format";
 import { planetDiscHtml } from "./planet-disc";
 import { escapeAttr, escapeHtml } from "./render-escape";
-import { commanderNameButton, uniqueCommanderId } from "./commander-dossier";
+import { commanderNameButton, commanderNoteMarkHtml, uniqueCommanderId } from "./commander-dossier";
+import { browserCommanderNotesStorage, commanderNotesById } from "../commander-notes";
 import { formatBossCountdown } from "./season-boss";
 import { infoTooltip } from "./render-tooltips";
 import {
@@ -144,6 +146,137 @@ function galaxyInactivityBadge(mark: "i" | "I" | undefined, testId: string): str
   if (mark !== "i" && mark !== "I") return "";
   const title = inactivityTitle(mark);
   return `<abbr class="galaxy-inactive" data-testid="${escapeAttr(testId)}" title="${escapeAttr(title)}" aria-label="${escapeAttr(title)}">${mark}</abbr>`;
+}
+
+const GALAXY_KIND_OWN = `<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><circle cx="8" cy="8" r="5.4" fill="currentColor"/><circle cx="8" cy="8" r="2" fill="#0f1a24"/></svg>`;
+const GALAXY_KIND_OTHER = `<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><circle cx="8" cy="5.2" r="2.1" fill="currentColor"/><path d="M3.6 12.4c.8-2.2 2.3-3.2 4.4-3.2s3.6 1 4.4 3.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+const GALAXY_KIND_MARKED = `<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M8 1.6 14.2 8 8 14.4 1.8 8Z" fill="currentColor"/></svg>`;
+const GALAXY_GLYPH_MOON = `<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M9.2 2.2a5.4 5.4 0 1 0 4.6 8.2 4.4 4.4 0 0 1-4.6-8.2Z" fill="currentColor"/></svg>`;
+const GALAXY_GLYPH_DEBRIS = `<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><circle cx="4" cy="8" r="1.5" fill="currentColor"/><circle cx="8.5" cy="5" r="1.2" fill="currentColor"/><circle cx="11.5" cy="10" r="1.6" fill="currentColor"/></svg>`;
+const GALAXY_GLYPH_PIRATE = `<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M8 1.8 14 13.2H2Z" fill="currentColor"/></svg>`;
+const GALAXY_GLYPH_ALIEN = `<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M8 1.8 13.4 5v6L8 14.2 2.6 11V5Z" fill="currentColor"/></svg>`;
+const GALAXY_GLYPH_IDLE = `<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><circle cx="8" cy="8" r="5.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.8V8l2.3 1.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`;
+const GALAXY_GLYPH_STAR = `<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M8 1.6 9.8 6h4.6L11 8.8l1.2 4.6L8 10.8 3.8 13.4 5 8.8 1.6 6h4.6Z" fill="currentColor"/></svg>`;
+
+function galaxyKindIcon(kind: "own" | "foreign" | "marked", slot: number): string {
+  const label =
+    kind === "own" ? "Your colony" : kind === "foreign" ? "Other commander" : "Marked slot";
+  const svg = kind === "own" ? GALAXY_KIND_OWN : kind === "foreign" ? GALAXY_KIND_OTHER : GALAXY_KIND_MARKED;
+  return `<span class="galaxy-kind-icon galaxy-kind-${kind}" data-testid="galaxy-kind-${kind}-${slot}" role="img" aria-label="${label}">${svg}</span>`;
+}
+
+function galaxyMiniBadge(
+  testId: string,
+  cls: string,
+  label: string,
+  icon: string,
+  text: string,
+): string {
+  return `<span class="galaxy-mini-badge ${cls}" data-testid="${escapeAttr(testId)}" aria-label="${escapeAttr(label)}"><span class="galaxy-badge-glyph" aria-hidden="true">${icon}</span>${escapeHtml(text)}</span>`;
+}
+
+/** Compact row badges. Status text stays a separate span so existing labels are unchanged. */
+function galaxyMiniBadges(input: {
+  slot: number;
+  isOwn: boolean;
+  foreign: boolean;
+  pinned: boolean;
+  hasMoon: boolean;
+  debris: { metal: number; crystal: number } | null;
+  activity: string | null | undefined;
+  inactivity?: "i" | "I";
+  favorite: boolean;
+}): string {
+  const slot = input.slot;
+  const parts: string[] = [];
+  if (input.isOwn) parts.push(galaxyKindIcon("own", slot));
+  else if (input.foreign) parts.push(galaxyKindIcon("foreign", slot));
+  if (input.pinned) parts.push(galaxyKindIcon("marked", slot));
+  if (input.hasMoon) {
+    parts.push(
+      galaxyMiniBadge(
+        `galaxy-badge-moon-${slot}`,
+        "galaxy-badge-moon",
+        "Moon",
+        GALAXY_GLYPH_MOON,
+        "Moon",
+      ),
+    );
+  }
+  const debris = input.debris;
+  const hasDebris = Boolean(debris && (debris.metal > 0 || debris.crystal > 0));
+  if (hasDebris && debris) {
+    const chance = moonChanceLabel(debris);
+    const chancePct = moonChancePercent({
+      metal: debris.metal,
+      crystal: debris.crystal,
+      deuterium: 0,
+    });
+    parts.push(
+      galaxyMiniBadge(
+        `galaxy-badge-debris-${slot}`,
+        "galaxy-badge-debris",
+        `Debris ${fmt(debris.metal)} metal, ${fmt(debris.crystal)} crystal`,
+        GALAXY_GLYPH_DEBRIS,
+        "Debris",
+      ),
+    );
+    parts.push(
+      galaxyMiniBadge(
+        `galaxy-badge-moon-chance-${slot}`,
+        "galaxy-badge-moon-chance",
+        chance,
+        GALAXY_GLYPH_MOON,
+        `${fmt(chancePct)}%`,
+      ),
+    );
+  }
+  if (input.activity === "pirate") {
+    parts.push(
+      galaxyMiniBadge(
+        `galaxy-badge-pirate-${slot}`,
+        "galaxy-badge-pirate",
+        "Pirate base",
+        GALAXY_GLYPH_PIRATE,
+        "Pirate",
+      ),
+    );
+  } else if (input.activity === "alien") {
+    parts.push(
+      galaxyMiniBadge(
+        `galaxy-badge-alien-${slot}`,
+        "galaxy-badge-alien",
+        "Alien base",
+        GALAXY_GLYPH_ALIEN,
+        "Alien",
+      ),
+    );
+  }
+  if (input.inactivity === "i" || input.inactivity === "I") {
+    const long = input.inactivity === "I";
+    parts.push(
+      galaxyMiniBadge(
+        `galaxy-badge-inactive-${slot}`,
+        long ? "galaxy-badge-long-inactive" : "galaxy-badge-inactive",
+        long ? "Inactive for 28 days or more" : "Inactive for 7 days or more",
+        GALAXY_GLYPH_IDLE,
+        long ? "28d+" : "7d+",
+      ),
+    );
+  }
+  if (input.favorite) {
+    parts.push(
+      galaxyMiniBadge(
+        `galaxy-badge-favorite-${slot}`,
+        "galaxy-badge-favorite",
+        "Favorite",
+        GALAXY_GLYPH_STAR,
+        "Saved",
+      ),
+    );
+  }
+  if (parts.length === 0) return "";
+  return `<span class="galaxy-mini-badges" data-testid="galaxy-badges-${slot}">${parts.join("")}</span>`;
 }
 
 function unitLossLine(
@@ -792,6 +925,7 @@ export function galaxyPanel(
   const favoriteStorage = browserFavoriteStorage();
   const galaxyViewMode = loadGalaxyView(favoriteStorage);
   const favorites = loadGalaxyFavorites(favoriteStorage);
+  const commanderNotes = commanderNotesById(browserCommanderNotesStorage());
   const savedFavorites = new Set(favorites.map((row) => favoriteId(row)));
   const starOn = (slot: number | null) =>
     savedFavorites.has(
@@ -830,8 +964,13 @@ export function galaxyPanel(
           : s.playerName
             ? escapeHtml(s.playerName)
             : "";
+      const privateNote = s.playerId ? commanderNotes.get(s.playerId) ?? "" : "";
+      const noteMark = commanderNoteMarkHtml(
+        privateNote,
+        `galaxy-commander-note-${s.coords.slot}`,
+      );
       const who = s.playerName
-        ? `${nameHtml}${inactive}${tag}${stance}${s.isOwn ? " (you)" : ""}${s.isMini ? " · Mini" : ""}${points}${moon}`
+        ? `${nameHtml}${noteMark}${inactive}${tag}${stance}${s.isOwn ? " (you)" : ""}${s.isMini ? " · Mini" : ""}${points}${moon}`
         : "Empty";
       const marker = view.alliance ? s.allianceMarker : null;
       const pinned = hasMarkerPin(marker);
@@ -916,6 +1055,18 @@ export function galaxyPanel(
       });
 
       const slotNum = `<span class="galaxy-slot-num" data-testid="galaxy-slot-num-${s.coords.slot}">${fmt(s.coords.slot)}</span>`;
+      const thumb = `<span class="galaxy-thumb${s.planetId ? "" : " galaxy-thumb-empty"}">${disc}</span>`;
+      const badges = galaxyMiniBadges({
+        slot: s.coords.slot,
+        isOwn: s.isOwn,
+        foreign: foreignPlanet,
+        pinned,
+        hasMoon: s.hasMoon,
+        debris: s.debris,
+        activity: s.activity,
+        inactivity: s.inactivity,
+        favorite: Boolean(s.planetId) && starOn(s.coords.slot),
+      });
       const climate =
         showSlotClimate && !s.planetId ? emptySlotClimateHtml(s.coords.slot) : "";
       const debrisNote = galaxyDebrisNote(s.debris);
@@ -950,14 +1101,15 @@ export function galaxyPanel(
           ? `${disc}${moonDisc}`
           : `<span class="galaxy-orbit-empty" data-testid="galaxy-orbit-empty-${s.coords.slot}"></span>`;
         const orbitLabel = s.playerName
-          ? `Slot ${fmt(s.coords.slot)}, ${s.playerName}`
+          ? `Slot ${fmt(s.coords.slot)}, ${s.playerName}${privateNote ? ", private note" : ""}`
           : `Slot ${fmt(s.coords.slot)}, empty`;
+        const orbitTitle = privateNote ? ` title="${escapeAttr(privateNote)}"` : "";
         orbitBodies.push(
-          `<button type="button" class="galaxy-orbit-body ${slotClass}" style="left:${point.left.toFixed(2)}%;top:${point.top.toFixed(2)}%" data-testid="galaxy-slot-${s.coords.slot}" data-galaxy-open-slot="${s.coords.slot}" data-art-id="${escapeAttr(s.artId)}" aria-haspopup="dialog" aria-expanded="${sheetOpen ? "true" : "false"}" aria-controls="galaxy-action-sheet-${s.coords.slot}" aria-label="${escapeAttr(orbitLabel)}">${orbitBody}<span class="galaxy-orbit-num">${fmt(s.coords.slot)}</span></button>`,
+          `<button type="button" class="galaxy-orbit-body ${slotClass}" style="left:${point.left.toFixed(2)}%;top:${point.top.toFixed(2)}%" data-testid="galaxy-slot-${s.coords.slot}" data-galaxy-open-slot="${s.coords.slot}" data-art-id="${escapeAttr(s.artId)}" aria-haspopup="dialog" aria-expanded="${sheetOpen ? "true" : "false"}" aria-controls="galaxy-action-sheet-${s.coords.slot}" aria-label="${escapeAttr(orbitLabel)}"${orbitTitle}>${orbitBody}<span class="galaxy-orbit-num">${fmt(s.coords.slot)}</span></button>`,
         );
       }
       slotSheets.push(sheet);
-      return `<li class="${slotClass}" data-testid="galaxy-slot-${s.coords.slot}" data-galaxy-open-slot="${s.coords.slot}" tabindex="-1" data-art-id="${escapeAttr(s.artId)}"><span class="galaxy-slot-main">${slotNum}${pin}${disc}${moonDisc}<span class="galaxy-slot-copy"><span class="galaxy-slot-label">${who}${debrisNote}${climate}</span>${status}</span></span><span class="galaxy-slot-side">${openBtn}</span>${sheet}${popover}</li>`;
+      return `<li class="${slotClass}" data-testid="galaxy-slot-${s.coords.slot}" data-galaxy-open-slot="${s.coords.slot}" tabindex="-1" data-art-id="${escapeAttr(s.artId)}"><span class="galaxy-slot-main">${slotNum}${pin}${thumb}${moonDisc}<span class="galaxy-slot-copy"><span class="galaxy-slot-label">${who}${debrisNote}${climate}</span>${badges}${status}</span></span><span class="galaxy-slot-side">${openBtn}</span>${sheet}${popover}</li>`;
     })
     .join("");
 
@@ -1117,8 +1269,13 @@ export function galaxyPanel(
             view.highscores,
             mini.playerName,
           );
+          const miniNote = miniCommanderId ? commanderNotes.get(miniCommanderId) ?? "" : "";
+          const miniMark = commanderNoteMarkHtml(
+            miniNote,
+            `galaxy-mini-note-${mini.planetId}`,
+          );
           const who = mini.playerName
-            ? `${miniCommanderId ? commanderNameButton(miniCommanderId, mini.playerName, `galaxy-mini-commander-${mini.planetId}`) : escapeHtml(mini.playerName)}${inactive}${miniStance}${mini.isOwn ? " (you)" : ""}`
+            ? `${miniCommanderId ? commanderNameButton(miniCommanderId, mini.playerName, `galaxy-mini-commander-${mini.planetId}`) : escapeHtml(mini.playerName)}${miniMark}${inactive}${miniStance}${mini.isOwn ? " (you)" : ""}`
             : escapeHtml(mini.name);
           const slotNum = `<span class="galaxy-slot-num" data-testid="galaxy-mini-slot-num-${mini.coords.slot}">${fmt(mini.coords.slot)}</span>`;
           let miniActions = "";
@@ -1183,7 +1340,8 @@ export function galaxyPanel(
             body: `${miniStar}${miniActions}`,
           });
           const miniOpen = `<button type="button" class="galaxy-slot-open" data-galaxy-open-mini="${escapeAttr(mini.planetId)}" data-testid="galaxy-mini-open-${escapeAttr(mini.planetId)}" aria-haspopup="dialog" aria-expanded="${miniSheetOpen ? "true" : "false"}" aria-controls="${escapeAttr(miniSheetId)}" aria-label="Open actions for ${escapeAttr(mini.name)}">Actions</button>`;
-          return `<li class="${miniClass}" data-testid="galaxy-mini-${escapeAttr(mini.planetId)}" data-galaxy-open-mini="${escapeAttr(mini.planetId)}" tabindex="-1" data-art-id="${escapeAttr(mini.artId)}"><span class="galaxy-slot-main">${slotNum}${planetDiscHtml({ src: mini.artThumbUrl, artId: mini.artId, size: 40, testId: `galaxy-mini-art-${mini.planetId}` })}<span class="galaxy-slot-copy"><span class="galaxy-slot-label">Mini ${who}${debris}</span>${miniStatus}</span></span><span class="galaxy-slot-side">${miniOpen}</span>${miniSheet}</li>`;
+          const miniThumb = `<span class="galaxy-thumb">${planetDiscHtml({ src: mini.artThumbUrl, artId: mini.artId, size: 40, testId: `galaxy-mini-art-${mini.planetId}` })}</span>`;
+          return `<li class="${miniClass}" data-testid="galaxy-mini-${escapeAttr(mini.planetId)}" data-galaxy-open-mini="${escapeAttr(mini.planetId)}" tabindex="-1" data-art-id="${escapeAttr(mini.artId)}"><span class="galaxy-slot-main">${slotNum}${miniThumb}<span class="galaxy-slot-copy"><span class="galaxy-slot-label">Mini ${who}${debris}</span>${miniStatus}</span></span><span class="galaxy-slot-side">${miniOpen}</span>${miniSheet}</li>`;
         })
         .join("")}</ul>`
           : ""

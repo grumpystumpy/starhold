@@ -38,6 +38,7 @@ export async function doPostMarket(input: {
   offerAmount: number;
   requestResource: string;
   requestAmount: number;
+  kind?: "offer" | "pledge";
 }): Promise<void> {
   if (!session.view || session.busy) return;
   const playerId = session.view.player.id;
@@ -54,9 +55,15 @@ export async function doPostMarket(input: {
         input.offerAmount,
         input.requestResource,
         input.requestAmount,
+        input.kind === "pledge" ? "pledge" : "offer",
       ),
     );
-    setFlash("notice", "Offer posted. The goods are in escrow.");
+    setFlash(
+      "notice",
+      input.kind === "pledge"
+        ? "Supply pledge posted. The offered goods are in escrow."
+        : "Offer posted. The goods are in escrow.",
+    );
   } catch (err) {
     await settleMutation({
       err,

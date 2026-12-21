@@ -12,6 +12,51 @@ export type StorageFillState = {
 };
 
 const NEAR_FULL_THRESHOLD = 0.9;
+const FILL_RESOURCES = new Set(["metal", "crystal", "deuterium"]);
+
+function fillLabel(cls: string): string {
+  if (cls === "metal") return "Metal";
+  if (cls === "crystal") return "Crystal";
+  return "Deuterium";
+}
+
+/** 0–100, one decimal. A missing or non-positive cap is 0. */
+export function storageFillPercent(amount: number, cap: number): number {
+  if (!Number.isFinite(amount) || !Number.isFinite(cap) || !(cap > 0)) return 0;
+  const pct = (amount / cap) * 100;
+  if (!Number.isFinite(pct)) return 0;
+  const clamped = Math.min(100, Math.max(0, pct));
+  return Math.round(clamped * 10) / 10;
+}
+
+export function formatStoragePercent(pct: number): string {
+  const rounded = Math.round(Math.min(100, Math.max(0, pct)) * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+}
+
+/** Thin bar for metal, crystal, and deuterium. Empty for every other tile. */
+export function storageFillBarHtml(cls: string, amount: number, cap: number): string {
+  if (!FILL_RESOURCES.has(cls)) return "";
+  const shown = formatStoragePercent(storageFillPercent(amount, cap));
+  const label = fillLabel(cls);
+  return `<span class="res-fill" data-testid="res-fill-${cls}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${shown}" aria-label="${label} storage ${shown}%"><span class="res-fill-bar" style="width:${shown}%"></span></span>`;
+}
+
+/** Updates the bar already painted for this tile. No-op when the bar is absent. */
+export function applyStorageFillBar(
+  tile: ParentNode,
+  cls: string,
+  amount: number,
+  cap: number,
+): void {
+  const bar = tile.querySelector<HTMLElement>(`[data-testid="res-fill-${cls}"]`);
+  if (!bar) return;
+  const shown = formatStoragePercent(storageFillPercent(amount, cap));
+  bar.setAttribute("aria-valuenow", shown);
+  bar.setAttribute("aria-label", `${fillLabel(cls)} storage ${shown}%`);
+  const fill = bar.querySelector<HTMLElement>(".res-fill-bar");
+  if (fill) fill.style.width = `${shown}%`;
+}
 
 /** Pure state for a resource storage tile. Used by first render, patch and local tick. */
 export function storageFillState(

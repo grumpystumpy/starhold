@@ -1,6 +1,7 @@
 import type { Context, Hono } from "hono";
 import { getAccountById, getSession } from "./accounts.js";
 import {
+  commanderIdsByName,
   deleteCommanderMail,
   listCommanderMail,
   sendCommanderMail,
@@ -44,11 +45,13 @@ export function mountCommanderMailRoutes(app: Hono): void {
       return c.json({ error: "to and body required." }, 400);
     }
     const db = currentScope()?.db;
+    const named = await commanderIdsByName(db, body.to ?? "");
+    const playerIds = [...new Set([playerId, ...(named ?? [])])];
     return withUniverse(async (universe) => {
       const result = await sendCommanderMail(db, universe, playerId, body.to ?? "", body.body ?? "");
       if (!result.ok) return c.json({ error: result.error }, 400);
       return c.json({ message: result.message });
-    }, { playerIds: [playerId] });
+    }, { playerIds });
   });
 
   app.delete("/api/mail/:id", async (c) => {

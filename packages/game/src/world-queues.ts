@@ -25,6 +25,7 @@ import type {
   UniverseState,
 } from "./types.js";
 import { advanceUniverse } from "./world-arrival.js";
+import { playerBoosts } from "./world-boosts.js";
 import { isPlanetOccupied } from "./world-occupation.js";
 import { isMiniPlanet } from "./world-mini.js";
 import { yardQueueCap } from "./world-queue-caps.js";
@@ -221,12 +222,14 @@ export function queueShipBuild(
   if (!canAfford(planet.resources, cost)) {
     return { ok: false, error: "Not enough resources." };
   }
+  const yardSpeed = Math.max(1, playerBoosts(player, now).shipyardSpeed);
   const unitSeconds =
     (shipUnitBuildSeconds(shipId, yard, naniteLevel, rigLevel, anomalyLevel) *
       lb.shipBuild *
       cls.shipBuildTime *
       ally.shipTime) /
-    universe.speed;
+    universe.speed /
+    yardSpeed;
   const seconds = unitSeconds * qty;
 
   planet.resources = spend(planet.resources, cost);

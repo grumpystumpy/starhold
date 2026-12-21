@@ -2,6 +2,7 @@ import {
   COMMANDER_MAIL_MAX_CHARS,
   COMMANDER_MAIL_MAX_PER_RECIPIENT,
   COMMANDER_MAIL_RATE_PER_MIN,
+  mailBlockError,
   type UniverseState,
 } from "@starhold/game";
 import type { D1Like } from "./d1-store.js";
@@ -123,6 +124,22 @@ async function trimDb(db: D1Like, toPlayerId: string): Promise<void> {
   }
 }
 
+/** Row-store name lookup. Null means the caller should scan the in-memory universe. */
+export async function commanderIdsByName(
+  db: D1Like | null | undefined,
+  name: string,
+): Promise<string[] | null> {
+  const cleaned = name.replace(/[\u0000-\u001F\u007F]/g, "").trim().slice(0, 24);
+  if (!db || !cleaned) return null;
+  const result = await db
+    .prepare(
+      `SELECT id FROM save_players WHERE json_extract(doc, '$.name') = ? LIMIT 2`,
+    )
+    .bind(cleaned)
+    .all<{ id: string }>();
+  return (result.results ?? []).map((row) => row.id);
+}
+
 export async function listCommanderMail(
   db: D1Like | null | undefined,
   playerId: string,
@@ -169,6 +186,8 @@ export async function sendCommanderMail(
   if (recipient.id === fromPlayerId) {
     return { ok: false, error: "You cannot mail yourself." };
   }
+  const blocked = mailBlockError(sender, recipient);
+  if (blocked) return { ok: false, error: blocked };
   if (!allowSend(fromPlayerId, now)) {
     return {
       ok: false,

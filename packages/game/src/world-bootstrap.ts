@@ -56,6 +56,7 @@ export function emptyBuildings(): PlanetState["buildings"] {
     echoVault: 0,
     anomalyForge: 0,
     driftBeacon: 0,
+    salvageYard: 0,
   };
 }
 

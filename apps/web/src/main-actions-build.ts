@@ -9,9 +9,11 @@ import {
 import {
   buildDefense,
   buildShip,
+  burnWreckField,
   cancelQueueItem,
   reorderQueueItems,
   researchTech,
+  startSalvageRepair,
   upgradeBuilding,
 } from "./api";
 import {
@@ -120,6 +122,67 @@ export async function doUpgrade(buildingId: BuildingId): Promise<void> {
         return currentTotal - beforeTotal >= 1;
       },
       successNotice: upgradeNotice,
+    });
+  } finally {
+    schedulePaint();
+    await waitForPendingPaint();
+    session.busy = false;
+    schedulePaint();
+  }
+}
+
+export async function doStartSalvageRepair(planetId: string): Promise<void> {
+  if (!session.view) return;
+  if (session.busy) {
+    setFlash("error", "Still applying the last action — try again in a moment.");
+    schedulePaint();
+    return;
+  }
+  const playerId = session.view.player.id;
+  if (!planetId) return;
+  session.busy = true;
+  clearFlash();
+  schedulePaint();
+  try {
+    session.view = await startSalvageRepair(playerId, planetId);
+    setFlash("notice", "Repair started. Ships return when it finishes.");
+  } catch (err) {
+    await settleMutation({
+      err,
+      failureFallback: "Salvage yard failed.",
+      applied: (view) =>
+        view.planet.id === planetId && Boolean(view.planet.wreckField?.repair),
+      successNotice: () => "Repair started. Ships return when it finishes.",
+    });
+  } finally {
+    schedulePaint();
+    await waitForPendingPaint();
+    session.busy = false;
+    schedulePaint();
+  }
+}
+
+export async function doBurnWreck(planetId: string): Promise<void> {
+  if (!session.view) return;
+  if (session.busy) {
+    setFlash("error", "Still applying the last action — try again in a moment.");
+    schedulePaint();
+    return;
+  }
+  const playerId = session.view.player.id;
+  if (!planetId) return;
+  session.busy = true;
+  clearFlash();
+  schedulePaint();
+  try {
+    session.view = await burnWreckField(playerId, planetId);
+    setFlash("notice", "Wreck cleared.");
+  } catch (err) {
+    await settleMutation({
+      err,
+      failureFallback: "Salvage yard failed.",
+      applied: (view) => view.planet.id === planetId && !view.planet.wreckField,
+      successNotice: () => "Wreck cleared.",
     });
   } finally {
     schedulePaint();

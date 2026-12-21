@@ -6,6 +6,7 @@ import {
   type PlayerView,
 } from "@starhold/game";
 import { fmt, fmtCoords, fmtEta, remainingSeconds } from "./format";
+import { queueProgressHtml, type QueueClock } from "./queue-progress";
 import { escapeAttr, escapeHtml } from "./render-escape";
 import { isBuildIdle } from "./idle-marker";
 
@@ -95,8 +96,10 @@ export function planetOptionText(
   return base + planetOptionMarker(body, hostile);
 }
 
-function etaHtml(completesAt: number, now: number): string {
-  return `<span data-eta-until="${completesAt}">${escapeHtml(fmtEta(remainingSeconds(completesAt, now)))}</span>`;
+function etaHtml(completesAt: number, now: number, clock: QueueClock | null): string {
+  const eta = `<span data-eta-until="${completesAt}">${escapeHtml(fmtEta(remainingSeconds(completesAt, now)))}</span>`;
+  if (!clock) return eta;
+  return `${eta}${queueProgressHtml(now, { ...clock, completesAt })}`;
 }
 
 /** One ellipsized status line: soonest queue, then raid and scan tags. */
@@ -104,6 +107,7 @@ export function planetStatusInnerHtml(
   body: PlanetListBody,
   hostile: readonly FleetMission[] = [],
   now = Date.now(),
+  clocks?: ReadonlyMap<string, QueueClock> | null,
 ): string {
   const parts: string[] = [];
   if (isBuildIdle(body) && queueLines(body).length === 0) {
@@ -113,7 +117,8 @@ export function planetStatusInnerHtml(
   if (next) {
     let text = escapeHtml(next.line.label);
     if (typeof next.line.completesAt === "number") {
-      text += ` · ${etaHtml(next.line.completesAt, now)}`;
+      const clock = clocks?.get(`${body.id}:${next.line.completesAt}`) ?? null;
+      text += ` · ${etaHtml(next.line.completesAt, now, clock)}`;
     }
     if (next.more > 0) text += ` · +${fmt(next.more)} more`;
     parts.push(`<span class="planet-queue">${text}</span>`);
@@ -124,7 +129,7 @@ export function planetStatusInnerHtml(
   if (raids.length > 0) {
     const raid = raids.reduce((a, b) => (a.arrivesAt <= b.arrivesAt ? a : b));
     parts.push(
-      `<span class="planet-attack" data-testid="planet-attack-${escapeAttr(body.id)}" aria-label="Attack inbound">Attack inbound · ${etaHtml(raid.arrivesAt, now)}</span>`,
+      `<span class="planet-attack" data-testid="planet-attack-${escapeAttr(body.id)}" aria-label="Attack inbound">Attack inbound · ${etaHtml(raid.arrivesAt, now, null)}</span>`,
     );
   }
   const scans = hostile.some(

@@ -353,6 +353,11 @@
     overflow-wrap: anywhere;
   }
 
+  #app:has([data-testid="galaxy-panel"]) .resource-bar .res-fill {
+    height: 2px;
+    margin-top: 0.04rem;
+  }
+
   #app:has([data-testid="galaxy-panel"]) .resource-bar .res.energy,
   #app:has([data-testid="galaxy-panel"]) .resource-bar .res.starshards {
     grid-column: span 3;

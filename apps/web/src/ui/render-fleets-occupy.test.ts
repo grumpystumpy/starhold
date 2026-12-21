@@ -77,6 +77,7 @@ function mockPlayerView(): PlayerView {
         echoVault: 0,
         anomalyForge: 0,
         driftBeacon: 0,
+        salvageYard: 0,
       },
       ships: {
         scout: 5,

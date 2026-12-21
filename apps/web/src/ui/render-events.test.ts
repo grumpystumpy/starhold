@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { afterEach, describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 import type { FleetMission, PlayerView } from "@starhold/game";
 import {
   eventPresentation,
   eventsBannerHtml,
+  fleetEventGroup,
   formatEventCountdown,
   formatGalaxyNewsStamp,
   galaxyNewsFeedHtml,
@@ -130,6 +133,57 @@ describe("events banner", () => {
     assert.match(html, /Hostile incoming/);
     assert.match(html, /event-hostile/);
     assert.doesNotMatch(html, /data-testid="recall-fleet"/);
+  });
+
+  it("groups outbound, returning, and hostile with a progress line and local arrival clock", () => {
+    assert.equal(fleetEventGroup(fleet(), false), "outbound");
+    assert.equal(fleetEventGroup(fleet({ phase: "returning" }), false), "returning");
+    assert.equal(fleetEventGroup(fleet(), true), "hostile");
+    assert.equal(eventPresentation(fleet(), false).label, "Outbound");
+    const now = 1_700_000_030_000;
+    const html = eventsBannerHtml(
+      view({
+        fleets: [
+          fleet({ id: "out", arrivesAt: now + 60_000 }),
+          fleet({
+            id: "exp",
+            mission: "expedition",
+            phase: "outbound",
+            arrivesAt: now + 120_000,
+          }),
+          fleet({ id: "back", phase: "returning", arrivesAt: now + 30_000 }),
+        ],
+        hostileInbound: [
+          fleet({ id: "hit", ownerPlayerId: "p2", arrivesAt: now + 90_000 }),
+        ],
+      }),
+      now,
+    );
+    assert.match(html, /data-testid="events-group-counts"/);
+    assert.match(html, /data-testid="events-group-outbound"/);
+    assert.match(html, /data-testid="events-group-returning"/);
+    assert.match(html, /data-testid="events-group-hostile"/);
+    assert.match(html, /Outbound 2/);
+    assert.match(html, /Returning 1/);
+    assert.match(html, /Hostile 1/);
+    assert.match(html, /data-testid="events-group-outbound-list"/);
+    assert.match(html, /data-testid="events-group-hostile-list"/);
+    assert.match(html, /event-trail-outbound/);
+    assert.match(html, /event-trail-returning/);
+    assert.match(html, /event-trail-expedition/);
+    assert.match(html, /event-trail-hostile/);
+    assert.match(html, /data-testid="event-arrival-clock"/);
+    assert.match(html, /datetime="/);
+    assert.match(html, /role="progressbar"/);
+    assert.match(html, /aria-valuemin="0"/);
+    assert.match(html, /aria-valuemax="100"/);
+    assert.match(html, /data-event-departed-at="/);
+    const css = readFileSync(fileURLToPath(new URL("./styles-panels.css", import.meta.url)), "utf8");
+    assert.match(css, /\.event-trail-outbound[\s\S]*?#7ec8e3/);
+    assert.match(css, /\.event-trail-returning[\s\S]*?#5cb88a/);
+    assert.match(css, /\.event-trail-expedition[\s\S]*?#e0a45a/);
+    assert.match(css, /\.event-trail-hostile[\s\S]*?#e15d5d/);
+    assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.event-progress-fill[\s\S]*?transition:\s*none/);
   });
 
   it("renders own fleet route, arrival countdown, and a blank jump target", () => {

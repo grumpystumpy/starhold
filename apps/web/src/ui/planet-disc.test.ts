@@ -63,6 +63,12 @@ describe("living planet state", () => {
     assert.match(html, /data-testid="living-planet-moon"/);
     assert.match(html, /data-testid="living-planet-debris"/);
     assert.match(html, /living-planet-atmosphere/);
+    assert.match(html, /data-testid="living-planet-starfield"/);
+    assert.match(html, /data-testid="living-planet-stars-far"/);
+    assert.match(html, /data-testid="living-planet-stars-near"/);
+    assert.match(html, /data-testid="living-planet-rim"/);
+    assert.match(html, /living-planet-orbit-moon/);
+    assert.match(html, /living-planet-orbit-debris/);
     const calm = livingPlanetState({
       buildings: { metalMine: 2 },
       energyProduced: 80,
@@ -96,5 +102,9 @@ describe("living planet state", () => {
     assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
     assert.match(css, /\.living-planet-atmosphere[\s\S]*animation:\s*none/);
     assert.match(css, /\.living-planet-ring[\s\S]*animation:\s*none/);
+    assert.match(css, /\.living-planet-stars[\s\S]*animation:\s*none/);
+    assert.match(css, /\.living-planet-orbit[\s\S]*animation:\s*none/);
+    assert.match(css, /\.living-planet-moon[\s\S]*animation:\s*none/);
+    assert.match(css, /\.living-planet-debris[\s\S]*animation:\s*none/);
   });
 });

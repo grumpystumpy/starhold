@@ -19,8 +19,10 @@ import {
   type UniverseState,
   OFFICER_DURATION_OPTIONS_HOURS,
   abandonColony,
+  relocateColony,
   abandonOccupation,
   activateOfficer,
+  burnWreckField,
   buyShopItem,
   deletePlayerMessages,
   isMessageCategory,
@@ -108,6 +110,10 @@ import {
   setAllianceRecruiting,
   setAllianceClass,
   setAllianceRole,
+  pinAllianceNotice,
+  editAllianceNotice,
+  deleteAllianceNotice,
+  setAllianceMemberTitle,
   dismissWhatsNew,
   setVacationMode,
   setMidgameBriefingDismissed,
@@ -115,6 +121,7 @@ import {
   setSeasonSkin,
   setSeasonTitle,
   startOccupation,
+  startWreckRepair,
   swarmProduce,
   tradeStarshardsForResources,
   tradeWithResourceMerchant,
@@ -134,6 +141,7 @@ import {
 import { readSessionId } from "./cookies.js";
 import { mountAllianceIntelRoutes } from "./alliance-intel-routes.js";
 import { mountCommanderMailRoutes } from "./commander-mail-routes.js";
+import { mountSocialRoutes } from "./social-routes.js";
 import { mountPushRoutes } from "./push-routes.js";
 import { mountAuthRoutes } from "./auth-routes.js";
 import { mountOAuthRoutes } from "./oauth-routes.js";
@@ -556,6 +564,54 @@ export function createApp(): Hono {
       );
       if (!result.ok) return c.json({ error: result.error }, 400);
       return c.json(playerView(universe, body.playerId!));
+    }, { playerIds: [body.playerId] });
+  });
+
+  app.post("/api/salvage/repair", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      playerId?: string;
+      planetId?: string;
+    };
+    if (!body.playerId) return c.json({ error: "playerId required." }, 400);
+    const sessionId = readSessionId(c);
+    if (!sessionId) return c.json({ error: "Sign in required." }, 401);
+    const session = await getSession(sessionId);
+    if (!session) return c.json({ error: "Sign in required." }, 401);
+    const account = await getAccountById(session.accountId);
+    if (!account?.playerId) return c.json({ error: "Sign in required." }, 401);
+    if (account.playerId !== body.playerId) {
+      return c.json({ error: "You do not own this player." }, 403);
+    }
+    return withUniverse((universe) => {
+      const now = Date.now();
+      advanceUniverse(universe, now);
+      const result = startWreckRepair(universe, body.playerId!, now, body.planetId);
+      if (!result.ok) return c.json({ error: result.error }, 400);
+      return c.json(playerView(universe, body.playerId!, now));
+    }, { playerIds: [body.playerId] });
+  });
+
+  app.post("/api/salvage/burn", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      playerId?: string;
+      planetId?: string;
+    };
+    if (!body.playerId) return c.json({ error: "playerId required." }, 400);
+    const sessionId = readSessionId(c);
+    if (!sessionId) return c.json({ error: "Sign in required." }, 401);
+    const session = await getSession(sessionId);
+    if (!session) return c.json({ error: "Sign in required." }, 401);
+    const account = await getAccountById(session.accountId);
+    if (!account?.playerId) return c.json({ error: "Sign in required." }, 401);
+    if (account.playerId !== body.playerId) {
+      return c.json({ error: "You do not own this player." }, 403);
+    }
+    return withUniverse((universe) => {
+      const now = Date.now();
+      advanceUniverse(universe, now);
+      const result = burnWreckField(universe, body.playerId!, now, body.planetId);
+      if (!result.ok) return c.json({ error: result.error }, 400);
+      return c.json(playerView(universe, body.playerId!, now));
     }, { playerIds: [body.playerId] });
   });
 
@@ -1442,9 +1498,14 @@ export function createApp(): Hono {
       offerAmount?: unknown;
       requestResource?: unknown;
       requestAmount?: unknown;
+      kind?: unknown;
     };
     const gate = await requireOwnedPlayer(c, body.playerId);
     if (gate instanceof Response) return gate;
+    if (body.kind != null && body.kind !== "offer" && body.kind !== "pledge") {
+      return c.json({ error: "kind must be offer or pledge." }, 400);
+    }
+    const kind = body.kind === "pledge" ? "pledge" : "offer";
     return withUniverse((universe) => {
       const result = postPlayerTradeOffer(
         universe,
@@ -1454,6 +1515,8 @@ export function createApp(): Hono {
         body.offerAmount,
         body.requestResource,
         body.requestAmount,
+        Date.now(),
+        kind,
       );
       if (!result.ok) return c.json({ error: result.error }, 400);
       return c.json(marketMutation(universe, gate.playerId, body.planetId, result.note));
@@ -1516,7 +1579,7 @@ export function createApp(): Hono {
       if (!universe.players[playerId]) {
         return c.json({ error: "Unknown player." }, 400);
       }
-      return c.json({ alliances: allianceRecruitingDirectory(universe) });
+      return c.json({ alliances: allianceRecruitingDirectory(universe, playerId) });
     }, { playerIds: [playerId] });
   });
 
@@ -1825,8 +1888,87 @@ export function createApp(): Hono {
     }, { playerIds: [body.playerId] });
   });
 
+  app.post("/api/alliance/notices", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      playerId?: string;
+      body?: string;
+    };
+    const gate = await requireOwnedPlayer(c, body.playerId);
+    if (gate instanceof Response) return gate;
+    if (typeof body.body !== "string") return c.json({ error: "body required." }, 400);
+    return withUniverse((universe) => {
+      const result = pinAllianceNotice(universe, gate.playerId, body.body ?? "");
+      if (!result.ok) return c.json({ error: result.error }, 400);
+      return c.json(playerView(universe, gate.playerId));
+    }, { playerIds: [gate.playerId] });
+  });
+
+  app.post("/api/alliance/notices/edit", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      playerId?: string;
+      noticeId?: string;
+      body?: string;
+    };
+    const gate = await requireOwnedPlayer(c, body.playerId);
+    if (gate instanceof Response) return gate;
+    if (typeof body.noticeId !== "string" || typeof body.body !== "string") {
+      return c.json({ error: "noticeId and body required." }, 400);
+    }
+    return withUniverse((universe) => {
+      const result = editAllianceNotice(
+        universe,
+        gate.playerId,
+        body.noticeId ?? "",
+        body.body ?? "",
+      );
+      if (!result.ok) return c.json({ error: result.error }, 400);
+      return c.json(playerView(universe, gate.playerId));
+    }, { playerIds: [gate.playerId] });
+  });
+
+  app.post("/api/alliance/notices/delete", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      playerId?: string;
+      noticeId?: string;
+    };
+    const gate = await requireOwnedPlayer(c, body.playerId);
+    if (gate instanceof Response) return gate;
+    if (typeof body.noticeId !== "string") {
+      return c.json({ error: "noticeId required." }, 400);
+    }
+    return withUniverse((universe) => {
+      const result = deleteAllianceNotice(universe, gate.playerId, body.noticeId ?? "");
+      if (!result.ok) return c.json({ error: result.error }, 400);
+      return c.json(playerView(universe, gate.playerId));
+    }, { playerIds: [gate.playerId] });
+  });
+
+  app.post("/api/alliance/title", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      playerId?: string;
+      targetPlayerId?: string;
+      title?: string;
+    };
+    const gate = await requireOwnedPlayer(c, body.playerId);
+    if (gate instanceof Response) return gate;
+    if (typeof body.targetPlayerId !== "string" || typeof body.title !== "string") {
+      return c.json({ error: "targetPlayerId and title required." }, 400);
+    }
+    return withUniverse((universe) => {
+      const result = setAllianceMemberTitle(
+        universe,
+        gate.playerId,
+        body.targetPlayerId ?? "",
+        body.title ?? "",
+      );
+      if (!result.ok) return c.json({ error: result.error }, 400);
+      return c.json(playerView(universe, gate.playerId));
+    }, { playerIds: [gate.playerId, body.targetPlayerId] });
+  });
+
   mountAllianceIntelRoutes(app);
   mountCommanderMailRoutes(app);
+  mountSocialRoutes(app);
   mountPushRoutes(app);
 
   app.post("/api/alliance/diplomacy/nap", async (c) => {
@@ -2068,6 +2210,42 @@ export function createApp(): Hono {
       if (!result.ok) return c.json({ error: result.error }, 400);
       return c.json(playerView(universe, body.playerId!));
     }, { playerIds: [body.playerId] });
+  });
+
+  app.post("/api/relocate-colony", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      playerId?: string;
+      planetId?: string;
+      galaxy?: number;
+      system?: number;
+      slot?: number;
+    };
+    if (!body.playerId || !body.planetId) {
+      return c.json({ error: "playerId and planetId required." }, 400);
+    }
+    const sessionId = readSessionId(c);
+    if (!sessionId) return c.json({ error: "Sign in required." }, 401);
+    const session = await getSession(sessionId);
+    if (!session) return c.json({ error: "Sign in required." }, 401);
+    const account = await getAccountById(session.accountId);
+    if (!account?.playerId) return c.json({ error: "Sign in required." }, 401);
+    if (account.playerId !== body.playerId) {
+      return c.json({ error: "You do not own this player." }, 403);
+    }
+    return withUniverse((universe) => {
+      advanceUniverse(universe);
+      const result = relocateColony(
+        universe,
+        body.playerId!,
+        body.planetId!,
+        body.galaxy ?? Number.NaN,
+        body.system ?? Number.NaN,
+        body.slot ?? Number.NaN,
+        Date.now(),
+      );
+      if (!result.ok) return c.json({ error: result.error }, 400);
+      return c.json(playerView(universe, body.playerId!));
+    }, { playerIds: [body.playerId], planetIds: [body.planetId] });
   });
 
   app.post("/api/abandon-colony", async (c) => {

@@ -29,6 +29,10 @@ import {
   setAllianceRecruitingRequest,
   setAllianceClassRequest,
   setAllianceRoleRequest,
+  pinAllianceNoticeRequest,
+  editAllianceNoticeRequest,
+  deleteAllianceNoticeRequest,
+  setAllianceMemberTitleRequest,
   donateAllianceRequest,
   buyAllianceResearchRequest,
   joinAllianceWarRequest,
@@ -435,6 +439,122 @@ export async function doKickAllianceMember(targetPlayerId: string): Promise<void
     });
   } finally {
     releaseActionFocus();
+    session.busy = false;
+    schedulePaint();
+  }
+}
+
+export async function doPinAllianceNotice(text: string): Promise<void> {
+  if (!session.view) return;
+  if (session.busy) {
+    setFlash("error", "Still applying the last action — try again in a moment.");
+    schedulePaint();
+    return;
+  }
+  session.busy = true;
+  clearFlash();
+  schedulePaint();
+  try {
+    session.view = await pinAllianceNoticeRequest(session.view.player.id, text);
+    reloadAllianceRecruitingDirectory();
+    setFlash("notice", "Notice pinned.");
+  } catch (err) {
+    await settleMutation({
+      err,
+      failureFallback: "Could not pin that notice.",
+      applied: () => false,
+      successNotice: () => "Notice pinned.",
+    });
+  } finally {
+    session.busy = false;
+    schedulePaint();
+  }
+}
+
+export async function doEditAllianceNotice(noticeId: string, text: string): Promise<void> {
+  if (!session.view) return;
+  if (session.busy) {
+    setFlash("error", "Still applying the last action — try again in a moment.");
+    schedulePaint();
+    return;
+  }
+  session.busy = true;
+  clearFlash();
+  schedulePaint();
+  try {
+    session.view = await editAllianceNoticeRequest(session.view.player.id, noticeId, text);
+    reloadAllianceRecruitingDirectory();
+    setFlash("notice", "Notice updated.");
+  } catch (err) {
+    await settleMutation({
+      err,
+      failureFallback: "Could not update that notice.",
+      applied: () => false,
+      successNotice: () => "Notice updated.",
+    });
+  } finally {
+    session.busy = false;
+    schedulePaint();
+  }
+}
+
+export async function doDeleteAllianceNotice(noticeId: string): Promise<void> {
+  if (!session.view) return;
+  if (session.busy) {
+    setFlash("error", "Still applying the last action — try again in a moment.");
+    schedulePaint();
+    return;
+  }
+  session.busy = true;
+  clearFlash();
+  schedulePaint();
+  try {
+    session.view = await deleteAllianceNoticeRequest(session.view.player.id, noticeId);
+    reloadAllianceRecruitingDirectory();
+    setFlash("notice", "Notice deleted.");
+  } catch (err) {
+    await settleMutation({
+      err,
+      failureFallback: "Could not delete that notice.",
+      applied: () => false,
+      successNotice: () => "Notice deleted.",
+    });
+  } finally {
+    session.busy = false;
+    schedulePaint();
+  }
+}
+
+export async function doSetAllianceMemberTitle(
+  targetPlayerId: string,
+  title: string,
+): Promise<void> {
+  if (!session.view) return;
+  if (session.busy) {
+    setFlash("error", "Still applying the last action — try again in a moment.");
+    schedulePaint();
+    return;
+  }
+  session.busy = true;
+  clearFlash();
+  schedulePaint();
+  try {
+    session.view = await setAllianceMemberTitleRequest(
+      session.view.player.id,
+      targetPlayerId,
+      title,
+    );
+    setFlash("notice", title.trim() ? "Title updated." : "Title cleared.");
+  } catch (err) {
+    await settleMutation({
+      err,
+      failureFallback: "Could not update that title.",
+      applied: (view) =>
+        (view.alliance?.members.find((member) => member.playerId === targetPlayerId)?.title ??
+          "") === title.trim(),
+      successNotice: () => "Title updated.",
+    });
+  } finally {
     session.busy = false;
     schedulePaint();
   }

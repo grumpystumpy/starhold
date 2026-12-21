@@ -562,13 +562,56 @@
   z-index: 1;
 }
 
+.living-planet-starfield,
+.living-planet-rim,
 .living-planet-atmosphere,
 .living-planet-lights,
 .living-planet-ring,
 .living-planet-energy,
+.living-planet-orbit,
 .living-planet-moon,
 .living-planet-debris {
   pointer-events: none;
+}
+
+.living-planet-starfield {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+}
+
+.living-planet-stars {
+  fill: color-mix(in srgb, #d7e6f2 82%, var(--accent));
+}
+
+.living-planet-stars-far {
+  fill: color-mix(in srgb, #9eb4c6 70%, transparent);
+  opacity: 0.55;
+  transform-origin: 50px 50px;
+  animation: living-drift 90s linear infinite;
+}
+
+.living-planet-stars-near {
+  fill: #f4efe4;
+  opacity: 0.9;
+  transform-origin: 50px 50px;
+  animation: living-drift 48s linear infinite reverse;
+}
+
+.living-planet-rim {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  z-index: 2;
+  background: radial-gradient(
+    circle,
+    transparent 54%,
+    color-mix(in srgb, #7ec8e3 42%, transparent) 68%,
+    color-mix(in srgb, var(--accent) 34%, transparent) 76%,
+    transparent 86%
+  );
 }
 
 .living-planet-atmosphere {
@@ -630,25 +673,50 @@
   filter: sepia(0.45) saturate(0.85);
 }
 
-.living-planet-moon {
+.living-planet-orbit {
   position: absolute;
   z-index: 5;
-  right: 4%;
-  top: 14%;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, #7ec8e3 42%, transparent);
+  animation: living-spin 32s linear infinite;
+}
+
+.living-planet-orbit-moon {
+  inset: 5%;
+}
+
+.living-planet-orbit-debris {
+  inset: 1%;
+  border-style: dotted;
+  border-color: color-mix(in srgb, var(--metal) 70%, transparent);
+  animation-duration: 46s;
+  animation-direction: reverse;
+}
+
+.living-planet-moon {
+  position: absolute;
+  right: 0;
+  top: 42%;
   width: 18%;
   height: 18%;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 32%, #f7f9fc, #9aa6b5 58%, #5d6b7a);
   box-shadow: 0 0 8px color-mix(in srgb, #d5deea 50%, transparent);
+  animation: living-spin 32s linear infinite reverse;
 }
 
 .living-planet-debris {
   position: absolute;
-  z-index: 0;
-  inset: 7%;
+  left: 46%;
+  top: 0;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
-  border: 2px dotted color-mix(in srgb, var(--metal) 75%, transparent);
-  transform: rotate(-16deg) scaleX(1.12);
+  background: color-mix(in srgb, var(--metal) 85%, #fff);
+  box-shadow:
+    7px 3px 0 0 color-mix(in srgb, var(--accent) 80%, #fff),
+    -5px 6px 0 0 color-mix(in srgb, #7ec8e3 75%, #fff);
+  animation: living-spin 46s linear infinite;
 }
 
 @keyframes living-shimmer {
@@ -657,6 +725,10 @@
 }
 
 @keyframes living-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes living-drift {
   to { transform: rotate(360deg); }
 }
 
@@ -718,6 +790,10 @@
   .living-planet-lights,
   .living-planet-ring,
   .living-planet-light,
+  .living-planet-stars,
+  .living-planet-orbit,
+  .living-planet-moon,
+  .living-planet-debris,
   .queue-finish,
   .queue-finish-pop {
     animation: none;
@@ -1263,6 +1339,11 @@ button.planet-rename-pencil:focus-visible {
     line-height: 1.15;
   }
 
+  .resource-bar .res-fill {
+    height: 2px;
+    margin-top: 0.08rem;
+  }
+
   .resource-bar .res.energy .sub {
     font-size: 0.58rem;
     letter-spacing: -0.01em;
@@ -1493,6 +1574,10 @@ button.planet-rename-pencil:focus-visible {
   }
   .resource-bar .res .sub {
     font-size: 0.6rem;
+  }
+  .resource-bar .res-fill {
+    height: 2px;
+    margin-top: 0.04rem;
   }
   .flash {
     padding: 0.2rem 0.35rem;

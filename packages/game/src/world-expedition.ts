@@ -48,6 +48,8 @@ import {
 } from "./world-boosts.js";
 import { recordCombatReport } from "./combat-share.js";
 import { galaxyEventShieldMods } from "./world-galaxy-events.js";
+import { grantSalvageModule } from "./world-shop-items.js";
+import type { ExpeditionLogbook } from "./types.js";
 
 /** OGame-style expedition find scaling constants. */
 export const EXPEDITION_STRUCTURAL_CAP = 10_000;
@@ -65,6 +67,11 @@ export const EXPEDITION_BLACK_HOLE_ROLL_SPACE = 1_000_000;
 export const EXPEDITION_RESOURCES_ROLL_MAX = 40;
 export const EXPEDITION_SHIPS_ROLL_MAX = 55;
 export const EXPEDITION_NOTHING_ROLL_MAX = 68;
+/**
+ * Integer 66 stays "nothing". `expeditionRoll` turns a base of 66 into
+ * 66.0–66.9, and 66.1–66.9 is the rare salvage-module band (~0.9%).
+ */
+export const EXPEDITION_SALVAGE_ROLL = 66;
 export const EXPEDITION_MINI_PLANET_ROLL_MAX = 70;
 export const EXPEDITION_STARSHARDS_ROLL_MAX = 75;
 export const EXPEDITION_NEW_PIRATE_BASE_CHANCE = 0.02;
@@ -142,7 +149,79 @@ export function expeditionRoll(fleetId: string, at: number): number {
   if (base === EXPEDITION_NEW_PIRATE_BASE_ROLL_MAX) {
     return base + (hashSeed(`alienBase:${fleetId}:${at}`) % 10) / 10;
   }
+  if (base === EXPEDITION_SALVAGE_ROLL) {
+    return base + (hashSeed(`salvage:${fleetId}:${at}`) % 10) / 10;
+  }
   return base;
+}
+
+function isSalvageRoll(roll: number): boolean {
+  return roll > EXPEDITION_SALVAGE_ROLL && roll < EXPEDITION_SALVAGE_ROLL + 1;
+}
+
+function logCount(value: number | undefined): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return 0;
+  return Math.floor(value);
+}
+
+function noteResolvedExpedition(
+  player: PlayerState | undefined,
+  input: {
+    resources?: Resources;
+    shipsDelta?: Partial<FleetShips>;
+    module?: boolean;
+    ambush?: boolean;
+    blackHole?: boolean;
+  },
+): void {
+  if (!player) return;
+  const prev: ExpeditionLogbook | undefined = player.expeditionLogbook;
+  const resources =
+    Math.max(0, Math.floor(input.resources?.metal ?? 0)) +
+    Math.max(0, Math.floor(input.resources?.crystal ?? 0)) +
+    Math.max(0, Math.floor(input.resources?.deuterium ?? 0));
+  let ships = 0;
+  for (const count of Object.values(input.shipsDelta ?? {})) {
+    if ((count ?? 0) > 0) ships += Math.floor(count ?? 0);
+  }
+  player.expeditionLogbook = {
+    total: logCount(prev?.total) + 1,
+    resourcesFound: logCount(prev?.resourcesFound) + resources,
+    shipsFound: logCount(prev?.shipsFound) + ships,
+    modulesFound: logCount(prev?.modulesFound) + (input.module ? 1 : 0),
+    ambushes: logCount(prev?.ambushes) + (input.ambush ? 1 : 0),
+    blackHoles: logCount(prev?.blackHoles) + (input.blackHole ? 1 : 0),
+    bestHaul: Math.max(logCount(prev?.bestHaul), resources),
+  };
+}
+
+export function emptyExpeditionLogbook(): ExpeditionLogbook {
+  return {
+    total: 0,
+    resourcesFound: 0,
+    shipsFound: 0,
+    modulesFound: 0,
+    ambushes: 0,
+    blackHoles: 0,
+    bestHaul: 0,
+  };
+}
+
+/** Missing logbook reads as zeroes. Does not write the player. */
+export function expeditionLogbookOf(
+  player: { expeditionLogbook?: ExpeditionLogbook } | undefined,
+): ExpeditionLogbook {
+  const raw = player?.expeditionLogbook;
+  if (!raw) return emptyExpeditionLogbook();
+  return {
+    total: logCount(raw.total),
+    resourcesFound: logCount(raw.resourcesFound),
+    shipsFound: logCount(raw.shipsFound),
+    modulesFound: logCount(raw.modulesFound),
+    ambushes: logCount(raw.ambushes),
+    blackHoles: logCount(raw.blackHoles),
+    bestHaul: logCount(raw.bestHaul),
+  };
 }
 
 /** Check deterministic black hole roll before table lookup. */
@@ -154,13 +233,14 @@ export function expeditionBlackHoleRoll(fleetId: string, at: number): boolean {
 
 /**
  * Expedition outcome table (v1 + mini + new NPC bases):
- * 0–39 resources, 40–54 ships, 55–67 nothing, 68–69 miniPlanet (2%),
- * 70–74 starshards (5%), 75–76 newPirateBase (2%), 77–77.6 newAlienBase (0.7%),
- * and 77.7–99 pirates (22.3%).
+ * 0–39 resources, 40–54 ships, 55–67 nothing (66.1–66.9 salvage module),
+ * 68–69 miniPlanet (2%), 70–74 starshards (5%), 75–76 newPirateBase (2%),
+ * 77–77.6 newAlienBase (0.7%), and 77.7–99 pirates (22.3%).
  */
 export function expeditionKindFromRoll(roll: number): ExpeditionKind {
   if (roll < EXPEDITION_RESOURCES_ROLL_MAX) return "resources";
   if (roll < EXPEDITION_SHIPS_ROLL_MAX) return "ships";
+  if (isSalvageRoll(roll)) return "salvageModule";
   if (roll < EXPEDITION_NOTHING_ROLL_MAX) return "nothing";
   if (roll < EXPEDITION_MINI_PLANET_ROLL_MAX) return "miniPlanet";
   if (roll < EXPEDITION_STARSHARDS_ROLL_MAX) return "starshards";
@@ -174,6 +254,7 @@ export function expeditionKindForShift(
   roll: number,
   shift: number,
 ): ExpeditionKind {
+  if (isSalvageRoll(roll)) return "salvageModule";
   const s = Math.max(0, Math.floor(shift));
   if (s <= 0) return expeditionKindFromRoll(roll);
   if (roll < s) return "resources";
@@ -455,6 +536,11 @@ export function resolveExpeditionArrival(
       };
       universe.expeditionReports[reportId] = report;
       fleet.reportId = reportId;
+      noteResolvedExpedition(ownerForYield, {
+        shipsDelta,
+        ambush: true,
+      });
+      if (ownerForYield) universe.players[ownerForYield.id] = ownerForYield;
       return;
     }
   }
@@ -484,7 +570,9 @@ export function resolveExpeditionArrival(
     empireRelicExpeditionFindMult(universe, fleet.ownerPlayerId);
   const amountMult = yieldMult * ally.expeditionAmount;
 
+  let ambushed = false;
   const resolveNpcAmbush = (isAlien: boolean) => {
+    ambushed = true;
     const enemyShips = scaleAmbushFleet(before, isAlien);
     const attackerResearch = effectiveCombatResearch(ownerForYield);
     const defenderResearch = isAlien
@@ -611,6 +699,25 @@ export function resolveExpeditionArrival(
     case "nothing": {
       fleet.cargo = { metal: 0, crystal: 0, deuterium: 0 };
       summary = "Empty void — instruments found nothing of value.";
+      break;
+    }
+    case "salvageModule": {
+      fleet.cargo = { metal: 0, crystal: 0, deuterium: 0 };
+      const owner = universe.players[fleet.ownerPlayerId];
+      const moduleKind =
+        hashSeed(`salvageKind:${fleet.id}:${fleet.arrivesAt}`) % 2 === 0
+          ? "mine"
+          : "shipyard";
+      if (owner) {
+        const granted = grantSalvageModule(owner, moduleKind, now);
+        const until = new Date(granted.expiresAt).toISOString().replace(/\.\d{3}Z$/, "Z");
+        summary = granted.extended
+          ? `Salvage module extended: ${granted.label} until ${until}.`
+          : `Salvage module recovered: ${granted.label} until ${until}.`;
+        universe.players[owner.id] = owner;
+      } else {
+        summary = "Salvage module signature faded before it could be installed.";
+      }
       break;
     }
     case "starshards": {
@@ -744,6 +851,13 @@ export function resolveExpeditionArrival(
     noteAchievementCount(owner, "expeditions", 1);
     noteAllianceChallenge(universe, owner.id, "expeditions", 1, now);
     noteOnboardingRecon(owner);
+    noteResolvedExpedition(owner, {
+      resources: cargoGained,
+      shipsDelta,
+      module: kind === "salvageModule",
+      ambush: ambushed,
+      blackHole: kind === "blackHole",
+    });
     universe.players[owner.id] = owner;
   }
 

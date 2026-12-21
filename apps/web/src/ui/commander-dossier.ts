@@ -1,6 +1,11 @@
 import type { HallOfFameEntry, HighscoreEntry, PlayerView } from "@starhold/game";
+import {
+  browserCommanderNotesStorage,
+  loadCommanderNote,
+} from "../commander-notes";
 import { fmt, fmtCompact, fmtCoordsLink } from "./format";
 import { escapeAttr, escapeHtml } from "./render-escape";
+import { isBlockedCommander, isFriendCommander } from "./social-client";
 
 /**
  * Public card for one commander. Hall of Fame rows have names only, so a
@@ -44,6 +49,23 @@ export function commanderNameButton(
   testId: string,
 ): string {
   return `<button type="button" class="commander-name" data-open-commander="${escapeAttr(playerId)}" data-testid="${escapeAttr(testId)}" aria-label="Commander dossier for ${escapeAttr(name)}">${escapeHtml(name)}</button>`;
+}
+
+const NOTE_PREVIEW_MAX = 28;
+
+/** Pencil plus a short preview. Empty when the note is blank. */
+export function commanderNoteMarkHtml(note: string, testId: string): string {
+  const trimmed = note.trim();
+  if (!trimmed) return "";
+  const preview =
+    trimmed.length > NOTE_PREVIEW_MAX
+      ? `${trimmed.slice(0, NOTE_PREVIEW_MAX)}…`
+      : trimmed;
+  return `<span class="commander-note-mark" data-testid="${escapeAttr(testId)}" title="${escapeAttr(trimmed)}"><span class="commander-note-icon" aria-hidden="true">✎</span><span class="commander-note-preview">${escapeHtml(preview)}</span></span>`;
+}
+
+export function commanderNoteFieldHtml(playerId: string, note: string): string {
+  return `<label class="commander-note-field">Private note<textarea maxlength="140" rows="2" data-commander-note="${escapeAttr(playerId)}" data-testid="commander-note" aria-label="Private note" title="Saved on this device. Other commanders cannot see it.">${escapeHtml(note)}</textarea></label>`;
 }
 
 let openPlayerId: string | null = null;
@@ -114,9 +136,25 @@ export function commanderDossierHtml(
           })
           .join("")}</ol>`
       : `<p data-testid="commander-dossier-fights-empty">No public Hall of Fame fights.</p>`;
+  const self = view.player?.id === row.playerId;
+  const blocked = isBlockedCommander(row.playerId);
+  const friend = isFriendCommander(row.playerId);
+  const friendAction = self
+    ? ""
+    : friend
+      ? `<button type="button" data-friend-remove="${escapeAttr(row.playerId)}" data-testid="commander-dossier-unfriend">Remove friend</button>`
+      : `<button type="button" data-friend-request-name="${escapeAttr(row.name)}" data-testid="commander-dossier-add-friend">Add friend</button>`;
+  const blockAction = self
+    ? ""
+    : `<button type="button" data-block-commander="${escapeAttr(row.playerId)}" data-blocked="${blocked ? "1" : "0"}" data-testid="commander-dossier-block">${blocked ? "Unblock mail" : "Block mail"}</button>`;
   return dossierShell(
     `${escapeHtml(row.name)}${you}`,
-    `<dl class="commander-dossier-stats">
+    `<div class="friend-actions" data-testid="commander-dossier-actions">
+      <button type="button" data-open-friends data-testid="commander-dossier-friends">Friends</button>
+      ${friendAction}
+      ${blockAction}
+    </div>
+    <dl class="commander-dossier-stats">
       <dt>Rank</dt><dd data-testid="commander-dossier-rank">#${fmt(row.rank)}</dd>
       <dt>Points</dt><dd data-testid="commander-dossier-points">${fmtCompact(row.points)}</dd>
       <dt>Level</dt><dd data-testid="commander-dossier-level">${fmt(row.level ?? 1)}</dd>
@@ -124,18 +162,54 @@ export function commanderDossierHtml(
       <dt>Home</dt><dd data-testid="commander-dossier-home">${escapeHtml(row.planetName || "world")} · ${fmtCoordsLink(row.coords)}</dd>
       <dt>Planets</dt><dd data-testid="commander-dossier-planets">${fmt(row.planetCount)}</dd>
     </dl>
+    ${commanderNoteFieldHtml(row.playerId, loadCommanderNote(browserCommanderNotesStorage(), row.playerId))}
     <h4>Hall of Fame</h4>
     ${fightHtml}`,
   );
 }
 
+function noteDraft(existing: HTMLElement | null): {
+  id: string;
+  value: string;
+  start: number;
+  end: number;
+} | null {
+  const active = existing?.querySelector<HTMLTextAreaElement>("[data-commander-note]");
+  if (!active) return null;
+  const doc = active.ownerDocument;
+  if (!doc || doc.activeElement !== active) return null;
+  const id = active.getAttribute("data-commander-note") ?? "";
+  if (!id) return null;
+  return {
+    id,
+    value: active.value,
+    start: active.selectionStart ?? active.value.length,
+    end: active.selectionEnd ?? active.value.length,
+  };
+}
+
+function restoreNoteDraft(
+  shell: ParentNode,
+  draft: { id: string; value: string; start: number; end: number },
+): void {
+  const selector = `[data-testid="commander-note"][data-commander-note="${draft.id.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"]`;
+  const again = shell.querySelector<HTMLTextAreaElement>(selector);
+  if (!again) return;
+  again.value = draft.value;
+  again.focus();
+  if (typeof again.setSelectionRange === "function") {
+    again.setSelectionRange(draft.start, draft.end);
+  }
+}
+
 export function syncCommanderDossier(root: ParentNode, view: PlayerView): void {
   const shell = root.querySelector<HTMLElement>('[data-testid="game-shell"]');
   if (!shell) return;
-  const next = commanderDossierHtml(view, openPlayerId);
   const existing = shell.querySelector<HTMLElement>(
     '[data-testid="commander-dossier"]',
   );
+  const draft = noteDraft(existing);
+  const next = commanderDossierHtml(view, openPlayerId);
   if (!next) {
     existing?.remove();
     return;
@@ -145,4 +219,5 @@ export function syncCommanderDossier(root: ParentNode, view: PlayerView): void {
     return;
   }
   existing.outerHTML = next;
+  if (draft) restoreNoteDraft(shell, draft);
 }

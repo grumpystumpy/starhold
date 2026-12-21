@@ -28,6 +28,7 @@ import { fmt, fmtCost, fmtEta } from "./format";
 import { escapeAttr, escapeHtml } from "./render-escape";
 import { blockedActionNote, costTooltip } from "./render-tooltips";
 import { applyAffordLabel, type AffordEcon } from "./affordable";
+import { iconFrame } from "./icon-frame";
 import { researchPayer } from "./research-pay";
 
 export function buildQuantityReason(opts: {
@@ -197,7 +198,7 @@ export function shipRow(
   // Unlocked Build stays enabled during client busy (same reason as Upgrade).
   return `
     <article class="item item-thumb catalog-row" data-testid="ship-${id}">
-      <img class="thumb" src="${SHIP_ART[id]}" alt="${escapeAttr(def.name)}" width="48" height="48" />
+      ${iconFrame("ship", `<img class="thumb" src="${SHIP_ART[id]}" alt="${escapeAttr(def.name)}" width="48" height="48" />`)}
       <div>
         <h3>${escapeHtml(def.name)} <span class="meta">Owned ${fmt(count)}</span> ${tip.html}</h3>
         <p>${escapeHtml(def.description)}</p>
@@ -278,7 +279,7 @@ export function defenseRow(
   });
   return `
     <article class="item item-thumb catalog-row" data-testid="defense-${id}">
-      <img class="thumb" src="${DEFENSE_ART[id]}" alt="${escapeAttr(def.name)}" width="48" height="48" />
+      ${iconFrame("defense", `<img class="thumb" src="${DEFENSE_ART[id]}" alt="${escapeAttr(def.name)}" width="48" height="48" />`)}
       <div>
         <h3>${escapeHtml(def.name)} <span class="meta">Owned ${fmt(have)}</span> ${tip.html}</h3>
         <p>${escapeHtml(def.description)}</p>
@@ -398,7 +399,7 @@ export function researchRow(
   });
   return `
     <article class="item item-thumb" data-testid="research-${id}">
-      <img class="thumb" src="${RESEARCH_ART[id]}" alt="${escapeAttr(def.name)}" width="48" height="48" />
+      ${iconFrame("research", `<img class="thumb" src="${RESEARCH_ART[id]}" alt="${escapeAttr(def.name)}" width="48" height="48" />`)}
       <div>
         <h3>${escapeHtml(def.name)} <span class="meta" data-testid="research-level-${id}">L${fmt(level)}</span> ${tip.html}</h3>
         <p>${escapeHtml(def.description)}</p>

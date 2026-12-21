@@ -58,6 +58,25 @@ export {
   queueDefenseBuild,
   naniteFactoryLevel,
 } from "./world-queues.js";
+export {
+  SALVAGE_MIN_LOSS_VALUE,
+  SALVAGE_REPAIR_BUILD_FRACTION,
+  SALVAGE_REPAIR_MIN_SECONDS,
+  SALVAGE_REPAIR_SHORTEN_CAP,
+  SALVAGE_REPAIR_SHORTEN_PER_LEVEL,
+  WRECK_FIELD_TTL_MS,
+  activeWreckField,
+  burnWreckField,
+  claimFinishedWreckRepair,
+  maybeRecordDefenderWreck,
+  planetWithoutExpiredWreck,
+  salvageRecoveryPercent,
+  salvageRecoveryShare,
+  salvageRepairSeconds,
+  salvageYardLevel,
+  startWreckRepair,
+} from "./world-salvage.js";
+export type { SalvageActionResult } from "./world-salvage.js";
 export { queueResearch } from "./world-research-queue.js";
 export {
   cancelQueueItem,
@@ -113,6 +132,10 @@ export {
   setAllianceRecruiting,
   setAllianceClass,
   setAllianceRole,
+  pinAllianceNotice,
+  editAllianceNotice,
+  deleteAllianceNotice,
+  setAllianceMemberTitle,
   donateToAlliance,
   allianceDonationBlock,
   buyAllianceResearch,
@@ -230,6 +253,29 @@ export {
   stampPlayerActivity,
 } from "./player-activity.js";
 export type { InactivityMark } from "./player-activity.js";
+export {
+  acceptFriend,
+  allianceNoticeCap,
+  blockCommanderByName,
+  cancelFriendRequest,
+  declineFriend,
+  friendsSnapshot,
+  mailBlockError,
+  removeFriend,
+  requestFriend,
+  sanitizeAllianceNotice,
+  sanitizeAllianceTitle,
+  setCommanderBlocked,
+  socialPlayerIds,
+} from "./social.js";
+export type {
+  BlockedCommanderCard,
+  FriendActivity,
+  FriendCard,
+  FriendRequestCard,
+  FriendsSnapshot,
+  SocialResult,
+} from "./social.js";
 export { HIGHSCORE_RANK_HISTORY_DAYS } from "./data/tuning.js";
 export { ensureSystemVisited } from "./world-seed.js";
 export {
@@ -262,7 +308,9 @@ export {
 } from "./planet-art.js";
 export { pruneSpyReports } from "./world-spy-prune.js";
 export {
+  emptyExpeditionLogbook,
   expeditionKindFromRoll,
+  expeditionLogbookOf,
   expeditionRoll,
   firstExpeditionCardFor,
   playerHasResolvedExpedition,
@@ -453,6 +501,8 @@ export {
   startOccupation,
 } from "./world-occupation.js";
 export { abandonColony } from "./world-abandon-colony.js";
+export { relocateColony } from "./world-relocate-colony.js";
+export type { ColonyRelocateResult } from "./world-relocate-colony.js";
 export {
   maybeDestroyMoonWithTitans,
   resolveMiniPlanetChoice,

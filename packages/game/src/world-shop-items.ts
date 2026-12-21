@@ -1,5 +1,10 @@
 import type { ActiveItemBuff } from "./types-core.js";
 import { SHOP_PRICE_MULT } from "./catalog-officers.js";
+import {
+  SALVAGE_MINE_BONUS,
+  SALVAGE_MODULE_DURATION_MS,
+  SALVAGE_SHIPYARD_BONUS,
+} from "./data/tuning.js";
 import type {
   PlayerState,
   PlanetState,
@@ -14,7 +19,9 @@ export type ShopItemCategory =
   | "buff_hull"
   | "buff_armor"
   | "buff_shield"
-  | "fleet_slots";
+  | "fleet_slots"
+  | "buff_mine"
+  | "buff_shipyard";
 
 export type ShopItemTier = "S" | "M" | "L";
 
@@ -251,6 +258,49 @@ export interface BuyShopItemParams {
 export interface BuyShopItemResult {
   ok: boolean;
   error?: string;
+}
+
+export type SalvageModuleKind = "mine" | "shipyard";
+
+export interface GrantedSalvageModule {
+  itemId: string;
+  category: "buff_mine" | "buff_shipyard";
+  bonus: number;
+  expiresAt: number;
+  extended: boolean;
+  label: string;
+}
+
+/** One timed salvage buff. A live buff of the same category is extended, not stacked. */
+export function grantSalvageModule(
+  player: PlayerState,
+  kind: SalvageModuleKind,
+  now: number,
+): GrantedSalvageModule {
+  const mine = kind === "mine";
+  const bonus = mine ? SALVAGE_MINE_BONUS : SALVAGE_SHIPYARD_BONUS;
+  const category = mine ? "buff_mine" : "buff_shipyard";
+  const itemId = mine ? "salvage_mine" : "salvage_shipyard";
+  const label = mine ? `+${bonus}% mine output` : `+${bonus}% shipyard speed`;
+  if (!player.itemBuffs) player.itemBuffs = [];
+  player.itemBuffs = player.itemBuffs.filter((buff) => buff.expiresAt > now);
+  const existing = player.itemBuffs.find((buff) => buff.category === category);
+  if (existing) {
+    existing.itemId = itemId;
+    existing.bonus = bonus;
+    existing.expiresAt = Math.max(existing.expiresAt, now) + SALVAGE_MODULE_DURATION_MS;
+    return {
+      itemId,
+      category,
+      bonus,
+      expiresAt: existing.expiresAt,
+      extended: true,
+      label,
+    };
+  }
+  const expiresAt = now + SALVAGE_MODULE_DURATION_MS;
+  player.itemBuffs.push({ itemId, category, bonus, expiresAt });
+  return { itemId, category, bonus, expiresAt, extended: false, label };
 }
 
 export function buyShopItem(

@@ -198,7 +198,8 @@ export type ExpeditionKind =
   | "miniPlanet"
   | "blackHole"
   | "newPirateBase"
-  | "newAlienBase";
+  | "newAlienBase"
+  | "salvageModule";
 
 export interface ExpeditionReport {
   id: string;
@@ -232,6 +233,20 @@ export interface DebrisField {
   crystal: number;
 }
 
+/**
+ * One wreck the Salvage Yard can rebuild. Older saves omit it.
+ * `expiresAt` is the deadline to start repair. A started job ignores it.
+ */
+export interface WreckField {
+  ships: Partial<Record<ShipId, number>>;
+  createdAt: number;
+  expiresAt: number;
+  repair?: {
+    startedAt: number;
+    completesAt: number;
+  };
+}
+
 export interface PlanetState {
   id: string;
   ownerPlayerId: string;
@@ -243,6 +258,11 @@ export interface PlanetState {
   fieldsCap?: number;
   /** Wall-clock ms when Fold Bridge may jump again (moon). */
   jumpReadyAt?: number;
+  /**
+   * Wall-clock ms when this colony may relocate again.
+   * Missing on older saves means ready. Same shape as `jumpReadyAt`.
+   */
+  colonyRelocateReadyAt?: number;
   resources: Resources;
   lastTickAt: number;
   buildings: Record<BuildingId, number>;
@@ -267,6 +287,8 @@ export interface PlanetState {
   pirateHitHistory?: number[];
   /** Wall-clock ms of the last hostile fight that resolved against this planet. Absent means never. */
   lastAttackedAt?: number;
+  /** Recoverable defender hulls. Absent when there is no wreck. */
+  wreckField?: WreckField;
 }
 
 export type AllianceRole = "founder" | "officer" | "member";
@@ -289,6 +311,25 @@ export interface AllianceMember {
   playerId: string;
   role: AllianceRole;
   joinedAt: number;
+  /**
+   * Cosmetic display label, for example "War Captain".
+   * Missing on older saves. It does not change role permissions.
+   */
+  title?: string;
+}
+
+/** One pinned alliance announcement. Missing on older saves. */
+export interface AllianceNotice {
+  id: string;
+  body: string;
+  authorPlayerId: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** Directory copy of a notice, with the author's current name. */
+export interface AllianceNoticeView extends AllianceNotice {
+  authorName: string;
 }
 
 /** One player's ask to join a request-mode alliance. Missing on older saves. */
@@ -663,6 +704,11 @@ export interface AllianceRecord {
    * Stamped on the next alliance read for the open ISO week.
    */
   weeklyChallenge?: AllianceWeeklyChallenge;
+  /**
+   * Pinned announcements. Missing on older saves — treat as none.
+   * Returned on the alliances directory for members only.
+   */
+  notices?: AllianceNotice[];
 }
 
 export interface AllianceMemberView {
@@ -671,6 +717,8 @@ export interface AllianceMemberView {
   role: AllianceRole;
   joinedAt: number;
   pointsHint: number;
+  /** Cosmetic label. Omitted when the member has none. */
+  title?: string;
 }
 
 export interface AllianceView {
@@ -750,6 +798,11 @@ export interface AllianceRecruitingEntry extends AllianceListEntry {
   recruitmentBlurb: string;
   recruiting: boolean;
   applicationNote: string;
+  /**
+   * Present only on the viewer's own alliance.
+   * Other rows omit it so war plans stay inside the alliance.
+   */
+  notices?: AllianceNoticeView[];
 }
 
 export type HighscoreCategoryId = "buildings" | "fleet" | "research" | "defense";
@@ -1021,6 +1074,11 @@ export interface PlayerState {
    */
   firstExpeditionCompleted?: boolean;
   /**
+   * Compact expedition totals. Missing on older saves.
+   * Written only when an expedition resolves. A read does not create it.
+   */
+  expeditionLogbook?: ExpeditionLogbook;
+  /**
    * Mid-game milestone guide hidden. Missing on older saves.
    * A read does not create this field.
    */
@@ -1060,6 +1118,33 @@ export interface PlayerState {
    */
   tradeAcceptDay?: string;
   tradeAcceptValue?: number;
+  /**
+   * Accepted friends. Missing on older saves.
+   * Loaded by `GET /api/friends` only. Stripped from the 30s poll.
+   */
+  friends?: FriendLink[];
+  /** Incoming friend requests. Missing on older saves. */
+  friendRequestsIn?: FriendRequest[];
+  /** Outgoing friend requests. Missing on older saves. */
+  friendRequestsOut?: FriendRequest[];
+  /**
+   * Player ids whose mail this commander refuses.
+   * Missing on older saves. Enforced in `POST /api/mail`.
+   * Stripped from the 30s poll.
+   */
+  blockedCommanders?: string[];
+}
+
+/** One accepted friend. `since` is when the request was accepted. */
+export interface FriendLink {
+  playerId: string;
+  since: number;
+}
+
+/** One pending friend request. */
+export interface FriendRequest {
+  playerId: string;
+  at: number;
 }
 
 /** UTC period keys + per-goal counters. Rolled lazily on read. */
@@ -1258,6 +1343,17 @@ export interface OnboardingView {
 export type TradeResource = "metal" | "crystal" | "deuterium";
 
 /** Escrowed player-to-player resource offer. Not a Starshard swap. */
+/** Personal expedition totals. Every field is a non-negative whole number. */
+export interface ExpeditionLogbook {
+  total: number;
+  resourcesFound: number;
+  shipsFound: number;
+  modulesFound: number;
+  ambushes: number;
+  blackHoles: number;
+  bestHaul: number;
+}
+
 export interface PlayerTradeOffer {
   id: string;
   posterPlayerId: string;
@@ -1268,6 +1364,11 @@ export interface PlayerTradeOffer {
   requestAmount: number;
   createdAt: number;
   expiresAt: number;
+  /**
+   * Supply pledge ("need request, offering offer") when `"pledge"`.
+   * Missing on older offers, which are ordinary market offers.
+   */
+  kind?: "offer" | "pledge";
 }
 
 export interface UniverseSeedCursor {

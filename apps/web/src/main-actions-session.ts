@@ -31,6 +31,7 @@ import {
   recoverAccount,
   relocateMiniFortress,
   abandonColony,
+  relocateColony,
   renamePlanet,
   requestPasswordReset,
   confirmPasswordReset,
@@ -1618,6 +1619,54 @@ export async function doAbandonColony(): Promise<void> {
         view.planet.id !== planetId &&
         !view.ownedPlanets.some((planet) => planet.id === planetId),
       successNotice: () => `${name} abandoned.`,
+    });
+  } finally {
+    session.busy = false;
+    schedulePaint();
+  }
+}
+
+export async function doRelocateColony(
+  galaxy: number,
+  system: number,
+  slot: number,
+): Promise<void> {
+  if (!session.view) return;
+  const planetId = session.view.planet.id;
+  const before = session.view.planet.coords;
+  if (session.busy) {
+    setFlash("error", "Still applying the last action — try again in a moment.");
+    schedulePaint();
+    return;
+  }
+  session.busy = true;
+  clearFlash();
+  schedulePaint();
+  try {
+    session.view = await relocateColony(
+      session.view.player.id,
+      planetId,
+      galaxy,
+      system,
+      slot,
+    );
+    const c = session.view.planet.coords;
+    session.galaxySystem = c.system;
+    syncSessionUrl({ replace: true });
+    setFlash("notice", `Colony relocated to ${c.galaxy}:${c.system}:${c.slot}.`);
+  } catch (err) {
+    await settleMutation({
+      err,
+      failureFallback: "Colony relocation failed.",
+      applied: (view) =>
+        view.planet.id === planetId &&
+        (view.planet.coords.galaxy !== before.galaxy ||
+          view.planet.coords.system !== before.system ||
+          view.planet.coords.slot !== before.slot),
+      successNotice: (view) => {
+        const c = view.planet.coords;
+        return `Colony relocated to ${c.galaxy}:${c.system}:${c.slot}.`;
+      },
     });
   } finally {
     session.busy = false;
