@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import type { CombatReport, EspionageReport, PlayerView } from "@starhold/game";
 import {
@@ -1513,6 +1514,13 @@ describe("message report categories", () => {
       assert.match(all, /data-testid="report-tab-unread-transport">1</);
       assert.match(all, /data-testid="report-tab-unread-all">1</);
       assert.match(all, /data-testid="messages-report-table"/);
+      assert.match(all, /data-label="Commander \/ Target"/);
+      assert.match(all, /data-label="Age \/ Time"/);
+      assert.match(all, /data-label="Resources \/ Loot"/);
+      assert.match(all, /data-label="Coordinates"/);
+      assert.match(all, /data-label="Quick actions"/);
+      assert.match(all, /Alpha Target/);
+      assert.match(all, /Metal delivered/);
       assert.match(all, /data-testid="inbox-filter-spy"/);
       assert.match(all, /data-testid="messages-inbox"/);
       assert.match(all, /data-testid="open-report-combat-c-late"/);
@@ -1545,6 +1553,25 @@ describe("message report categories", () => {
       setReportCategory("all");
       setReportSort("age", "desc");
     }
+  });
+
+  it("stacks the report table on a narrow screen without a horizontal scroller", () => {
+    const css = readFileSync(new URL("./styles-panels.css", import.meta.url), "utf8");
+    const wrap = css.slice(css.indexOf(".report-table-wrap {"), css.indexOf(".report-table {"));
+    assert.match(wrap, /overflow-x:\s*visible/);
+    assert.doesNotMatch(wrap, /overflow-x:\s*auto/);
+    const cells = css.slice(css.indexOf(".report-table th,\n.report-table td {"), css.indexOf(".report-table th button {"));
+    assert.match(cells, /overflow-wrap:\s*anywhere/);
+    assert.match(cells, /white-space:\s*normal/);
+    const phoneStart = css.indexOf("@media (max-width: 720px) {\n  .report-table-wrap {");
+    assert.ok(phoneStart >= 0);
+    const phone = css.slice(phoneStart, css.indexOf(".queue-list ol {"));
+    assert.match(phone, /\.report-table-wrap \{\s*overflow-x:\s*visible;/);
+    assert.match(phone, /display:\s*block/);
+    assert.match(phone, /content:\s*attr\(data-label\)/);
+    assert.doesNotMatch(phone, /overflow-x:\s*auto/);
+    assert.doesNotMatch(phone, /text-overflow:\s*ellipsis/);
+    assert.doesNotMatch(phone, /white-space:\s*nowrap/);
   });
 });
 

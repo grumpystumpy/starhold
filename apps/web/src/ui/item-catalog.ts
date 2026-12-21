@@ -114,7 +114,7 @@ export function plateFace(opts: {
   label: string;
 }): string {
   const key = `${opts.kind}:${opts.id}`;
-  return `<div class="item-plate-face" role="button" tabindex="0" data-select-item="${escapeAttr(key)}" aria-pressed="${opts.selected ? "true" : "false"}" aria-label="${escapeAttr(opts.label)}">${opts.artHtml}${opts.badgeHtml}</div>`;
+  return `<div class="item-plate-face" role="button" tabindex="0" data-select-item="${escapeAttr(key)}" aria-pressed="${opts.selected ? "true" : "false"}" aria-label="${escapeAttr(opts.label)}"><div class="item-plate-art">${opts.artHtml}</div><span class="item-tile-name" data-testid="item-tile-name-${escapeAttr(opts.kind)}-${escapeAttr(opts.id)}">${escapeHtml(opts.label)}</span>${opts.badgeHtml}</div>`;
 }
 
 export function plateDetail(kind: CatalogKind, id: string, art: string, body: string): string {

@@ -685,7 +685,7 @@ export function buildingRow(
         selected,
         label: def.name,
         artHtml: iconFrame("building", `<img class="thumb" src="${BUILDING_ART[id]}" alt="${escapeAttr(def.name)}" width="48" height="48" />`),
-        badgeHtml: `<span class="item-level-badge" data-testid="building-level-${id}">L${fmt(level)}</span>`,
+        badgeHtml: `<span class="item-level-badge">Lv ${fmt(level)}</span><span class="item-level-contract" data-testid="building-level-${id}" hidden>L${fmt(level)}</span>`,
       })}
       ${plateDetail(
         "building",
