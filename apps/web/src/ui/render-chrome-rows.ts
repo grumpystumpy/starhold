@@ -29,6 +29,19 @@ import { escapeAttr, escapeHtml } from "./render-escape";
 import { blockedActionNote, costTooltip } from "./render-tooltips";
 import { applyAffordLabel, type AffordEcon } from "./affordable";
 import { iconFrame } from "./icon-frame";
+import {
+  actionLabel,
+  costIconHtml,
+  flavorLine,
+  outputDelta,
+  plateDetail,
+  plateFace,
+  prereqList,
+  researchOutputDelta,
+  type PlateState,
+} from "./item-catalog";
+import { isItemSelected } from "./item-select";
+import { maxAffordableBuildCount } from "./max-build";
 import { researchPayer } from "./research-pay";
 
 export function buildQuantityReason(opts: {
@@ -193,23 +206,55 @@ export function shipRow(
     detail: def.description,
     requires: shipRequirementLines(def, research),
     blocked: shownReason,
+    icon: SHIP_ART[id],
   });
+  const selected = isItemSelected(`ship:${id}`);
+  const state: PlateState = locked ? "locked" : blocked ? "dimmed" : "affordable";
+  const maxN = maxAffordableBuildCount({
+    kind: "ship",
+    id,
+    have: planet.resources,
+    shipCostMult: costMult,
+  });
+  const shipReqs = [
+    { label: `Shipyard L${fmt(def.shipyardLevel)}+`, met: !locked },
+    ...RESEARCH_ORDER.flatMap((requiredId) => {
+      const requiredLevel = def.researchReq?.[requiredId];
+      if (requiredLevel == null) return [];
+      const have = research?.[requiredId] ?? 0;
+      return [{ label: `${RESEARCH[requiredId].name} L${fmt(requiredLevel)}+`, met: have >= requiredLevel }];
+    }),
+  ];
   // Locked hulls are disabled so mis-clicks cannot set busy and silence Upgrade.
   // Unlocked Build stays enabled during client busy (same reason as Upgrade).
   return `
-    <article class="item item-thumb catalog-row" data-testid="ship-${id}">
-      ${iconFrame("ship", `<img class="thumb" src="${SHIP_ART[id]}" alt="${escapeAttr(def.name)}" width="48" height="48" />`)}
-      <div>
+    <article class="item item-thumb catalog-row" data-testid="ship-${id}" data-item-key="ship:${id}" data-item-state="${state}" data-selected="${selected ? "1" : "0"}">
+      ${plateFace({
+        kind: "ship",
+        id,
+        selected,
+        label: def.name,
+        artHtml: iconFrame("ship", `<img class="thumb" src="${SHIP_ART[id]}" alt="${escapeAttr(def.name)}" width="48" height="48" />`),
+        badgeHtml: `<span class="item-level-badge">Owned ${fmt(count)}</span>`,
+      })}
+      ${plateDetail(
+        "ship",
+        id,
+        SHIP_ART[id],
+        `<div class="item-detail-copy">
         <h3>${escapeHtml(def.name)} <span class="meta">Owned ${fmt(count)}</span> ${tip.html}</h3>
         <p>${escapeHtml(def.description)}</p>
-        <div class="meta">${fmtCost(cost)} each · ${fmtEta(unitSecs)} · yard L${fmt(def.shipyardLevel)}+<span class="catalog-phone-extra"> · cargo ${fmt(def.cargo)} · atk ${fmt(def.attack)} · Shield ${fmt(def.shield)} · Armor ${fmt(def.armor)} · Hull ${fmt(def.hull)}</span></div>
-      </div>
+        <div class="meta">${costIconHtml(cost)} ${fmtCost(cost)} each · ${fmtEta(unitSecs)} · yard L${fmt(def.shipyardLevel)}+<span class="catalog-phone-extra"> · cargo ${fmt(def.cargo)} · atk ${fmt(def.attack)} · Shield ${fmt(def.shield)} · Armor ${fmt(def.armor)} · Hull ${fmt(def.hull)}</span></div>
+        ${prereqList("ship", id, shipReqs)}
+        ${flavorLine("ship", id, def.description)}
+      </div>`,
+      )}
       <div class="actions">
-        <span class="count-max">
+        <span class="count-max item-qty">
           <input type="number" min="1" max="999999" value="1" data-ship-count="${id}" data-testid="ship-count-${id}" ${locked ? "disabled" : ""} style="min-width:4rem;width:4.5rem" />
-          <button type="button" class="build-max" data-ship-max="${id}" data-testid="ship-max-${id}" data-cost-mult="${costMult}" ${blocked ? "disabled" : ""} ${blocked ? `aria-describedby="blocked-build-${id}" title="${escapeAttr(shownReason ?? "")}"` : ""}>Max</button>
+          <button type="button" class="build-max" data-ship-max="${id}" data-testid="ship-max-${id}" data-cost-mult="${costMult}" ${blocked ? "disabled" : ""} ${blocked ? `aria-describedby="blocked-build-${id}" title="${escapeAttr(shownReason ?? "")}"` : ""}>[max ${fmt(maxN)}]</button>
         </span>
-        <button type="button" data-ship="${id}" data-locked="${locked ? "1" : "0"}" data-testid="build-${id}" ${blocked ? "disabled" : ""} ${blocked ? `aria-describedby="blocked-build-${id}"` : ""} title="${tip.title}">${label}</button>
+        <button type="button" data-ship="${id}" data-locked="${locked ? "1" : "0"}" data-testid="build-${id}" ${blocked ? "disabled" : ""} ${blocked ? `aria-describedby="blocked-build-${id}"` : ""} title="${tip.title}">${actionLabel(label, "ship", id, state === "affordable")}</button>
         ${quantityNote(`blocked-build-${id}`, shownReason, locked ? lockMsg : null, queueMsg, cost, planet.resources)}
       </div>
     </article>
@@ -276,21 +321,43 @@ export function defenseRow(
       `Attack ${fmt(def.attack)} · Shield ${fmt(def.shield)} · Armor ${fmt(def.armor)} · Hull ${fmt(def.hull)}`,
     ],
     blocked: shownReason,
+    icon: DEFENSE_ART[id],
+  });
+  const selected = isItemSelected(`defense:${id}`);
+  const state: PlateState = locked ? "locked" : blocked ? "dimmed" : "affordable";
+  const maxN = maxAffordableBuildCount({
+    kind: "defense",
+    id,
+    have: planet.resources,
   });
   return `
-    <article class="item item-thumb catalog-row" data-testid="defense-${id}">
-      ${iconFrame("defense", `<img class="thumb" src="${DEFENSE_ART[id]}" alt="${escapeAttr(def.name)}" width="48" height="48" />`)}
-      <div>
+    <article class="item item-thumb catalog-row" data-testid="defense-${id}" data-item-key="defense:${id}" data-item-state="${state}" data-selected="${selected ? "1" : "0"}">
+      ${plateFace({
+        kind: "defense",
+        id,
+        selected,
+        label: def.name,
+        artHtml: iconFrame("defense", `<img class="thumb" src="${DEFENSE_ART[id]}" alt="${escapeAttr(def.name)}" width="48" height="48" />`),
+        badgeHtml: `<span class="item-level-badge">Owned ${fmt(have)}</span>`,
+      })}
+      ${plateDetail(
+        "defense",
+        id,
+        DEFENSE_ART[id],
+        `<div class="item-detail-copy">
         <h3>${escapeHtml(def.name)} <span class="meta">Owned ${fmt(have)}</span> ${tip.html}</h3>
         <p>${escapeHtml(def.description)}</p>
-        <div class="meta">${fmtCost(cost)} each · ${fmtEta(unitSecs)} · yard L${fmt(def.shipyardLevel)}+<span class="catalog-phone-extra"> · atk ${fmt(def.attack)} · Shield ${fmt(def.shield)} · Armor ${fmt(def.armor)} · Hull ${fmt(def.hull)}</span></div>
-      </div>
+        <div class="meta">${costIconHtml(cost)} ${fmtCost(cost)} each · ${fmtEta(unitSecs)} · yard L${fmt(def.shipyardLevel)}+<span class="catalog-phone-extra"> · atk ${fmt(def.attack)} · Shield ${fmt(def.shield)} · Armor ${fmt(def.armor)} · Hull ${fmt(def.hull)}</span></div>
+        ${prereqList("defense", id, [{ label: `Shipyard L${fmt(def.shipyardLevel)}+`, met: !locked }])}
+        ${flavorLine("defense", id, def.description)}
+      </div>`,
+      )}
       <div class="actions">
-        <span class="count-max">
+        <span class="count-max item-qty">
           <input type="number" min="1" max="999999" value="1" data-defense-count="${id}" data-testid="defense-count-${id}" ${locked ? "disabled" : ""} style="min-width:4rem;width:4.5rem" />
-          <button type="button" class="build-max" data-defense-max="${id}" data-testid="defense-max-${id}" data-cost-mult="1" ${blocked ? "disabled" : ""} ${blocked ? `aria-describedby="blocked-defense-${id}" title="${escapeAttr(shownReason ?? "")}"` : ""}>Max</button>
+          <button type="button" class="build-max" data-defense-max="${id}" data-testid="defense-max-${id}" data-cost-mult="1" ${blocked ? "disabled" : ""} ${blocked ? `aria-describedby="blocked-defense-${id}" title="${escapeAttr(shownReason ?? "")}"` : ""}>[max ${fmt(maxN)}]</button>
         </span>
-        <button type="button" data-defense="${id}" data-locked="${locked ? "1" : "0"}" data-testid="build-defense-${id}" ${blocked ? "disabled" : ""} ${blocked ? `aria-describedby="blocked-defense-${id}"` : ""} title="${tip.title}">${label}</button>
+        <button type="button" data-defense="${id}" data-locked="${locked ? "1" : "0"}" data-testid="build-defense-${id}" ${blocked ? "disabled" : ""} ${blocked ? `aria-describedby="blocked-defense-${id}"` : ""} title="${tip.title}">${actionLabel(label, "defense", id, state === "affordable")}</button>
         ${quantityNote(`blocked-defense-${id}`, shownReason, lockMsg, queueMsg, cost, planet.resources)}
       </div>
     </article>
@@ -396,17 +463,45 @@ export function researchRow(
       `Pays from ${payer.name}`,
     ],
     blocked: shownReason,
+    icon: RESEARCH_ART[id],
   });
+  const selected = isItemSelected(`research:${id}`);
+  const requirementLock = Boolean(blocked && /^Needs /.test(blocked));
+  const state: PlateState = requirementLock ? "locked" : blocked ? "dimmed" : "affordable";
+  const researchReqs = [
+    { label: `Research Lab L${fmt(def.labLevel)}+`, met: lab >= def.labLevel },
+    ...RESEARCH_ORDER.flatMap((requiredId) => {
+      const requiredLevel = def.requires?.[requiredId];
+      if (requiredLevel == null) return [];
+      const have = view.player.research?.[requiredId] ?? 0;
+      return [{ label: `${RESEARCH[requiredId].name} L${fmt(requiredLevel)}+`, met: have >= requiredLevel }];
+    }),
+  ];
   return `
-    <article class="item item-thumb" data-testid="research-${id}">
-      ${iconFrame("research", `<img class="thumb" src="${RESEARCH_ART[id]}" alt="${escapeAttr(def.name)}" width="48" height="48" />`)}
-      <div>
-        <h3>${escapeHtml(def.name)} <span class="meta" data-testid="research-level-${id}">L${fmt(level)}</span> ${tip.html}</h3>
+    <article class="item item-thumb" data-testid="research-${id}" data-item-key="research:${id}" data-item-state="${state}" data-selected="${selected ? "1" : "0"}">
+      ${plateFace({
+        kind: "research",
+        id,
+        selected,
+        label: def.name,
+        artHtml: iconFrame("research", `<img class="thumb" src="${RESEARCH_ART[id]}" alt="${escapeAttr(def.name)}" width="48" height="48" />`),
+        badgeHtml: `<span class="item-level-badge" data-testid="research-level-${id}">L${fmt(level)}</span>`,
+      })}
+      ${plateDetail(
+        "research",
+        id,
+        RESEARCH_ART[id],
+        `<div class="item-detail-copy">
+        <h3>${escapeHtml(def.name)} <span class="meta">L${fmt(level)}</span> ${tip.html}</h3>
         <p>${escapeHtml(def.description)}</p>
-        <div class="meta">Next: ${fmtCost(cost)} · ${fmtEta(secs)}</div>
-      </div>
+        <div class="meta">Next: ${costIconHtml(cost)} ${fmtCost(cost)} · ${fmtEta(secs)}</div>
+        ${prereqList("research", id, researchReqs)}
+        ${outputDelta("research", id, researchOutputDelta(id, level))}
+        ${flavorLine("research", id, def.description)}
+      </div>`,
+      )}
       <div class="actions">
-        <button type="button" data-research="${id}" data-locked="${blocked ? "1" : "0"}" data-testid="research-btn-${id}" ${blocked ? "disabled" : ""} ${blocked ? `aria-describedby="blocked-research-${id}"` : ""} title="${tip.title}">${label}</button>
+        <button type="button" data-research="${id}" data-locked="${blocked ? "1" : "0"}" data-testid="research-btn-${id}" ${blocked ? "disabled" : ""} ${blocked ? `aria-describedby="blocked-research-${id}"` : ""} title="${tip.title}">${actionLabel(label, "research", id, state === "affordable")}</button>
         ${blockedActionNote(`blocked-research-${id}`, shownReason)}
       </div>
     </article>
