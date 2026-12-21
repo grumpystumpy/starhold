@@ -25,6 +25,19 @@ import { iconFrame } from "./icon-frame";
 import { exactResourceLine, fmt, fmtCost, fmtEta } from "./format";
 import { escapeAttr, escapeHtml } from "./render-escape";
 import { blockedActionNote, costTooltip } from "./render-tooltips";
+import {
+  actionLabel,
+  buildingOutputDelta,
+  costIconHtml,
+  flavorLine,
+  outputDelta,
+  plateDetail,
+  plateFace,
+  prereqList,
+  type PlateState,
+  type PrereqRow,
+} from "./item-catalog";
+import { isItemSelected } from "./item-select";
 import { recoverFormHtml } from "./render-security";
 import { applyAffordLabel, type AffordEcon } from "./affordable";
 
@@ -612,6 +625,23 @@ function buildingGateLines(
   return [];
 }
 
+function buildingPrereqRows(id: BuildingId, planet: PlayerView["planet"]): PrereqRow[] {
+  const have = (buildingId: BuildingId): number => planet.buildings[buildingId] ?? 0;
+  const row = (buildingId: BuildingId, required: number): PrereqRow => ({
+    label: `${BUILDINGS[buildingId].name} L${fmt(required)}+`,
+    met: have(buildingId) >= required,
+  });
+  if (id === "sensorArray" || id === "jumpGate") return [row("lunarBase", 1)];
+  if (id === "rigFoundry") return [row("shipyard", RIG_FOUNDRY_SHIPYARD_REQ)];
+  if (id === "mantleLoom") {
+    return [row("solarPlant", MANTLE_LOOM_SOLAR_REQ), row("researchLab", MANTLE_LOOM_LAB_REQ)];
+  }
+  if (id === "chronoLathe") {
+    return [row("shipyard", CHRONO_LATHE_SHIPYARD_REQ), row("rigFoundry", CHRONO_LATHE_RIG_FOUNDRY_REQ)];
+  }
+  return [];
+}
+
 function upgradeButtonLabel(error: string | null): string {
   if (!error) return "Upgrade";
   if (isRequirementLock(error)) return "Locked";
@@ -742,22 +772,40 @@ export function buildingRow(
         : []),
     ],
     blocked: shownReason,
+    icon: BUILDING_ART[id],
   });
   const energyHtml = energyPreview
     ? ` · <span class="building-energy-preview${energyPreview.deficit ? " deficit" : ""}" data-testid="building-energy-preview-${id}">${escapeHtml(energyPreview.text)}</span>`
     : "";
   const wreckHtml = wreckFieldHtml(id, planet, speed, now);
+  const selected = isItemSelected(`building:${id}`);
+  const state: PlateState = label === "Locked" ? "locked" : blocked ? "dimmed" : "affordable";
   return `
-    <article class="item item-thumb catalog-row" data-building-id="${id}" data-testid="building-${id}">
-      ${iconFrame("building", `<img class="thumb" src="${BUILDING_ART[id]}" alt="${escapeAttr(def.name)}" width="48" height="48" />`)}
-      <div>
-        <h3>${escapeHtml(def.name)} <span class="meta" data-testid="building-level-${id}">L${fmt(level)}</span> ${tip.html}</h3>
+    <article class="item item-thumb catalog-row" data-building-id="${id}" data-testid="building-${id}" data-item-key="building:${id}" data-item-state="${state}" data-selected="${selected ? "1" : "0"}">
+      ${plateFace({
+        kind: "building",
+        id,
+        selected,
+        label: def.name,
+        artHtml: iconFrame("building", `<img class="thumb" src="${BUILDING_ART[id]}" alt="${escapeAttr(def.name)}" width="48" height="48" />`),
+        badgeHtml: `<span class="item-level-badge" data-testid="building-level-${id}">L${fmt(level)}</span>`,
+      })}
+      ${plateDetail(
+        "building",
+        id,
+        BUILDING_ART[id],
+        `<div class="item-detail-copy">
+        <h3>${escapeHtml(def.name)} <span class="meta">L${fmt(level)}</span> ${tip.html}</h3>
         <p>${escapeHtml(def.description)}</p>
-        <div class="meta">Next: ${fmtCost(cost)} · ${fmtEta(secs)}${energyHtml}${storageLine ? `<span class="catalog-phone-extra"> · ${escapeHtml(storageLine)}</span>` : ""}</div>
+        <div class="meta">Next: ${costIconHtml(cost)} ${fmtCost(cost)} · ${fmtEta(secs)}${energyHtml}${storageLine ? `<span class="catalog-phone-extra"> · ${escapeHtml(storageLine)}</span>` : ""}</div>
+        ${prereqList("building", id, buildingPrereqRows(id, planet))}
+        ${outputDelta("building", id, buildingOutputDelta(id, level, def.produces, def.energyUsePerLevel))}
+        ${flavorLine("building", id, def.description)}
         ${wreckHtml}
-      </div>
+      </div>`,
+      )}
       <div class="actions">
-        <button type="button" data-upgrade="${id}" data-building-id="${id}" data-locked="${blocked ? "1" : "0"}" data-testid="upgrade-${id}" ${blocked ? "disabled" : ""} ${blocked ? `aria-describedby="blocked-upgrade-${id}"` : ""} title="${tip.title}">${label}</button>
+        <button type="button" data-upgrade="${id}" data-building-id="${id}" data-locked="${blocked ? "1" : "0"}" data-testid="upgrade-${id}" ${blocked ? "disabled" : ""} ${blocked ? `aria-describedby="blocked-upgrade-${id}"` : ""} title="${tip.title}">${actionLabel(label, "building", id, state === "affordable")}</button>
         ${blockedActionNote(`blocked-upgrade-${id}`, shownReason)}
       </div>
     </article>

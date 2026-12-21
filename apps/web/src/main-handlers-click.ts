@@ -30,6 +30,7 @@ import {
   setPledgeDraft,
 } from "./ui/market-panel";
 import { syncBuildCountReason } from "./ui/render-chrome-rows";
+import { setSelectedItemKey } from "./ui/item-select";
 import {
   clearFlash,
   closestActionEl,
@@ -476,6 +477,13 @@ export function bindClickHandlers(): void {
 
   document.addEventListener("keydown", (ev) => {
     if (ev.key === "Enter" || ev.key === " ") {
+      const tile = ev.target instanceof Element ? ev.target.closest("[data-select-item]") : null;
+      if (tile && ev.target === tile) {
+        ev.preventDefault();
+        setSelectedItemKey(tile.getAttribute("data-select-item"));
+        schedulePaint();
+        return;
+      }
       const res = closestActionEl(ev.target, "[data-res-exact]");
       if (res && ev.target === res) {
         ev.preventDefault();
@@ -572,6 +580,20 @@ export function bindClickHandlers(): void {
 
       const target = ev.target;
       if (!(target instanceof Element)) return;
+
+      const selectTile = closestActionEl(target, "[data-select-item]");
+      if (
+        selectTile &&
+        !closestActionEl(
+          target,
+          "[data-upgrade], [data-ship], [data-defense], [data-research], [data-ship-max], [data-defense-max]",
+        )
+      ) {
+        ev.preventDefault();
+        setSelectedItemKey(selectTile.getAttribute("data-select-item"));
+        schedulePaint();
+        return;
+      }
 
       const onTip = Boolean(closestActionEl(target, "[data-tip]"));
       const exactHost = closestActionEl(target, "[data-res-exact]");
