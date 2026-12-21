@@ -1393,11 +1393,11 @@ function reportIndexHtml(view: PlayerView, busy: boolean): string {
           ${visible
             .map(
               (row) => `<tr data-testid="report-row-${escapeAttr(row.kind)}-${escapeAttr(row.id)}" data-report-category="${row.category}">
-            <td>${escapeHtml(row.target)}</td>
-            <td><time datetime="${escapeAttr(new Date(row.at).toISOString())}">${escapeHtml(fmtWhen(row.at))}</time></td>
-            <td>${escapeHtml(row.lootText)}</td>
-            <td>${row.coordsHtml}</td>
-            <td>${row.actions}</td>
+            <td data-label="Commander / Target">${escapeHtml(row.target)}</td>
+            <td data-label="Age / Time"><time datetime="${escapeAttr(new Date(row.at).toISOString())}">${escapeHtml(fmtWhen(row.at))}</time></td>
+            <td data-label="Resources / Loot">${escapeHtml(row.lootText)}</td>
+            <td data-label="Coordinates">${row.coordsHtml}</td>
+            <td data-label="Quick actions">${row.actions}</td>
           </tr>`,
             )
             .join("")}

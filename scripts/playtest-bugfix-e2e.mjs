@@ -98,6 +98,125 @@ async function noOverflow(page, label) {
   assert(!overflow, `${label} overflows horizontally`);
 }
 
+async function assertCatalogTiles(page, tag, grids) {
+  const report = await page.evaluate((ids) => {
+    const problems = [];
+    let count = 0;
+    for (const id of ids) {
+      const root = document.querySelector(`[data-testid="${id}"]`);
+      if (!root) {
+        problems.push({ grid: id, issue: "missing" });
+        continue;
+      }
+      const tiles = [...root.querySelectorAll(':scope > article:not([data-selected="1"])')];
+      if (tiles.length === 0) problems.push({ grid: id, issue: "no tiles" });
+      for (const tile of tiles) {
+        count += 1;
+        const name = tile.querySelector(".item-tile-name");
+        const face = tile.querySelector(".item-plate-face");
+        const expected = (face?.getAttribute("aria-label") ?? "").trim();
+        const label = (name?.textContent ?? "").replace(/\s+/g, " ").trim();
+        const testid = tile.getAttribute("data-testid") || tile.getAttribute("data-item-key");
+        if (!name || !label || label !== expected) {
+          problems.push({ grid: id, testid, issue: "name", label, expected });
+          continue;
+        }
+        const style = getComputedStyle(name);
+        if (
+          name.offsetHeight <= 0 ||
+          style.display === "none" ||
+          style.visibility === "hidden" ||
+          Number(style.opacity) < 0.95
+        ) {
+          problems.push({ grid: id, testid, issue: "hidden name", label });
+        }
+        if (style.webkitLineClamp && style.webkitLineClamp !== "none") {
+          problems.push({ grid: id, testid, issue: "line clamp", label });
+        }
+        if (name.scrollWidth > name.clientWidth + 1 || name.scrollHeight > name.clientHeight + 1) {
+          problems.push({
+            grid: id,
+            testid,
+            issue: "clipped",
+            label,
+            scrollWidth: name.scrollWidth,
+            clientWidth: name.clientWidth,
+            scrollHeight: name.scrollHeight,
+            clientHeight: name.clientHeight,
+          });
+        }
+        const nameBox = name.getBoundingClientRect();
+        const tileBox = tile.getBoundingClientRect();
+        if (
+          nameBox.left < tileBox.left - 1 ||
+          nameBox.top < tileBox.top - 1 ||
+          nameBox.right > tileBox.right + 1 ||
+          nameBox.bottom > tileBox.bottom + 1
+        ) {
+          problems.push({ grid: id, testid, issue: "outside", label });
+        }
+        let node = name.parentElement;
+        while (node && node !== tile) {
+          if (Number(getComputedStyle(node).opacity) < 0.95) {
+            problems.push({ grid: id, testid, issue: "dimmed name", label });
+            break;
+          }
+          node = node.parentElement;
+        }
+        const state = tile.getAttribute("data-item-state");
+        if (state === "locked" || state === "dimmed") {
+          const art = tile.querySelector(".item-plate-art .icon-frame");
+          const artStyle = art ? getComputedStyle(art) : null;
+          const faded = artStyle && (Number(artStyle.opacity) < 0.95 || artStyle.filter !== "none");
+          if (!faded) problems.push({ grid: id, testid, issue: "art not dimmed", label, state });
+        }
+      }
+    }
+    return { count, problems };
+  }, grids);
+  assert(report.problems.length === 0, `${tag} catalog tiles ${JSON.stringify(report.problems.slice(0, 8))}`);
+  assert(report.count > 0, `${tag} catalog tiles empty`);
+  console.log(`${tag} catalog tiles ${report.count} names readable`);
+}
+
+async function assertMessagesFit(page, tag) {
+  const fit = await page.evaluate(() => {
+    const wrap = document.querySelector(".report-table-wrap");
+    const problems = [];
+    if (!(wrap instanceof HTMLElement)) return { missing: true, problems };
+    if (wrap.scrollWidth > wrap.clientWidth + 1) {
+      problems.push({
+        issue: "table overflow",
+        scrollWidth: wrap.scrollWidth,
+        clientWidth: wrap.clientWidth,
+      });
+    }
+    for (const el of document.querySelectorAll(".message-title, .message-body, .report-table td")) {
+      if (!(el instanceof HTMLElement) || el.offsetHeight <= 0) continue;
+      if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 2) {
+        problems.push({
+          issue: "clipped text",
+          cls: String(el.className).slice(0, 80),
+          text: (el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 80),
+          scrollWidth: el.scrollWidth,
+          clientWidth: el.clientWidth,
+          scrollHeight: el.scrollHeight,
+          clientHeight: el.clientHeight,
+        });
+      }
+    }
+    return {
+      missing: false,
+      scrollWidth: wrap.scrollWidth,
+      clientWidth: wrap.clientWidth,
+      problems,
+    };
+  });
+  assert(!fit.missing, `${tag} report table missing`);
+  assert(fit.problems.length === 0, `${tag} messages ${JSON.stringify(fit.problems.slice(0, 8))}`);
+  console.log(`${tag} messages table ${fit.scrollWidth}<=${fit.clientWidth}`);
+}
+
 async function logResearchWaitFailure(page, tag, error) {
   let diagnostics;
   try {
@@ -205,6 +324,7 @@ async function runViewport(browser, viewport, ids) {
     await solar.click({ force: true });
     await page.waitForTimeout(300);
     assert(upgradePosts === 0, `${tag} disabled upgrade still posted`);
+    await assertCatalogTiles(page, tag, ["building-tile-grid", "facility-tile-grid"]);
     // Square tiles keep the description in the shared detail panel (clipped
     // until the plate is selected) and in the cost tooltip.
     const mantleRow = page.locator('[data-testid="building-mantleLoom"]');
@@ -284,6 +404,12 @@ async function runViewport(browser, viewport, ids) {
       await logResearchWaitFailure(page, tag, error);
       throw error;
     }
+    await assertCatalogTiles(page, tag, [
+      "research-tile-grid-basic",
+      "research-tile-grid-drives",
+      "research-tile-grid-advanced",
+      "research-tile-grid-combat",
+    ]);
     const shield = page.locator('[data-testid="research-btn-shieldingTech"]');
     assert(await shield.isDisabled(), `${tag} shielding research enabled`);
     assert(
@@ -365,6 +491,20 @@ async function runViewport(browser, viewport, ids) {
     }
     await noOverflow(page, `${tag} research`);
 
+    const catalogPlayer = ids.solar.player.id;
+    await page.goto(`${WEB}/shipyard?playerId=${encodeURIComponent(catalogPlayer)}`, {
+      waitUntil: "domcontentloaded",
+    });
+    await page.waitForSelector('[data-testid="ship-tile-grid"]');
+    await assertCatalogTiles(page, tag, ["ship-tile-grid"]);
+    await noOverflow(page, `${tag} shipyard`);
+    await page.goto(`${WEB}/defenses?playerId=${encodeURIComponent(catalogPlayer)}`, {
+      waitUntil: "domcontentloaded",
+    });
+    await page.waitForSelector('[data-testid="defense-tile-grid"]');
+    await assertCatalogTiles(page, tag, ["defense-tile-grid"]);
+    await noOverflow(page, `${tag} defenses`);
+
     const fleetUrl = `${WEB}/fleet?playerId=${encodeURIComponent(ids.spy.player.id)}`;
     await page.goto(fleetUrl, { waitUntil: "domcontentloaded" });
     await fleetToStep2(page, { probe: 1 });
@@ -405,6 +545,8 @@ async function runViewport(browser, viewport, ids) {
     const messagesUrl = `${WEB}/messages?playerId=${encodeURIComponent(ids.spy.player.id)}`;
     await page.goto(messagesUrl, { waitUntil: "domcontentloaded" });
     await page.waitForSelector('[data-testid^="spy-detail-"]');
+    await page.waitForSelector('[data-testid="messages-report-table"]');
+    await assertMessagesFit(page, tag);
     const summary = await page.locator('[data-testid="messages-summary"]').innerText();
     const combatCount = Number(summary.match(/(\d+) combat/)?.[1] ?? "0");
     const spyCount = Number(summary.match(/(\d+) spy/)?.[1] ?? "0");

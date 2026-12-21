@@ -1,5 +1,6 @@
 import "../test-dom";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { RESEARCH_ORDER, type PlayerView } from "@starhold/game";
 import { buildingRow } from "./render-chrome-join";
@@ -86,7 +87,13 @@ describe("catalog tiles", () => {
     assert.match(mine, /data-item-state="affordable"/);
     assert.match(mine, /class="item item-thumb catalog-row"/);
     assert.match(mine, /data-testid="item-plus-building-metalMine"/);
-    assert.match(mine, /data-testid="building-level-metalMine"/);
+    assert.match(mine, /data-testid="item-tile-name-building-metalMine">Ore Mine</);
+    assert.match(mine, /class="item-level-badge">Lv 0</);
+    assert.match(mine, /data-testid="building-level-metalMine"[^>]*>L0</);
+    assert.ok(
+      mine.indexOf('data-testid="item-tile-name-building-metalMine"') <
+        mine.indexOf('data-testid="item-detail-building-metalMine"'),
+    );
     assert.match(mine, /src="\/assets\/buildings\/metal-mine\.webp"/);
 
     const poor = buildingRow(
@@ -103,6 +110,8 @@ describe("catalog tiles", () => {
     const locked = shipRow("cruiser", planet({ buildings: { shipyard: 1 } }), false);
     assert.match(locked, /data-item-state="locked"/);
     assert.doesNotMatch(locked, /data-testid="item-plus-ship-cruiser"/);
+    assert.match(locked, /data-testid="item-tile-name-ship-cruiser">Guided-Missile Cruiser</);
+    assert.match(locked, /class="item-level-badge" aria-label="Owned 0">0</);
   });
 
   it("opens the selected tile with inline output, energy, and prerequisites", () => {
@@ -152,6 +161,8 @@ describe("catalog tiles", () => {
     assert.match(hull, /data-testid="item-prereqs-ship-scout"/);
     const gun = defenseRow("laserBattery", planet(), false);
     assert.match(gun, /data-testid="item-detail-defense-laserBattery"/);
+    assert.match(gun, /data-testid="item-tile-name-defense-laserBattery">Light Laser Turret</);
+    assert.match(gun, /class="item-level-badge" aria-label="Owned 4">4</);
     assert.match(gun, /\[max /);
     setSelectedItemKey(null);
   });
@@ -176,7 +187,37 @@ describe("catalog tiles", () => {
     assert.match(combat, />Combat</);
     assert.match(combat, /data-testid="research-weaponsTech"/);
     assert.match(page, /data-testid="research-btn-energyTech"/);
+    assert.match(page, /data-testid="item-tile-name-research-energyTech">Power Discipline</);
+    assert.match(page, /data-testid="research-level-energyTech"[^>]*>L0</);
     assert.match(page, /data-testid="research-tree-map"/);
+  });
+
+  it("keeps unselected tile names readable and dims only the art", () => {
+    const css = readFileSync(new URL("./styles.css", import.meta.url), "utf8");
+    const grid = css.slice(css.indexOf(".item-grid {"), css.indexOf(".item-grid > article {"));
+    assert.match(grid, /minmax\(9rem,\s*1fr\)/);
+    assert.doesNotMatch(grid, /minmax\(5\.75rem/);
+    const unselected = css.slice(
+      css.indexOf('.item-grid > article:not([data-selected="1"]) {'),
+      css.indexOf(".item-grid > article[data-item-state=\"locked\"]"),
+    );
+    assert.match(unselected, /aspect-ratio:\s*auto/);
+    assert.doesNotMatch(unselected, /aspect-ratio:\s*1/);
+    const name = css.slice(css.indexOf("\n.item-tile-name {"), css.indexOf("\n.item-level-badge {"));
+    assert.match(name, /color:\s*var\(--text\)/);
+    assert.match(name, /overflow-wrap:\s*anywhere/);
+    assert.match(name, /white-space:\s*normal/);
+    assert.doesNotMatch(name, /text-overflow:\s*ellipsis/);
+    assert.doesNotMatch(name, /-webkit-line-clamp/);
+    assert.doesNotMatch(name, /display:\s*none/);
+    const dim = css.slice(
+      css.indexOf('.item-grid > article[data-item-state="locked"] .item-plate-art .icon-frame'),
+      css.indexOf('.item-grid > article[data-item-state="locked"] .item-tile-name'),
+    );
+    assert.match(dim, /\.icon-frame/);
+    assert.match(dim, /opacity:\s*0\.62/);
+    assert.doesNotMatch(dim, /\.item-tile-name/);
+    assert.doesNotMatch(dim, /\.item-plate-face\s*\{/);
   });
 
   it("renders the Overview planet horizon banner", () => {

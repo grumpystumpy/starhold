@@ -235,7 +235,7 @@ export function shipRow(
         selected,
         label: def.name,
         artHtml: iconFrame("ship", `<img class="thumb" src="${SHIP_ART[id]}" alt="${escapeAttr(def.name)}" width="48" height="48" />`),
-        badgeHtml: `<span class="item-level-badge">Owned ${fmt(count)}</span>`,
+        badgeHtml: `<span class="item-level-badge" aria-label="Owned ${escapeAttr(fmt(count))}">${fmt(count)}</span>`,
       })}
       ${plateDetail(
         "ship",
@@ -338,7 +338,7 @@ export function defenseRow(
         selected,
         label: def.name,
         artHtml: iconFrame("defense", `<img class="thumb" src="${DEFENSE_ART[id]}" alt="${escapeAttr(def.name)}" width="48" height="48" />`),
-        badgeHtml: `<span class="item-level-badge">Owned ${fmt(have)}</span>`,
+        badgeHtml: `<span class="item-level-badge" aria-label="Owned ${escapeAttr(fmt(have))}">${fmt(have)}</span>`,
       })}
       ${plateDetail(
         "defense",
@@ -485,7 +485,7 @@ export function researchRow(
         selected,
         label: def.name,
         artHtml: iconFrame("research", `<img class="thumb" src="${RESEARCH_ART[id]}" alt="${escapeAttr(def.name)}" width="48" height="48" />`),
-        badgeHtml: `<span class="item-level-badge" data-testid="research-level-${id}">L${fmt(level)}</span>`,
+        badgeHtml: `<span class="item-level-badge">Lv ${fmt(level)}</span><span class="item-level-contract" data-testid="research-level-${id}" hidden>L${fmt(level)}</span>`,
       })}
       ${plateDetail(
         "research",
