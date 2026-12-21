@@ -345,7 +345,7 @@ export function createApp(): Hono {
     });
   });
 
-  // Public join-page teaser. One cached board row. No rescore, no player scan.
+  // Public cached board slice. One highscore row. The join page does not call this.
   app.get("/api/lobby", async (c) => {
     const db = currentScope()?.db;
     if (!db) return c.json({ commanders: 0, top: [] });
