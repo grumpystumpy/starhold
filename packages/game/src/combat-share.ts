@@ -17,6 +17,7 @@ import type {
 } from "./types.js";
 import { noteMajorBattle } from "./galaxy-news.js";
 import { recordPvpRivals } from "./rivals.js";
+import { noteUniverseMilestone } from "./universe-milestones.js";
 import { noteAchievementCount } from "./world-achievements.js";
 import { scoreActiveWarCombat } from "./world-alliance-war.js";
 
@@ -216,6 +217,22 @@ export function recordCombatReport(
     })),
   );
   recordPvpRivals(universe, report, attackers);
+  // In-flight NPC raids resolve on a player poll. Counting them here would
+  // rewrite the world document on every read. The NPC job (skipNpcRaids off)
+  // still counts the raids it resolves.
+  const pageLoadNpcRaid =
+    universe.skipNpcRaids === true &&
+    (report.attackerPlayerId === "npc_pirates" ||
+      report.attackerPlayerId === "npc_aliens");
+  if (!pageLoadNpcRaid) {
+    noteUniverseMilestone(universe, "battlesFought", 1);
+    noteUniverseMilestone(
+      universe,
+      "shipsDestroyed",
+      hullsLost(report.attackerBefore, report.attackerAfter) +
+        hullsLost(report.defenderBefore, report.defenderAfter),
+    );
+  }
   noteMajorBattle(
     universe,
     report,
