@@ -4,6 +4,12 @@ This file covers the alliance and highscore surfaces touched by B7-31. The rest 
 
 ## Overview
 
+The Overview top card opens with a planet-horizon banner (`data-testid="planet-horizon"` in `apps/web/src/ui/render-pages.ts`). The wide background is that body's existing original `/planet-art/` image (`view.planetArt`). A glass overlay (`data-testid="planet-horizon-glass"`) holds the planet name, coordinates, diameter (`data-testid="planet-diameter"`, the field cap used as the body's diameter), fields used, biome (`data-testid="planet-biome"`, from the slot temperature), temperature, and the rename, abandon, and relocate actions already on the card. It is client-only. No save field and no extra `/api/state` read.
+
+Buildings, Research, Shipyard, and Defense render as square art tiles (`item-grid`, `item-plate`) that reuse each item's plate from `apps/web/src/ui/assets.ts` on the tile, the detail hero, and the cost tooltip. A bottom badge shows the level or owned count. An affordable tile shows a green `+` (`data-testid="item-plus-<kind>-<id>"`). The open tile has `data-selected="1"`. Locked tiles use `data-item-state="locked"` and unaffordable tiles use `data-item-state="dimmed"`. Choosing a tile (`data-select-item`, remembered in `apps/web/src/ui/item-select.ts` across a poll repaint) opens one inline detail panel (`data-testid="item-detail-<kind>-<id>"`) with the hero, duration, next-level output or energy delta (`data-testid="item-delta-<kind>-<id>"`), met and unmet prerequisites (`data-testid="item-prereqs-<kind>-<id>"`), resource costs with icons, a quantity box and `[max N]` for ships and defenses, and the existing Build, Upgrade, or Research button. Italic flavor text sits on `data-testid="item-flavor-<kind>-<id>"`. Build panels do not sell anything. The choice is not stored on the save.
+
+Research tiles sit under Basic, Drives, Advanced, and Combat (`data-testid="research-group-basic"`, `research-group-drives`, `research-group-advanced`, `research-group-combat`). The prerequisite tree and the research buttons stay. Rift Siphon, Data Archive, Anomaly Lab, Fleet Command Post, and Salvage Yard use their own original SVG plates.
+
 The Overview page shows a read-only empire overview table for commanders with multiple owned bodies. It lists each body's stocks, storage fill percent, energy factor, mine levels, docked ship total, and build/ship/defense queue heads with time left (using the existing eta ticker). The empire research queue is shown in the header or on the paying body. Idle colonies (empty build queue) show an "Idle" marker. Tapping a row selects that colony via the existing data-select-planet path. Single-body empires omit the table. Derived storage, energy, mines, and ship counts are computed on already-loaded planets with no extra D1 reads. No save fields or production formulas change.
 
 ## Alliances
@@ -110,7 +116,9 @@ Hall of Fame and Hall of Shame render on that same page (`data-testid="hall-of-f
 
 ## Join lobby
 
-Before sign-in, the join screen can show a public teaser (`data-testid="lobby-teaser"` in `apps/web/src/ui/render-chrome-join.ts`). `GET /api/lobby` reads only the cached `save_highscores` id `board` row (`readPublicLobby` in `apps/server/src/row-store.ts`). It does not rescore, load players, read `save_world`, or add fields to the 30s `/api/state` poll. The body is `{ commanders, top }` with at most five `{ rank, name, points }` rows, and a 200 response sets `Cache-Control: public, max-age=60`. Names that start with `zz` (any case) are left off this teaser by `isHiddenFromPublicLobby`. The read still scans the whole cached list so later rows fill those five slots, displayed ranks are renumbered `1..n` with no gaps, and `commanders` counts only rows that are not hidden. Nothing is deleted or rewritten: the in-game boards, the cached row, and every player stay as stored. Names are escaped in `lobbyTeaserHtml`. A failed response, or a board with no commanders, leaves the join screen as it is today. Local memory mode has no board row and returns that empty teaser. The seasonal mothership is not on that board row. A `save_world` read would parse the world document, so the teaser omits up or down. This entry is in `docs/FEATURE_MAP.md`.
+The join screen (`joinScreenHtml` / `renderJoin` in `apps/web/src/ui/render-chrome-join.ts`) does not show a public commander count or player/score list. It does not render `lobby-teaser`, `lobby-top`, `lobby-commander`, or `lobby-commander-count`, and it does not call `GET /api/lobby` on page load. The in-game Highscores page is unchanged.
+
+`GET /api/lobby` remains on the server (`readPublicLobby` in `apps/server/src/row-store.ts`) for callers that already use it. It still reads only the cached `save_highscores` id `board` row. It does not rescore, load players, read `save_world`, or add fields to the 30s `/api/state` poll. The body is `{ commanders, top }` with at most five `{ rank, name, points }` rows, and a 200 response sets `Cache-Control: public, max-age=60`. Names that start with `zz` (any case) are left off by `isHiddenFromPublicLobby`. The read still scans the whole cached list so later rows fill those five slots, displayed ranks are renumbered `1..n` with no gaps, and `commanders` counts only rows that are not hidden. Nothing is deleted or rewritten: the in-game boards, the cached row, and every player stay as stored. The seasonal mothership is not on that board row. A `save_world` read would parse the world document, so this route omits up or down. No page in the client calls it. This entry is in `docs/FEATURE_MAP.md`.
 
 Tapping a commander name on the Commanders tab or a Galaxy row opens a public dossier (`data-testid="commander-dossier"` in `apps/web/src/ui/commander-dossier.ts`). It is built in the client from that `HighscoreEntry`, matched by `playerId`, and from `hallOfFame` already on the view. Fame rows have no player id, so a fight is listed only when this commander's name is the only one on the board and it matches the attacker or defender. A shared name hides fights instead of guessing. The card shows rank, points, level, alliance tag, home coordinates, planet count, and the public battle-report link. Names are escaped. Esc or a tap on the backdrop closes it. It does not read another commander's resources, fleets, or buildings, and it adds nothing to the 30s `/api/state` poll.
 
@@ -160,6 +168,8 @@ Colony founding never writes a row. Headlines do not include coordinates, so a c
 - A pending request is kept when the alliance switches back to open. It is not auto-accepted. Approve still works. Switching to open still clears invites only.
 
 ## Messages
+
+Battle, spy, and expedition report windows (`.report-subwindow` in `apps/web/src/ui/render-messages.ts`) open anchored near the top of the viewport. `.report-subwindow-backdrop` uses `align-items: flex-start`, top padding, and `overflow-y: auto`. The panel keeps its own scroll and its max height stays inside that padding, including at 390px. The commander dossier in `apps/web/src/ui/commander-dossier.ts` uses the same backdrop and the same top alignment. The close button stays in the header.
 
 Spy reports show Attack, Spy again, and View in Galaxy on the inbox row and in the report window (`data-testid="spy-actions-<id>"` in `apps/web/src/ui/render-messages.ts`). Attack (`data-spy-attack`) calls `doGalaxyFleetPreset(coords, "raid")` and only prefills the fleet page. It is hidden when those coordinates belong to one of the commander's own bodies, and otherwise follows the galaxy Attack button (shown for a foreign slot, disabled while the client is busy). Spy again (`data-spy-again`, `doSpyAgain` in `apps/web/src/main-actions-fleet.ts`) prefills `GALAXY_SPY_PROBES` limited to the probes in orbit and does not launch. With no probe it flashes "No Spy Satellites in orbit." and stays put. View in Galaxy is the existing `fmtCoordsLink` (`data-galaxy-coords`). A moon and a planet in the same slot share coordinates, so these actions cannot tell them apart. Combat reports, the compare panel, the share-with-alliance button, and the public share page are unchanged. The galaxy Spy button still sends at once.
 
@@ -707,6 +717,37 @@ The move is refused when the target slot is invalid or occupied, the colony is a
 
 Overview shows `data-testid="colony-relocate"` only on a non-home planet. Submit is `data-testid="colony-relocate-submit"`. The route is not called on a page load and adds nothing to the 30s poll except the optional stamp already on the planet. Tests: `packages/game/src/colonies-pack.test.ts`.
 
+## Expedition ambush scaling and fleet-point finds
+
+`scaleAmbushFleet` in `packages/game/src/world-expedition.ts` mirrors every hull the expedition sent (`SHIP_ORDER` where the sent count is greater than 0). A deterministic difficulty unit from `fleet.id` and `fleet.arrivesAt` (`ambushDifficultyUnit`) picks the fight. Pirates field 50%–90% of each sent hull, aliens 75%–90%, both hard-capped at 95%, and a sent hull is never rounded below 1. Pirate weapons, armour, and shielding are 1 or 2 levels under the player's effective combat tech. Aliens are 2 or 3 levels over. Levels floor at 0. The same fleet id and arrival time always produce the same fleet and the same tech. This path is the expedition ambush only. Pirate and alien base raids keep their own tech offsets.
+
+A resource find uses `shipStockPoints` of the sent fleet (`(metal + crystal + deuterium) * count / 1000`). The roll lands on one resource, between that tier's min and max, and is then capped by `fleetCargoCapacity(ships)`. Class, relic, and alliance yield still multiply the find, and the result is capped again so the hold cannot be overloaded.
+
+| Tier | Fleet points | Find | Milestones |
+| --- | --- | --- | --- |
+| 1 | 1–50,000 | 1,000,000–2,000,000 | no |
+| 2 | 50,001–250,000 | 2,000,000–5,000,000 | no |
+| 3 | 250,001–1,000,000 | 5,000,000–12,500,000 | no |
+| 4 | 1,000,001–5,000,000 | 12,500,000–30,000,000 | no |
+| 5 | 5,000,001–25,000,000 | 30,000,000–75,000,000 | no |
+| 6 | 25,000,001–75,000,000 | 75,000,000–150,000,000 | yes |
+| 7 | 75,000,001–200,000,000 | 150,000,000–300,000,000 | yes |
+| 8 | 200,000,001–500,000,000 | 300,000,000–600,000,000 | yes |
+| 9 | 500,000,001–1,500,000,000 | 600,000,000–1,100,000,000 | yes |
+| 10 | 1,500,000,001+ | 1,100,000,000–2,000,000,000 | yes |
+
+Tiers 6–10 gain +1% per unlocked step across five tracks (`1 + 0.01 * totalSteps`). A step unlocks at `base`, then again each time the track grows by 60% (`round(base * 1.6^(step - 1))`). One step on every track is +5%. Dropping below a threshold removes those steps on the next find.
+
+| Track | Base | Where it lives |
+| --- | --- | --- |
+| Total universe points | 5,000,000 | Live sum of `empirePoints` for players already loaded. Not stored. No extra D1 read on `/api/state`. |
+| Ships destroyed | 50,000 | `recordCombatReport` hull losses, both sides, defenses excluded. A pirate or alien raid that resolves on a player poll (`skipNpcRaids`) does not count, so that poll does not rewrite the world document. The NPC job counts the raids it resolves. |
+| Battles fought | 1,000 | One per counted `recordCombatReport`, with the same page-load NPC-raid exception |
+| Expeditions completed | 2,500 | One per resolved expedition, including an empty find |
+| Enemy mini-planets destroyed | 10, 16, 26, 41, … | `destroyMiniPlanet` only when the destroyer is a different player from the owner |
+
+The four counters are optional `universe.milestones`. A missing object reads as zeros. `ensureUniverseShape` does not create it, and `migrateOrResetUniverse` does not reset a save that omits it. Abandoning a colony and destroying your own mini planet do not increment the enemy-mini counter. Tests: `packages/game/src/expedition-scaling.test.ts`.
+
 ## Expedition salvage modules and logbook
 
 A rare expedition outcome, `salvageModule`, is the fractional band 66.1–66.9. Integer 66 and 67 stay `nothing`, so the published bands are unchanged. About 0.9% of rolls land in the band. The find grants one timed `player.itemBuffs` row for 24 hours: `buff_mine` (+10% mine output) or `buff_shipyard` (+15% shipyard speed). A live buff of the same category is extended instead of stacked. The report summary names the bonus and the UTC expiry. Mine output uses the existing `playerBoosts` path. Shipyard speed divides ship build time in `queueShipBuild` and on the shipyard rows.
@@ -720,3 +761,13 @@ The Goals page shows `data-testid="expedition-logbook"` (`logbook-total`, `logbo
 The Shop Market tab (`shopTab=market`) can post a supply pledge as well as a trade offer. A pledge is an offer with optional `kind: "pledge"`: the poster escrows the offered resource and asks for the needed resource. Missing `kind` remains an ordinary offer. Fill uses the existing `POST /api/market/offers/accept` transfer (fee, storage, newbie, and daily cap included). Cancel refunds the escrow. Pledges count toward the same 3-per-commander and 100-book caps. The book is still loaded only while the Market tab is open.
 
 `POST /api/market/offers` accepts optional `kind: "pledge"`. The form is `data-testid="market-pledge-form"`, the button `data-testid="market-pledge-post"`, and a pledge row's fill button is `data-testid="market-fill-<id>"`. Older saves omit `kind` and still load.
+
+## Overview queues, nav shortcuts, galaxy scan, message reports
+
+Overview always shows four queue cards (`data-testid="queues-overview"` in `apps/web/src/ui/render-queues.ts`). An empty Buildings, Research, Shipyard, or Defenses card states that the queue is idle and links to that page (`queue-empty-buildings-link`, `queue-empty-research-link`, `queue-empty-shipyard-link`, `queue-empty-defenses-link`) through the existing `data-nav` path. A queue that is running keeps its countdown, cancel, and reorder controls inside `queue-card-<id>`.
+
+The left nav and the phone More sheet add one shortcut beside Fleet, Research, and Buildings (`nav-shortcut-fleet-movement`, `nav-shortcut-tech-tree`, `nav-shortcut-resource-energy`, and the same ids with a `phone-more-shortcut-` or `phone-shortcut-` prefix). Each button has an `aria-label` and a `title`. Fleet movement opens `#fleet-movement` on the Fleet page. Tech tree opens `#research-tree`. Resource and energy settings opens `#resource-energy-settings` on Buildings, which lists the colony's hourly output, vaults, and energy from the view already loaded. The phone bar keeps Overview, Fleet, Galaxy, Messages, and More. Fleet's shortcut sits inside that Fleet cell and does not add a sixth bar item.
+
+The galaxy list is `galaxy-system-table` (`data-testid="galaxy-slots"`). Each row keeps its planet thumbnail, commander, alliance tag, moon, debris, and activity marks, plus icon buttons for Spy, Message, and Attack on a foreign colony and Recycle where the slot has metal or crystal debris (`galaxy-quick-spy-<slot>`, `galaxy-quick-message-<slot>`, `galaxy-quick-attack-<slot>`, `galaxy-quick-recycle-<slot>`). Those icons call the same galaxy actions as the action sheet. Slot 16 is `data-testid="galaxy-slot-16"` directly under the fifteen slots, with the existing deep-space line (`galaxy-deep-space`) and Launch expedition (`galaxy-launch-expedition`), which prefills the expedition preset and does not launch by itself. `galaxy-flight-summary` shows used fleet slots, expedition slots, Spy Satellites, Recovery Vessels, and the colonized count from the loaded view. Nothing new is stored or polled.
+
+Messages keeps Inbox, Mail, Rivals, Friends, and the All / Combat / Spy / Alerts filters, including delete and the report window. The inbox adds category tabs Espionage, Combat, Expeditions, Transport/Other, and All (`report-tab-<id>`) with an unread badge when that category has unread rows (`report-tab-unread-<id>`). `messages-report-table` sorts by Commander / Target, Age / Time, Resources / Loot, and Coordinates (`report-sort-target`, `report-sort-age`, `report-sort-loot`, `report-sort-coords`). Quick actions open the existing report, and espionage rows reuse Attack and Message. The inbox detail list under the table still holds share cards, compare, and replay. This is client state only.

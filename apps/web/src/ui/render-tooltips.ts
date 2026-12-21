@@ -16,6 +16,8 @@ export type InfoTooltipOpts = {
   requires?: string[];
   blocked?: string | null;
   testId?: string;
+  /** Same plate as the catalog tile and the detail hero. */
+  icon?: string;
 };
 
 /** General hover/tap tooltip bubble (CSS hover + focus-within + aria-expanded). */
@@ -42,11 +44,15 @@ export function infoTooltip(opts: InfoTooltipOpts): {
     ? `<div class="tip-blocked">${escapeHtml(opts.blocked)}</div>`
     : "";
   const testId = opts.testId ?? "info-tip";
+  const iconHtml = opts.icon
+    ? `<img class="tip-icon" src="${escapeAttr(opts.icon)}" alt="" width="28" height="28" />`
+    : "";
 
   const html = `
     <span class="has-tip" tabindex="0" role="button" aria-expanded="false" aria-label="More info: ${escapeAttr(opts.title)}" data-tip data-testid="${escapeAttr(testId)}">
       <span class="tip-trigger" aria-hidden="true">?</span>
       <span class="tip-bubble" role="tooltip">
+        ${iconHtml}
         <strong>${escapeHtml(opts.title)}</strong>
         ${bodyHtml}
         ${reqHtml}
@@ -66,6 +72,7 @@ export function costTooltip(opts: {
   blocked?: string | null;
   /** Function / what this unlocks or does. */
   detail?: string;
+  icon?: string;
 }): { title: string; html: string } {
   const lines: string[] = [];
   if (opts.detail) lines.push(opts.detail);
@@ -79,6 +86,7 @@ export function costTooltip(opts: {
     requires: opts.requires,
     blocked: opts.blocked,
     testId: "cost-tip",
+    icon: opts.icon,
   });
 }
 

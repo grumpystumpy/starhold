@@ -155,3 +155,48 @@ export function resolveNavPage(
   if (isNavPage(value)) return value;
   return LEGACY_PAGE_ALIASES[value] ?? null;
 }
+
+/** Secondary jump beside a primary nav row. Anchors are ids on that page. */
+export type NavShortcutId = "fleet-movement" | "tech-tree" | "resource-energy";
+
+export type NavShortcut = {
+  id: NavShortcutId;
+  page: NavPage;
+  anchor: string;
+  label: string;
+  title: string;
+};
+
+export const NAV_SHORTCUTS: readonly NavShortcut[] = [
+  {
+    id: "fleet-movement",
+    page: "fleet",
+    anchor: "fleet-movement",
+    label: "Move",
+    title: "Fleet movement",
+  },
+  {
+    id: "tech-tree",
+    page: "research",
+    anchor: "research-tree",
+    label: "Tree",
+    title: "Tech tree",
+  },
+  {
+    id: "resource-energy",
+    page: "buildings",
+    anchor: "resource-energy-settings",
+    label: "Energy",
+    title: "Resource and energy settings",
+  },
+];
+
+const NAV_SHORTCUT_ANCHORS = new Set(NAV_SHORTCUTS.map((row) => row.anchor));
+
+export function navShortcutFor(page: NavPage): NavShortcut | null {
+  return NAV_SHORTCUTS.find((row) => row.page === page) ?? null;
+}
+
+export function isNavShortcutAnchor(value: string | null | undefined): value is string {
+  return typeof value === "string" && NAV_SHORTCUT_ANCHORS.has(value);
+}

@@ -189,7 +189,7 @@ export function researchTreeMapHtml(view: PlayerView, busy: boolean): string {
   }).join("");
 
   return `
-    <div class="research-tree-wrap" data-testid="research-tree-map">
+    <div class="research-tree-wrap" id="research-tree" data-testid="research-tree-map">
       <div class="tree-header">
         <h3 class="subhead">Technology Prerequisite Tree</h3>
         <p class="hint">Empire-wide research tree map. Tap an available node to research or inspect requirements.</p>

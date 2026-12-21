@@ -576,7 +576,9 @@ describe("alliance classes", () => {
         phase: "outbound",
         reportId: null,
       };
-      fleet.ships.scout = 1;
+      // Tier 1 pays at least 1,000,000, so the hold has to fit the find
+      // and the Explorer +5% or both runs sit on the cargo cap.
+      fleet.ships.fastCargo = 146;
       uni.fleets[fleet.id] = fleet;
       resolveExpeditionArrival(uni, fleet, rollFleet.at);
       return Object.values(uni.expeditionReports ?? {})[0]!;

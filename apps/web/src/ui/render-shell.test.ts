@@ -635,3 +635,35 @@ describe("exact resource amounts", () => {
     assert.match(enriched, /data-res-exact="metal"/);
   });
 });
+
+describe("nav shortcuts", () => {
+  it("places labeled shortcut buttons beside Fleet, Research, and Buildings", () => {
+    const now = 100_000_000;
+    const universe = createUniverse("Shortcuts", 1, 1, { lazySeed: true });
+    const { player, planet } = joinUniverse(universe, "Pilot", now);
+    const view = playerView(universe, player.id, now);
+    const html = shellHtml(view, { error: null, notice: null, busy: false }, "overview", "<div>Main</div>");
+    const query = { playerId: player.id, planetId: planet.id };
+    const fleetHref = `${hrefForPage("fleet", query)}#fleet-movement`.replaceAll("&", "&amp;");
+    const treeHref = `${hrefForPage("research", query)}#research-tree`.replaceAll("&", "&amp;");
+    const energyHref = `${hrefForPage("buildings", query)}#resource-energy-settings`.replaceAll("&", "&amp;");
+    assert.match(html, /data-testid="nav-shortcut-fleet-movement"[^>]*aria-label="Fleet movement"/);
+    assert.match(html, /data-testid="nav-shortcut-tech-tree"[^>]*title="Tech tree"/);
+    assert.match(html, /data-testid="nav-shortcut-resource-energy"[^>]*aria-label="Resource and energy settings"/);
+    assert.match(html, new RegExp(`href="${fleetHref.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`));
+    assert.match(html, new RegExp(`href="${treeHref.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`));
+    assert.match(html, new RegExp(`href="${energyHref.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`));
+    assert.match(html, /data-testid="phone-shortcut-fleet-movement"/);
+    assert.match(html, /data-testid="phone-more-shortcut-tech-tree"/);
+    assert.match(html, /data-testid="phone-more-shortcut-resource-energy"/);
+    const bar = html.slice(
+      html.indexOf('data-testid="phone-bottom-nav"'),
+      html.indexOf('data-testid="phone-more"'),
+    );
+    assert.equal((bar.match(/class="phone-nav-link/g) ?? []).length, 5);
+    assert.match(pageHtml("fleet", view, false, null), /id="fleet-movement"/);
+    assert.match(pageHtml("research", view, false, null), /id="research-tree"/);
+    assert.match(pageHtml("buildings", view, false, null), /id="resource-energy-settings"/);
+    assert.match(pageHtml("buildings", view, false, null), /data-testid="resource-energy-metal"/);
+  });
+});

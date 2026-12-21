@@ -12,11 +12,13 @@ import {
   destroyedShipResources,
   emptyDefenses,
   emptyFleetShips,
+  emptyResearch,
   effectiveCombatResearch,
   fleetCargoCapacity,
   fleetShipCount,
   grantPlayerXp,
   normalizeFleetShips,
+  shipStockPoints,
   vaultScoutExpeditionMult,
   xpForExpedition,
   xpForMiniPlanetDiscovery,
@@ -37,6 +39,7 @@ import type {
   FleetMission,
   FleetShips,
   PlayerState,
+  ResearchLevels,
   Resources,
   ShipId,
   UniverseState,
@@ -47,19 +50,15 @@ import {
   grantStarshards,
 } from "./world-boosts.js";
 import { recordCombatReport } from "./combat-share.js";
+import { expeditionMilestoneSteps, noteUniverseMilestone } from "./universe-milestones.js";
 import { galaxyEventShieldMods } from "./world-galaxy-events.js";
 import { grantSalvageModule } from "./world-shop-items.js";
 import type { ExpeditionLogbook } from "./types.js";
 
-/** OGame-style expedition find scaling constants. */
+/** Structural hull cap still used by Starshard and ship-find scaling. */
 export const EXPEDITION_STRUCTURAL_CAP = 10_000;
-export const EXPEDITION_RESOURCE_MULT = 15;
-export const EXPEDITION_BASE_RESOURCE_FIND = 0;
 export const EXPEDITION_STARSHARDS_MIN = 5;
 export const EXPEDITION_STARSHARDS_MAX = 25;
-export const EXPEDITION_RESOURCE_ROLL_BASE = 0.55;
-export const EXPEDITION_RESOURCE_ROLL_RANGE = 20;
-export const EXPEDITION_RESOURCE_ROLL_DIVISOR = 40;
 
 export const EXPEDITION_BLACK_HOLE_CHANCE = 0.002;
 export const EXPEDITION_BLACK_HOLE_ROLL_SPACE = 1_000_000;
@@ -128,14 +127,10 @@ import {
 } from "./world-mini.js";
 import {
   pirateGalaxyAcceptsSpawn,
-  alienCombatResearchForOpponent,
-  alienShipsForTier,
   createAlienBase,
   createPirateBase,
   findFreeSlotInGalaxy,
-  pirateCombatResearchForOpponent,
   pirateEligibleShipIds,
-  pirateShipsForTier,
   tryAlienExpeditionFind,
 } from "./world-pirates.js";
 
@@ -261,16 +256,82 @@ export function expeditionKindForShift(
   return expeditionKindFromRoll(roll - s);
 }
 
-function scaleAmbushFleet(base: FleetShips, isAlien: boolean): FleetShips {
-  const template = isAlien ? alienShipsForTier(0) : pirateShipsForTier(0);
+/** Hard ceiling on an ambush hull count, as a share of the sent count. */
+export const AMBUSH_FRACTION_CAP = 0.95;
+
+/**
+ * Deterministic 0..9999 difficulty from the fleet id and arrival time.
+ * Higher is a harder fight: more hulls, and a smaller tech gap for pirates
+ * or a larger tech gap for aliens.
+ */
+export function ambushDifficultyUnit(fleetId: string, arrivesAt: number): number {
+  const at = Number.isFinite(arrivesAt) ? Math.floor(arrivesAt) : 0;
+  return hashSeed(`ambushDiff:${fleetId}:${at}`) % 10_000;
+}
+
+/** Pirate hulls land in 50%–90%. Alien hulls land in 75%–90%. Capped at 95%. */
+export function ambushShipFraction(isAlien: boolean, unit: number): number {
+  const t = Math.min(9_999, Math.max(0, Math.floor(unit))) / 9_999;
+  const raw = isAlien ? 0.75 + t * 0.15 : 0.5 + t * 0.4;
+  return Math.min(AMBUSH_FRACTION_CAP, raw);
+}
+
+/** Pirates are 1 or 2 levels behind. Aliens are 2 or 3 levels ahead. */
+export function ambushTechDelta(isAlien: boolean, unit: number): number {
+  const hard = Math.floor(unit) >= 5_000;
+  if (isAlien) return hard ? 3 : 2;
+  return hard ? -1 : -2;
+}
+
+function scaledAmbushCount(sent: number, fraction: number): number {
+  if (sent <= 0) return 0;
+  const scaled = Math.floor(sent * fraction);
+  const capped = Math.min(scaled, Math.floor(sent * AMBUSH_FRACTION_CAP));
+  return Math.max(1, capped);
+}
+
+/**
+ * Mirror every hull the expedition actually sent. Unsent types stay at 0.
+ * A sent type is never rounded below 1, and never above 95% of the sent count
+ * except that single-hull floor.
+ */
+export function scaleAmbushFleet(
+  sent: FleetShips,
+  isAlien: boolean,
+  fleetId: string,
+  arrivesAt: number,
+): FleetShips {
+  const fraction = ambushShipFraction(
+    isAlien,
+    ambushDifficultyUnit(fleetId, arrivesAt),
+  );
   const out = emptyFleetShips();
   for (const id of SHIP_ORDER) {
-    if ((template[id] ?? 0) > 0) {
-      out[id] = Math.max(1, Math.floor((base[id] ?? 0) * 0.35));
+    const count = sent[id] ?? 0;
+    if (count > 0) out[id] = scaledAmbushCount(count, fraction);
+  }
+  return normalizeFleetShips(out);
+}
+
+/** Combat tech for an expedition ambush, floored at 0. */
+export function expeditionAmbushResearch(
+  playerResearch: ResearchLevels | undefined,
+  isAlien: boolean,
+  fleetId: string,
+  arrivesAt: number,
+): ResearchLevels {
+  const delta = ambushTechDelta(isAlien, ambushDifficultyUnit(fleetId, arrivesAt));
+  const research = emptyResearch();
+  if (playerResearch) {
+    const keys = Object.keys(research) as (keyof ResearchLevels)[];
+    for (const key of keys) {
+      research[key] = Math.max(0, Math.floor(playerResearch[key] ?? 0));
     }
   }
-  out.scout = Math.max(1, out.scout ?? 0);
-  return normalizeFleetShips(out);
+  research.weaponsTech = Math.max(0, research.weaponsTech + delta);
+  research.armourTech = Math.max(0, research.armourTech + delta);
+  research.shieldingTech = Math.max(0, research.shieldingTech + delta);
+  return research;
 }
 
 /** Total structural (hull) points of a fleet. */
@@ -285,33 +346,91 @@ export function fleetStructurePoints(ships: FleetShips): number {
   return total;
 }
 
+export interface ExpeditionResourceTier {
+  tier: number;
+  /** Inclusive fleet-point floor. Tier 1 starts at 1. */
+  minPoints: number;
+  /** Inclusive fleet-point ceiling. Null is the open endgame tier. */
+  maxPoints: number | null;
+  min: number;
+  max: number;
+  /** Universe milestones boost tiers 6–10 only. */
+  scalesWithMilestones: boolean;
+}
+
+/** Fleet-point resource bands. Tiers 1–5 ignore universe milestones. */
+export const EXPEDITION_FLEET_POINT_TIERS: readonly ExpeditionResourceTier[] = [
+  { tier: 1, minPoints: 1, maxPoints: 50_000, min: 1_000_000, max: 2_000_000, scalesWithMilestones: false },
+  { tier: 2, minPoints: 50_001, maxPoints: 250_000, min: 2_000_000, max: 5_000_000, scalesWithMilestones: false },
+  { tier: 3, minPoints: 250_001, maxPoints: 1_000_000, min: 5_000_000, max: 12_500_000, scalesWithMilestones: false },
+  { tier: 4, minPoints: 1_000_001, maxPoints: 5_000_000, min: 12_500_000, max: 30_000_000, scalesWithMilestones: false },
+  { tier: 5, minPoints: 5_000_001, maxPoints: 25_000_000, min: 30_000_000, max: 75_000_000, scalesWithMilestones: false },
+  { tier: 6, minPoints: 25_000_001, maxPoints: 75_000_000, min: 75_000_000, max: 150_000_000, scalesWithMilestones: true },
+  { tier: 7, minPoints: 75_000_001, maxPoints: 200_000_000, min: 150_000_000, max: 300_000_000, scalesWithMilestones: true },
+  { tier: 8, minPoints: 200_000_001, maxPoints: 500_000_000, min: 300_000_000, max: 600_000_000, scalesWithMilestones: true },
+  { tier: 9, minPoints: 500_000_001, maxPoints: 1_500_000_000, min: 600_000_000, max: 1_100_000_000, scalesWithMilestones: true },
+  { tier: 10, minPoints: 1_500_000_001, maxPoints: null, min: 1_100_000_000, max: 2_000_000_000, scalesWithMilestones: true },
+];
+
+/** Points under 1 find nothing. Fractional points between integer caps stay in the higher band. */
+export function expeditionResourceTier(points: number): ExpeditionResourceTier | null {
+  if (!Number.isFinite(points) || points < 1) return null;
+  for (const tier of EXPEDITION_FLEET_POINT_TIERS) {
+    if (tier.maxPoints == null || points <= tier.maxPoints) return tier;
+  }
+  return EXPEDITION_FLEET_POINT_TIERS[EXPEDITION_FLEET_POINT_TIERS.length - 1] ?? null;
+}
+
+function resourceAmountForRoll(tier: ExpeditionResourceTier, roll: number): number {
+  const span = tier.max - tier.min;
+  if (span <= 0) return tier.min;
+  const band = EXPEDITION_RESOURCES_ROLL_MAX;
+  const unit = ((Math.floor(roll) % band) + band) % band;
+  return tier.min + Math.floor((unit / (band - 1)) * span);
+}
+
+function emptyFind(): Resources {
+  return { metal: 0, crystal: 0, deuterium: 0 };
+}
+
 export function resourceFind(
   ships: FleetShips,
   roll: number,
+  universe?: UniverseState,
 ): Resources {
-  const intRoll = Math.floor(roll);
   const cap = fleetCargoCapacity(ships);
-  if (cap <= 0) {
-    return { metal: 0, crystal: 0, deuterium: 0 };
+  if (cap <= 0) return emptyFind();
+  const tier = expeditionResourceTier(shipStockPoints(ships));
+  if (!tier) return emptyFind();
+  let amount = resourceAmountForRoll(tier, roll);
+  if (tier.scalesWithMilestones && universe) {
+    const steps = expeditionMilestoneSteps(universe);
+    if (steps > 0) amount = Math.floor((amount * (100 + steps)) / 100);
   }
-  const sp = fleetStructurePoints(ships);
-  const effectiveSp = Math.min(sp, EXPEDITION_STRUCTURAL_CAP);
-  const rollFactor =
-    EXPEDITION_RESOURCE_ROLL_BASE +
-    (intRoll % EXPEDITION_RESOURCE_ROLL_RANGE) / EXPEDITION_RESOURCE_ROLL_DIVISOR;
-  const rawBudget =
-    EXPEDITION_BASE_RESOURCE_FIND +
-    effectiveSp * EXPEDITION_RESOURCE_MULT * rollFactor;
-  const budget = Math.min(cap, Math.floor(rawBudget));
+  amount = Math.min(cap, Math.max(0, Math.floor(amount)));
 
-  const resourceType = intRoll % 3;
-  if (resourceType === 0) {
-    return { metal: budget, crystal: 0, deuterium: 0 };
-  }
-  if (resourceType === 1) {
-    return { metal: 0, crystal: budget, deuterium: 0 };
-  }
-  return { metal: 0, crystal: 0, deuterium: budget };
+  const resourceType = ((Math.floor(roll) % 3) + 3) % 3;
+  if (resourceType === 0) return { metal: amount, crystal: 0, deuterium: 0 };
+  if (resourceType === 1) return { metal: 0, crystal: amount, deuterium: 0 };
+  return { metal: 0, crystal: 0, deuterium: amount };
+}
+
+function scaleFoundResources(found: Resources, amountMult: number): Resources {
+  const mult = Number.isFinite(amountMult) && amountMult > 0 ? amountMult : 1;
+  return {
+    metal: Math.floor(found.metal * mult),
+    crystal: Math.floor(found.crystal * mult),
+    deuterium: Math.floor(found.deuterium * mult),
+  };
+}
+
+function capFoundResources(found: Resources, cap: number): Resources {
+  const room = Math.max(0, Math.floor(cap));
+  return {
+    metal: Math.min(room, Math.max(0, found.metal)),
+    crystal: Math.min(room, Math.max(0, found.crystal)),
+    deuterium: Math.min(room, Math.max(0, found.deuterium)),
+  };
 }
 
 export function expeditionStarshardsFind(
@@ -540,6 +659,7 @@ export function resolveExpeditionArrival(
         shipsDelta,
         ambush: true,
       });
+      noteUniverseMilestone(universe, "expeditionsCompleted", 1);
       if (ownerForYield) universe.players[ownerForYield.id] = ownerForYield;
       return;
     }
@@ -573,11 +693,14 @@ export function resolveExpeditionArrival(
   let ambushed = false;
   const resolveNpcAmbush = (isAlien: boolean) => {
     ambushed = true;
-    const enemyShips = scaleAmbushFleet(before, isAlien);
+    const enemyShips = scaleAmbushFleet(before, isAlien, fleet.id, fleet.arrivesAt);
     const attackerResearch = effectiveCombatResearch(ownerForYield);
-    const defenderResearch = isAlien
-      ? alienCombatResearchForOpponent(attackerResearch)
-      : pirateCombatResearchForOpponent(attackerResearch);
+    const defenderResearch = expeditionAmbushResearch(
+      attackerResearch,
+      isAlien,
+      fleet.id,
+      fleet.arrivesAt,
+    );
 
     const combat = resolveCombat(
       before,
@@ -677,12 +800,10 @@ export function resolveExpeditionArrival(
       break;
     }
     case "resources": {
-      cargoGained = resourceFind(before, roll);
-      cargoGained = {
-        metal: Math.floor(cargoGained.metal * amountMult),
-        crystal: Math.floor(cargoGained.crystal * amountMult),
-        deuterium: Math.floor(cargoGained.deuterium * amountMult),
-      };
+      cargoGained = capFoundResources(
+        scaleFoundResources(resourceFind(before, roll, universe), amountMult),
+        fleetCargoCapacity(before),
+      );
       fleet.cargo = { ...cargoGained };
       summary = `Anomaly yield: ${cargoGained.metal}m / ${cargoGained.crystal}c / ${cargoGained.deuterium}d.`;
       break;
@@ -860,6 +981,7 @@ export function resolveExpeditionArrival(
     });
     universe.players[owner.id] = owner;
   }
+  noteUniverseMilestone(universe, "expeditionsCompleted", 1);
 
   const reportId = `xpd_${now.toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
   const report: ExpeditionReport = {

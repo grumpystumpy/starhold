@@ -5,6 +5,7 @@ import type { PlayerView } from "@starhold/game";
 import {
   buildQueueHtml,
   defenseQueueHtml,
+  overviewQueuesHtml,
   researchQueueHtml,
   shipQueueHtml,
 } from "./render-queues";
@@ -83,5 +84,53 @@ describe("queue reorder controls", () => {
     assert.match(research, /data-testid="reorder-research-r1-down"/);
     assert.match(research, /data-testid="reorder-research-r2-up"/);
     assert.match(research, /data-testid="cancel-research-r2"/);
+  });
+});
+
+describe("overview empty queues", () => {
+  function view(buildQueue: PlayerView["planet"]["buildQueue"]): PlayerView {
+    return {
+      now: 1_000,
+      player: { id: "p1", researchQueue: [] },
+      planet: {
+        id: "pl1",
+        buildQueue,
+        shipQueue: [],
+        defenseQueue: [],
+      },
+    } as PlayerView;
+  }
+
+  it("links each idle overview queue to its tab", () => {
+    const html = overviewQueuesHtml(view([]));
+    assert.match(html, /data-testid="queues-overview"/);
+    assert.match(
+      html,
+      /No buildings in construction — <a href="\/buildings\?playerId=p1&amp;planet=pl1" data-nav="buildings" data-testid="queue-empty-buildings-link">Open Resources\/Buildings<\/a>/,
+    );
+    assert.match(
+      html,
+      /No research active — <a href="\/research\?playerId=p1&amp;planet=pl1" data-nav="research" data-testid="queue-empty-research-link">Open Research<\/a>/,
+    );
+    assert.match(
+      html,
+      /Shipyard idle — <a href="\/shipyard\?playerId=p1&amp;planet=pl1" data-nav="shipyard" data-testid="queue-empty-shipyard-link">Open Shipyard<\/a>/,
+    );
+    assert.match(
+      html,
+      /No defenses in construction — <a href="\/defenses\?playerId=p1&amp;planet=pl1" data-nav="defenses" data-testid="queue-empty-defenses-link">Open Defenses<\/a>/,
+    );
+    assert.doesNotMatch(html, /data-testid="queue-card-buildings"/);
+  });
+
+  it("keeps a running buildings queue and still links the idle cards", () => {
+    const html = overviewQueuesHtml(view([row("only")]));
+    assert.match(html, /data-testid="queue-card-buildings"/);
+    assert.match(html, /data-testid="build-queue"/);
+    assert.match(html, /data-testid="cancel-build-only"/);
+    assert.match(html, /data-testid="queue-empty-research-link"/);
+    assert.match(html, /data-testid="queue-empty-shipyard-link"/);
+    assert.match(html, /data-testid="queue-empty-defenses-link"/);
+    assert.doesNotMatch(html, /data-testid="queue-empty-buildings"/);
   });
 });

@@ -205,23 +205,67 @@ async function runViewport(browser, viewport, ids) {
     await solar.click({ force: true });
     await page.waitForTimeout(300);
     assert(upgradePosts === 0, `${tag} disabled upgrade still posted`);
+    // Square tiles keep the description in the shared detail panel (clipped
+    // until the plate is selected) and in the cost tooltip.
     const mantleRow = page.locator('[data-testid="building-mantleLoom"]');
-    const mantleDesc = mantleRow.locator("> div:not(.actions) > p");
+    await mantleRow.waitFor();
+    const mantleDetail = mantleRow.locator('[data-testid="item-detail-building-mantleLoom"]');
+    const mantleDesc = mantleDetail.locator(".item-detail-copy > p:not(.item-delta)");
+    if (tag === "390x844") {
+      const collapsed = await mantleDesc.evaluate((el) => {
+        const detail = el.closest(".item-detail");
+        if (!(detail instanceof HTMLElement)) return null;
+        const rect = detail.getBoundingClientRect();
+        const clip = getComputedStyle(detail).clip;
+        return {
+          position: getComputedStyle(detail).position,
+          width: rect.width,
+          height: rect.height,
+          clipped: clip !== "auto" && clip !== "none",
+        };
+      });
+      assert(
+        collapsed &&
+          collapsed.position === "absolute" &&
+          collapsed.width <= 1 &&
+          collapsed.height <= 1 &&
+          collapsed.clipped,
+        `${tag} mantle description display ${JSON.stringify(collapsed)}`,
+      );
+    }
+    await mantleRow.locator('[data-select-item="building:mantleLoom"]').click();
+    await page.waitForFunction(
+      () =>
+        document.querySelector('[data-testid="building-mantleLoom"]')?.getAttribute("data-selected") ===
+        "1",
+    );
     const buildingsText = (await mantleDesc.textContent()) ?? "";
     assert(!buildingsText.includes("fieldsCap"), `${tag} fieldsCap in Land Reclamation`);
     assert(buildingsText.includes("5 fields per level"), `${tag} mantle copy`);
     assert(!buildingsText.includes("_"), `${tag} underscore in Land Reclamation`);
     const mantleDisplay = await mantleDesc.evaluate((el) => getComputedStyle(el).display);
-    if (tag === "390x844") {
-      assert(mantleDisplay === "none", `${tag} mantle description display ${mantleDisplay}`);
-      const tipLines = await mantleRow.locator('[data-testid="cost-tip"] .tip-line').allTextContents();
-      assert(
-        tipLines.some((line) => line.includes("5 fields per level")),
-        `${tag} mantle tip copy`,
-      );
-    }
+    const mantleBox = await mantleDesc.boundingBox();
     if (tag === "1280x800") {
       assert(mantleDisplay !== "none", `${tag} mantle description hidden (${mantleDisplay})`);
+      assert(
+        mantleBox != null && mantleBox.width > 8 && mantleBox.height > 8,
+        `${tag} mantle description not visible`,
+      );
+    }
+    if (tag === "390x844") {
+      const tipLines = await mantleRow.locator('[data-testid="cost-tip"] .tip-line').allTextContents();
+      const tipText = tipLines.join("\n");
+      assert(!tipText.includes("fieldsCap"), `${tag} fieldsCap in Land Reclamation tip`);
+      assert(tipText.includes("5 fields per level"), `${tag} mantle tip copy`);
+      assert(!tipText.includes("_"), `${tag} underscore in Land Reclamation tip`);
+      await mantleRow.locator('[data-testid="cost-tip"]').click();
+      const tipBox = await mantleRow.locator('[data-testid="cost-tip"] .tip-bubble').boundingBox();
+      assert(tipBox != null && tipBox.width > 8 && tipBox.height > 8, `${tag} mantle tip not visible`);
+      assert(mantleDisplay !== "none", `${tag} mantle detail copy hidden (${mantleDisplay})`);
+      assert(
+        mantleBox != null && mantleBox.width > 8 && mantleBox.height > 8,
+        `${tag} mantle detail copy not visible`,
+      );
     }
     await noOverflow(page, `${tag} buildings`);
 

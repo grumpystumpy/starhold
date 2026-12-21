@@ -17,11 +17,11 @@ export const BUILDING_ART: Record<BuildingId, string> = {
   chronoLathe: "/assets/buildings/chrono-lathe.svg",
   mantleLoom: "/assets/buildings/mantle-loom.svg",
   rigFoundry: "/assets/buildings/rig-foundry.svg",
-  riftSiphon: "/assets/buildings/deut-synth.webp",
-  echoVault: "/assets/buildings/metal-storage.webp",
-  anomalyForge: "/assets/buildings/shipyard.webp",
-  driftBeacon: "/assets/buildings/sensor-array.webp",
-  salvageYard: "/assets/buildings/shipyard.webp",
+  riftSiphon: "/assets/buildings/rift-siphon.svg",
+  echoVault: "/assets/buildings/echo-vault.svg",
+  anomalyForge: "/assets/buildings/anomaly-forge.svg",
+  driftBeacon: "/assets/buildings/drift-beacon.svg",
+  salvageYard: "/assets/buildings/salvage-yard.svg",
 };
 
 export const SHIP_ART: Record<ShipId, string> = {

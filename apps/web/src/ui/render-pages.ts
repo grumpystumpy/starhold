@@ -10,7 +10,6 @@ import {
   MINI_FORTRESS_RELOCATE_GALAXY_RANGE,
   MOON_BUILDING_ORDER,
   PLANET_NAME_MAX_LEN,
-  RESEARCH_ORDER,
   SHIP_ORDER,
   SHIPS,
   WEAKEST_FIRST_DEFENSES,
@@ -49,6 +48,7 @@ import {
   shipRow,
 } from "./render-chrome";
 import { escapeAttr, escapeHtml } from "./render-escape";
+import { horizonBiome, RESEARCH_GROUPS } from "./item-catalog";
 import { empireTableHtml } from "./empire-table";
 import { commanderNameButton } from "./commander-dossier";
 import {
@@ -152,6 +152,11 @@ function overviewPage(view: PlayerView, busy: boolean): string {
     playerId: view.player.id,
     planetId: view.planet.id,
   });
+  const horizonArt =
+    planet.kind === "moon"
+      ? view.planetArt.artThumbUrl || view.planetArt.artUrl
+      : view.planetArt.artUrl || view.planetArt.artThumbUrl;
+  const biome = horizonBiome(tempK);
   return `
     <section class="panel" data-testid="overview-panel">
       <h2>Overview</h2>
@@ -167,6 +172,8 @@ function overviewPage(view: PlayerView, busy: boolean): string {
         Weekly missions ready to claim: <a href="${escapeAttr(goalsHref)}" data-nav="goals" data-testid="overview-weekly-goals-link"><strong>${fmt(readyWeeklyMissions)}</strong></a>
       </p>
       </div>
+      <div class="planet-horizon" data-testid="planet-horizon" style="background-image:url('${escapeAttr(horizonArt)}')">
+      <div class="planet-horizon-glass" data-testid="planet-horizon-glass">
       <div class="overview-hero">
         <div class="planet-frame" data-testid="planet-skin-frame" data-planet-skin="${escapeAttr(skin)}">
           ${livingPlanetHtml(
@@ -210,8 +217,11 @@ function overviewPage(view: PlayerView, busy: boolean): string {
           ${colonyRelocateHtml(view, busy)}
           <p class="coords">${fmtCoordsLink(planet.coords)}</p>
           <p class="hint" data-testid="planet-fields">Fields ${fmt(economy.fields.used)} / ${fmt(economy.fields.cap)} · ${fmt(economy.fields.remaining)} free${loomBonus > 0 ? ` · Land Reclamation +${fmt(loomBonus)}` : ""}</p>
-          <p class="hint" data-testid="planet-temperature">Temp ${fmt(tempK)} K · solar ×${solarTemp.toFixed(2)}${helio > 0 ? ` · Solar Relay Satellite +${fmt(helio)}` : ""}</p>
+          <p class="hint" data-testid="planet-diameter">Diameter ${fmt(economy.fields.cap)} fields</p>
+          <p class="hint" data-testid="planet-temperature">Temp ${fmt(tempK)} K · <span data-testid="planet-biome">${escapeHtml(biome)}</span> · solar ×${solarTemp.toFixed(2)}${helio > 0 ? ` · Solar Relay Satellite +${fmt(helio)}` : ""}</p>
         </div>
+      </div>
+      </div>
       </div>
       ${empireTableHtml(view, busy)}
       <p class="hint" data-testid="position-mult" title="Position production multipliers for this slot">
@@ -313,6 +323,7 @@ function buildingsPage(view: PlayerView, busy: boolean): string {
   return `
     <section class="panel" data-testid="buildings-panel">
       <h2>Buildings</h2>
+      ${resourceEnergySettingsHtml(view)}
       <p class="hint" data-testid="planet-fields">Fields ${fmt(view.economy.fields.used)} / ${fmt(view.economy.fields.cap)} · ${fmt(view.economy.fields.remaining)} free</p>
       ${
         isMini
@@ -324,9 +335,13 @@ function buildingsPage(view: PlayerView, busy: boolean): string {
           : ""
       }
       <h3 class="subhead">Extraction &amp; storage</h3>
+      <div class="item-grid" data-testid="building-tile-grid">
       ${resourceIds.map((id) => buildingRow(id, planet, view.player, universe.speed, now, busy, buildMods, view.economy.energy, view.economy)).join("")}
+      </div>
       <h3 class="subhead">${isMini ? "Structures &amp; anomaly specials" : "Structures"}</h3>
+      <div class="item-grid" data-testid="facility-tile-grid">
       ${facilityIds.map((id) => buildingRow(id, planet, view.player, universe.speed, now, busy, buildMods, view.economy.energy, view.economy)).join("")}
+      </div>
       ${
         buildQueueHtml(planet, now) ||
         (isMini
@@ -337,6 +352,33 @@ function buildingsPage(view: PlayerView, busy: boolean): string {
       }
       ${fortressRelocatePanel(view, busy)}
     </section>`;
+}
+
+function resourceEnergySettingsHtml(view: PlayerView): string {
+  const economy = view.economy;
+  const productionPerHour = economy?.productionPerHour;
+  const storage = economy?.storage;
+  const energy = economy?.energy;
+  if (
+    !productionPerHour ||
+    !storage ||
+    !energy ||
+    typeof energy.produced !== "number" ||
+    typeof energy.used !== "number"
+  ) {
+    return "";
+  }
+  const deficit = energy.used > energy.produced;
+  return `<section id="resource-energy-settings" class="resource-energy-settings" data-testid="resource-energy-settings">
+    <h3 class="subhead">Resource and energy</h3>
+    <ul class="resource-energy-figures">
+      <li data-testid="resource-energy-metal">Metal ${fmt(productionPerHour.metal)}/h · vault ${fmt(storage.metal)}</li>
+      <li data-testid="resource-energy-crystal">Crystal ${fmt(productionPerHour.crystal)}/h · vault ${fmt(storage.crystal)}</li>
+      <li data-testid="resource-energy-deuterium">Deuterium ${fmt(productionPerHour.deuterium)}/h · vault ${fmt(storage.deuterium)}</li>
+      <li data-testid="resource-energy-power">Energy ${fmt(energy.produced)} produced · ${fmt(energy.used)} used${deficit ? " · deficit" : ""}</li>
+    </ul>
+    <p class="hint">Raise mines, vaults, and the Solar Array on this page. These figures come from the colony already loaded.</p>
+  </section>`;
 }
 
 function fortressRelocatePanel(view: PlayerView, busy: boolean): string {
@@ -373,8 +415,15 @@ function researchPage(view: PlayerView, busy: boolean): string {
       <h2>Research</h2>
       ${researchPaySelectHtml(view)}
       ${researchTreeMapHtml(view, busy)}
-      <h3 class="subhead">All Research Projects</h3>
-      ${RESEARCH_ORDER.map((id) => researchRow(id, view, busy)).join("")}
+      ${RESEARCH_GROUPS.map(
+        (group) => `
+      <section class="research-group" data-testid="research-group-${group.id}">
+        <h3 class="subhead">${escapeHtml(group.label)}</h3>
+        <div class="item-grid" data-testid="research-tile-grid-${group.id}">
+          ${group.ids.map((id) => researchRow(id, view, busy)).join("")}
+        </div>
+      </section>`,
+      ).join("")}
       ${
         researchQueueHtml(player, now) ||
         ((view.planet.buildings.researchLab ?? 0) < 1 &&
@@ -438,7 +487,9 @@ export function shipyardPage(view: PlayerView, busy: boolean): string {
     <section class="panel" data-testid="hull-bay-panel">
       <h2>Shipyard</h2>
       ${shipyardClassHint(view)}
+      <div class="item-grid" data-testid="ship-tile-grid">
       ${buildable.map((id) => shipRow(id, planet, busy, mods.shipCostMult, mods.shipTimeMult, view.universe.speed, view.player.research, { productionPerHour: view.economy?.productionPerHour, storage: view.economy?.storage, now })).join("")}
+      </div>
       ${
         shipQueueHtml(planet, now) ||
         `<p class="hint">Raise the Shipyard facility to unlock hulls.</p>`
@@ -474,7 +525,9 @@ export function defensesPage(view: PlayerView, busy: boolean): string {
   return `
     <section class="panel" data-testid="defenses-panel">
       <h2>Defenses</h2>
+      <div class="item-grid" data-testid="defense-tile-grid">
       ${WEAKEST_FIRST_DEFENSES.map((id) => defenseRow(id, planet, busy, mods.defenseTimeMult, view.universe.speed, { productionPerHour: view.economy?.productionPerHour, storage: view.economy?.storage, now })).join("")}
+      </div>
       ${
         defenseQueueHtml(planet, now) ||
         `<p class="hint">Static guns fight with your hangar on raids.</p>`
@@ -497,8 +550,8 @@ function fleetPage(
     (view.expeditionReports?.length ?? 0) +
     (view.player.eventLog?.length ?? 0);
   return `
-    <section class="panel" data-testid="fleets-panel">
-      <h2>Fleets &amp; missions</h2>
+    <section class="panel" id="fleet-movement" data-testid="fleets-panel">
+      <h2>Fleet movement</h2>
       ${fleetComposer(view, busy, fleetDraft)}
       ${hostileInboundHtml(view.hostileInbound ?? [], view.roster, view.now)}
       ${sensorContactsHtml(view.sensorContacts ?? [], view.roster, view.now)}

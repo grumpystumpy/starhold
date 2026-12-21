@@ -25,6 +25,19 @@ import { iconFrame } from "./icon-frame";
 import { exactResourceLine, fmt, fmtCost, fmtEta } from "./format";
 import { escapeAttr, escapeHtml } from "./render-escape";
 import { blockedActionNote, costTooltip } from "./render-tooltips";
+import {
+  actionLabel,
+  buildingOutputDelta,
+  costIconHtml,
+  flavorLine,
+  outputDelta,
+  plateDetail,
+  plateFace,
+  prereqList,
+  type PlateState,
+  type PrereqRow,
+} from "./item-catalog";
+import { isItemSelected } from "./item-select";
 import { recoverFormHtml } from "./render-security";
 import { applyAffordLabel, type AffordEcon } from "./affordable";
 
@@ -78,107 +91,6 @@ export function peekOAuthProviders(): string[] | null {
 
 export function peekEmailReset(): boolean {
   return emailResetCache;
-}
-
-/** Cached public board slice. `null` means the lobby route failed. */
-export type LobbyTeaser = {
-  commanders: number;
-  top: Array<{ rank: number; name: string; points: number }>;
-};
-
-const LOBBY_TOP = 5;
-let lobbyCache: LobbyTeaser | null | undefined;
-let lobbyPromise: Promise<LobbyTeaser | null> | null = null;
-
-export function resetLobbyTeaserCacheForTests(): void {
-  lobbyCache = undefined;
-  lobbyPromise = null;
-}
-
-/** Commander count and the top names. Omits the mothership (not on the board row). */
-export function lobbyTeaserHtml(lobby: LobbyTeaser): string {
-  const rows = lobby.top.slice(0, LOBBY_TOP);
-  const list = rows.length
-    ? `<ol class="lobby-top" data-testid="lobby-top">${rows
-        .map(
-          (row) =>
-            `<li data-testid="lobby-commander"><span class="lobby-rank">${fmt(row.rank)}</span><span class="lobby-name">${escapeHtml(row.name)}</span><span class="lobby-points">${fmt(row.points)}</span></li>`,
-        )
-        .join("")}</ol>`
-    : "";
-  const label = lobby.commanders === 1 ? "commander" : "commanders";
-  return `<aside class="lobby-teaser" data-testid="lobby-teaser">
-      <p data-testid="lobby-commander-count">${fmt(lobby.commanders)} ${label}</p>
-      ${list}
-    </aside>`;
-}
-
-function lobbyFromBody(body: unknown): LobbyTeaser | null {
-  if (!body || typeof body !== "object") return null;
-  const record = body as { commanders?: unknown; top?: unknown };
-  if (typeof record.commanders !== "number" || !Number.isFinite(record.commanders)) {
-    return null;
-  }
-  if (!Array.isArray(record.top)) return null;
-  const top: LobbyTeaser["top"] = [];
-  for (const item of record.top) {
-    if (top.length >= LOBBY_TOP) break;
-    if (!item || typeof item !== "object") continue;
-    const row = item as { rank?: unknown; name?: unknown; points?: unknown };
-    if (typeof row.name !== "string") continue;
-    if (typeof row.points !== "number" || !Number.isFinite(row.points)) continue;
-    top.push({
-      rank:
-        typeof row.rank === "number" && Number.isFinite(row.rank)
-          ? row.rank
-          : top.length + 1,
-      name: row.name,
-      points: row.points,
-    });
-  }
-  return { commanders: record.commanders, top };
-}
-
-/** One fetch per page load. A failure leaves the join screen unchanged. */
-export function loadLobbyTeaser(): Promise<LobbyTeaser | null> {
-  if (lobbyCache !== undefined) return Promise.resolve(lobbyCache);
-  if (!lobbyPromise) {
-    lobbyPromise = fetch("/api/lobby", { credentials: "same-origin" })
-      .then(async (res) => {
-        if (!res.ok) return null;
-        return lobbyFromBody(await res.json());
-      })
-      .catch(() => null)
-      .then((value) => {
-        lobbyCache = value;
-        return value;
-      });
-  }
-  return lobbyPromise;
-}
-
-function paintLobbyTeaser(root: HTMLElement, lobby: LobbyTeaser): void {
-  if (root.querySelector("[data-testid='lobby-teaser']")) return;
-  const panel = root.querySelector(".join-panel");
-  if (!panel) return;
-  panel.insertAdjacentHTML("afterbegin", lobbyTeaserHtml(lobby));
-}
-
-function lobbyHasCommanders(lobby: LobbyTeaser): boolean {
-  return lobby.commanders > 0 || lobby.top.length > 0;
-}
-
-function queueLobbyTeaser(root: HTMLElement): void {
-  if (lobbyCache && lobbyHasCommanders(lobbyCache)) {
-    paintLobbyTeaser(root, lobbyCache);
-    return;
-  }
-  if (lobbyCache !== undefined) return;
-  void loadLobbyTeaser().then((lobby) => {
-    if (!lobby || !lobbyHasCommanders(lobby)) return;
-    if (!root.querySelector("#join-form")) return;
-    paintLobbyTeaser(root, lobby);
-  });
 }
 
 /** Buttons for configured providers only. An empty list renders nothing. */
@@ -474,7 +386,6 @@ export function renderJoin(root: HTMLElement, state: JoinScreenState): void {
       passwordInput.value = state.passwordDraft ?? "";
     }
     queueOAuthButtons(root, state);
-    queueLobbyTeaser(root);
     return;
   }
 
@@ -483,7 +394,6 @@ export function renderJoin(root: HTMLElement, state: JoinScreenState): void {
     oauthProviders: state.oauthProviders ?? peekOAuthProviders() ?? [],
   });
   queueOAuthButtons(root, state);
-  queueLobbyTeaser(root);
 
   if (state.returnToGame) {
     root.querySelector<HTMLInputElement>("#auth-email")?.focus();
@@ -608,6 +518,23 @@ function buildingGateLines(
       need("shipyard", CHRONO_LATHE_SHIPYARD_REQ),
       need("rigFoundry", CHRONO_LATHE_RIG_FOUNDRY_REQ),
     ];
+  }
+  return [];
+}
+
+function buildingPrereqRows(id: BuildingId, planet: PlayerView["planet"]): PrereqRow[] {
+  const have = (buildingId: BuildingId): number => planet.buildings[buildingId] ?? 0;
+  const row = (buildingId: BuildingId, required: number): PrereqRow => ({
+    label: `${BUILDINGS[buildingId].name} L${fmt(required)}+`,
+    met: have(buildingId) >= required,
+  });
+  if (id === "sensorArray" || id === "jumpGate") return [row("lunarBase", 1)];
+  if (id === "rigFoundry") return [row("shipyard", RIG_FOUNDRY_SHIPYARD_REQ)];
+  if (id === "mantleLoom") {
+    return [row("solarPlant", MANTLE_LOOM_SOLAR_REQ), row("researchLab", MANTLE_LOOM_LAB_REQ)];
+  }
+  if (id === "chronoLathe") {
+    return [row("shipyard", CHRONO_LATHE_SHIPYARD_REQ), row("rigFoundry", CHRONO_LATHE_RIG_FOUNDRY_REQ)];
   }
   return [];
 }
@@ -742,22 +669,40 @@ export function buildingRow(
         : []),
     ],
     blocked: shownReason,
+    icon: BUILDING_ART[id],
   });
   const energyHtml = energyPreview
     ? ` · <span class="building-energy-preview${energyPreview.deficit ? " deficit" : ""}" data-testid="building-energy-preview-${id}">${escapeHtml(energyPreview.text)}</span>`
     : "";
   const wreckHtml = wreckFieldHtml(id, planet, speed, now);
+  const selected = isItemSelected(`building:${id}`);
+  const state: PlateState = label === "Locked" ? "locked" : blocked ? "dimmed" : "affordable";
   return `
-    <article class="item item-thumb catalog-row" data-building-id="${id}" data-testid="building-${id}">
-      ${iconFrame("building", `<img class="thumb" src="${BUILDING_ART[id]}" alt="${escapeAttr(def.name)}" width="48" height="48" />`)}
-      <div>
-        <h3>${escapeHtml(def.name)} <span class="meta" data-testid="building-level-${id}">L${fmt(level)}</span> ${tip.html}</h3>
+    <article class="item item-thumb catalog-row" data-building-id="${id}" data-testid="building-${id}" data-item-key="building:${id}" data-item-state="${state}" data-selected="${selected ? "1" : "0"}">
+      ${plateFace({
+        kind: "building",
+        id,
+        selected,
+        label: def.name,
+        artHtml: iconFrame("building", `<img class="thumb" src="${BUILDING_ART[id]}" alt="${escapeAttr(def.name)}" width="48" height="48" />`),
+        badgeHtml: `<span class="item-level-badge" data-testid="building-level-${id}">L${fmt(level)}</span>`,
+      })}
+      ${plateDetail(
+        "building",
+        id,
+        BUILDING_ART[id],
+        `<div class="item-detail-copy">
+        <h3>${escapeHtml(def.name)} <span class="meta">L${fmt(level)}</span> ${tip.html}</h3>
         <p>${escapeHtml(def.description)}</p>
-        <div class="meta">Next: ${fmtCost(cost)} · ${fmtEta(secs)}${energyHtml}${storageLine ? `<span class="catalog-phone-extra"> · ${escapeHtml(storageLine)}</span>` : ""}</div>
+        <div class="meta">Next: ${costIconHtml(cost)} ${fmtCost(cost)} · ${fmtEta(secs)}${energyHtml}${storageLine ? `<span class="catalog-phone-extra"> · ${escapeHtml(storageLine)}</span>` : ""}</div>
+        ${prereqList("building", id, buildingPrereqRows(id, planet))}
+        ${outputDelta("building", id, buildingOutputDelta(id, level, def.produces, def.energyUsePerLevel))}
+        ${flavorLine("building", id, def.description)}
         ${wreckHtml}
-      </div>
+      </div>`,
+      )}
       <div class="actions">
-        <button type="button" data-upgrade="${id}" data-building-id="${id}" data-locked="${blocked ? "1" : "0"}" data-testid="upgrade-${id}" ${blocked ? "disabled" : ""} ${blocked ? `aria-describedby="blocked-upgrade-${id}"` : ""} title="${tip.title}">${label}</button>
+        <button type="button" data-upgrade="${id}" data-building-id="${id}" data-locked="${blocked ? "1" : "0"}" data-testid="upgrade-${id}" ${blocked ? "disabled" : ""} ${blocked ? `aria-describedby="blocked-upgrade-${id}"` : ""} title="${tip.title}">${actionLabel(label, "building", id, state === "affordable")}</button>
         ${blockedActionNote(`blocked-upgrade-${id}`, shownReason)}
       </div>
     </article>

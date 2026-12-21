@@ -30,6 +30,7 @@ import {
   setPledgeDraft,
 } from "./ui/market-panel";
 import { syncBuildCountReason } from "./ui/render-chrome-rows";
+import { setSelectedItemKey } from "./ui/item-select";
 import {
   clearFlash,
   closestActionEl,
@@ -214,13 +215,18 @@ import {
   openCommanderDossier,
 } from "./ui/commander-dossier";
 import { isHighscoreTab, setHighscoreTab } from "./ui/render-pages";
+import { applyPendingNavAnchor, setPendingNavAnchor } from "./ui/nav-anchor";
 import {
   closeReportWindow,
   isInboxFilter,
+  isReportCategory,
+  isReportSortKey,
   openReportWindow,
   setConfirmDelete,
   setInboxFilter,
+  setReportCategory,
   toggleCompareSpy,
+  toggleReportSort,
   setMailReplyTo,
   setMessagesTab,
 } from "./ui/render-messages";
@@ -476,6 +482,13 @@ export function bindClickHandlers(): void {
 
   document.addEventListener("keydown", (ev) => {
     if (ev.key === "Enter" || ev.key === " ") {
+      const tile = ev.target instanceof Element ? ev.target.closest("[data-select-item]") : null;
+      if (tile && ev.target === tile) {
+        ev.preventDefault();
+        setSelectedItemKey(tile.getAttribute("data-select-item"));
+        schedulePaint();
+        return;
+      }
       const res = closestActionEl(ev.target, "[data-res-exact]");
       if (res && ev.target === res) {
         ev.preventDefault();
@@ -572,6 +585,20 @@ export function bindClickHandlers(): void {
 
       const target = ev.target;
       if (!(target instanceof Element)) return;
+
+      const selectTile = closestActionEl(target, "[data-select-item]");
+      if (
+        selectTile &&
+        !closestActionEl(
+          target,
+          "[data-upgrade], [data-ship], [data-defense], [data-research], [data-ship-max], [data-defense-max]",
+        )
+      ) {
+        ev.preventDefault();
+        setSelectedItemKey(selectTile.getAttribute("data-select-item"));
+        schedulePaint();
+        return;
+      }
 
       const onTip = Boolean(closestActionEl(target, "[data-tip]"));
       const exactHost = closestActionEl(target, "[data-res-exact]");
@@ -884,6 +911,28 @@ export function bindClickHandlers(): void {
         return;
       }
 
+      const reportTab = closestActionEl(target, "button[data-report-category]");
+      if (reportTab) {
+        ev.preventDefault();
+        const raw = reportTab.getAttribute("data-report-category");
+        if (isReportCategory(raw)) {
+          setReportCategory(raw);
+          schedulePaint();
+        }
+        return;
+      }
+
+      const reportSort = closestActionEl(target, "button[data-report-sort]");
+      if (reportSort) {
+        ev.preventDefault();
+        const raw = reportSort.getAttribute("data-report-sort");
+        if (isReportSortKey(raw)) {
+          toggleReportSort(raw);
+          schedulePaint();
+        }
+        return;
+      }
+
       const messagesTab = closestActionEl(target, "button[data-messages-tab]");
       if (messagesTab) {
         ev.preventDefault();
@@ -1157,11 +1206,15 @@ export function bindClickHandlers(): void {
       if (navBtn) {
         ev.preventDefault();
         const page = resolveNavPage(navBtn.getAttribute("data-nav"));
+        const anchor = navBtn.getAttribute("data-nav-anchor");
         const targetId = navBtn.getAttribute("data-onboarding-target");
         if (targetId) setOnboardingPendingTarget(targetId);
         const closed = dismissPhoneMore();
-        const samePage = page != null && session.activePage === page;
+        const samePage =
+          page != null && session.activePage === page && session.accountMenu == null;
+        if (anchor) setPendingNavAnchor(anchor);
         if (page) navigateTo(page);
+        if (anchor && samePage) applyPendingNavAnchor(document);
         if (closed && (page == null || samePage)) schedulePaint();
         return;
       }
@@ -1426,6 +1479,14 @@ export function bindClickHandlers(): void {
             "raid",
           );
         }
+        return;
+      }
+
+      const expeditionLaunch = closestActionEl(target, "[data-galaxy-expedition]");
+      if (expeditionLaunch) {
+        ev.preventDefault();
+        const coords = session.view?.galaxy?.deepSpace?.coords;
+        if (coords) doGalaxyFleetPreset(coords, "expedition");
         return;
       }
 

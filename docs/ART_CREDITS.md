@@ -127,6 +127,11 @@ These files were drawn for this project. They are not from the packs above. Capi
 - `/assets/buildings/chrono-lathe.svg` — Chrono Lathe — author Starhold — Original vector plate drawn for Starhold.
 - `/assets/buildings/mantle-loom.svg` — Mantle Loom — author Starhold — Original vector plate drawn for Starhold.
 - `/assets/buildings/rig-foundry.svg` — Rig Foundry — author Starhold — Original vector plate drawn for Starhold.
+- `/assets/buildings/rift-siphon.svg` — Rift Siphon — author Starhold — Original vector plate drawn for Starhold.
+- `/assets/buildings/echo-vault.svg` — Data Archive — author Starhold — Original vector plate drawn for Starhold.
+- `/assets/buildings/anomaly-forge.svg` — Anomaly Lab — author Starhold — Original vector plate drawn for Starhold.
+- `/assets/buildings/drift-beacon.svg` — Fleet Command Post — author Starhold — Original vector plate drawn for Starhold.
+- `/assets/buildings/salvage-yard.svg` — Salvage Yard — author Starhold — Original vector plate drawn for Starhold.
 - `/assets/defenses/shield-dome.svg` — Shield Dome — author Starhold — Original vector plate drawn for Starhold.
 - `/assets/defenses/ion-sheath.svg` — Ion Sheath — author Starhold — Original vector plate drawn for Starhold.
 - `/assets/defenses/halo-projector.svg` — Halo Projector — author Starhold — Original vector plate drawn for Starhold.
@@ -143,7 +148,7 @@ These files were drawn for this project. They are not from the packs above. Capi
 - Capital and mothership drama: Voidforge Titan, World Eater, Swarm Mothership.
 - Late hulls without a distinct free silhouette: Line Drummer, Vein Anchor, Grid Stake, Foundation Ark, Frontier Beacon, Swarm Drone, Swarm Harvester.
 - Shield and dome defenses: Shield Dome, Ion Sheath, Halo Projector, Crown Aegis, Void Ward. The Wenrexa pack's turret count does not cover a full unique 18-defense ladder.
-- Starhold-specific buildings: Jump Gate, Chrono Lathe, Mantle Loom, Rig Foundry. Rift Siphon, Echo Vault, Anomaly Forge, and Drift Beacon still share another building's plate.
+- Starhold-specific buildings: Jump Gate, Chrono Lathe, Mantle Loom, Rig Foundry, Rift Siphon, Data Archive, Anomaly Lab, Fleet Command Post, and Salvage Yard each have their own plate.
 - Deuterium resource icon: no stock deuterium glyph was adopted. The chip stays the original SVG.
 - Officer portraits: unchanged.
 - Galaxy system slots: still the procedural `/planet-art/` discs, not the Kenney roster plates.

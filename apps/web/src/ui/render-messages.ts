@@ -101,6 +101,58 @@ export type MessagesTab = "inbox" | "mail" | "rivals" | "friends";
 let messagesTab: MessagesTab = "inbox";
 let mailReplyTo = "";
 
+export type ReportCategory = "espionage" | "combat" | "expeditions" | "transport" | "all";
+
+export type ReportSortKey = "target" | "age" | "loot" | "coords";
+
+const REPORT_CATEGORIES: readonly ReportCategory[] = [
+  "espionage",
+  "combat",
+  "expeditions",
+  "transport",
+  "all",
+];
+
+const REPORT_SORT_KEYS: readonly ReportSortKey[] = ["target", "age", "loot", "coords"];
+
+let reportCategory: ReportCategory = "all";
+let reportSortKey: ReportSortKey = "age";
+let reportSortDir: "asc" | "desc" = "desc";
+
+export function isReportCategory(value: string | null): value is ReportCategory {
+  return value != null && (REPORT_CATEGORIES as readonly string[]).includes(value);
+}
+
+export function isReportSortKey(value: string | null): value is ReportSortKey {
+  return value != null && (REPORT_SORT_KEYS as readonly string[]).includes(value);
+}
+
+export function setReportCategory(next: ReportCategory): void {
+  reportCategory = next;
+}
+
+export function currentReportCategory(): ReportCategory {
+  return reportCategory;
+}
+
+export function setReportSort(key: ReportSortKey, dir: "asc" | "desc"): void {
+  reportSortKey = key;
+  reportSortDir = dir;
+}
+
+export function toggleReportSort(key: ReportSortKey): void {
+  if (reportSortKey === key) {
+    reportSortDir = reportSortDir === "asc" ? "desc" : "asc";
+    return;
+  }
+  reportSortKey = key;
+  reportSortDir = key === "age" ? "desc" : "asc";
+}
+
+export function currentReportSort(): { key: ReportSortKey; dir: "asc" | "desc" } {
+  return { key: reportSortKey, dir: reportSortDir };
+}
+
 export interface CommanderMailView {
   id: string;
   fromPlayerId?: string;
@@ -1135,6 +1187,225 @@ function commanderMailPanel(view: PlayerView, busy: boolean): string {
     </form>${list}`;
 }
 
+function resourceTotal(
+  resources: { metal?: number; crystal?: number; deuterium?: number } | null | undefined,
+): number {
+  if (!resources) return 0;
+  return (resources.metal ?? 0) + (resources.crystal ?? 0) + (resources.deuterium ?? 0);
+}
+
+function coordsSortKey(coords: { galaxy: number; system: number; slot: number }): string {
+  const part = (n: number) => String(Math.floor(n)).padStart(4, "0");
+  return `${part(coords.galaxy)}:${part(coords.system)}:${part(coords.slot)}`;
+}
+
+type ReportIndexKind = "combat" | "spy" | "expedition" | "transport";
+
+type ReportIndexRow = {
+  category: Exclude<ReportCategory, "all">;
+  kind: ReportIndexKind;
+  id: string;
+  target: string;
+  at: number;
+  lootText: string;
+  lootValue: number;
+  coordsHtml: string;
+  coordsSort: string;
+  unread: boolean;
+  actions: string;
+};
+
+function reportOpenButton(kind: ReportIndexKind, id: string, busy: boolean): string {
+  if (kind === "transport") return "";
+  return `<button type="button" class="ghost" data-open-report="${escapeAttr(kind)}:${escapeAttr(id)}" data-testid="report-table-open-${escapeAttr(kind)}-${escapeAttr(id)}" ${busy ? "disabled" : ""}>Open</button>`;
+}
+
+function reportDetailsLink(kind: string, id: string): string {
+  return `<a class="report-jump" href="#msg-${escapeAttr(kind)}-${escapeAttr(id)}">Details</a>`;
+}
+
+function collectReportIndex(view: PlayerView, busy: boolean): ReportIndexRow[] {
+  const rows: ReportIndexRow[] = [];
+  for (const report of view.reports ?? []) {
+    const id = report.id;
+    rows.push({
+      category: "combat",
+      kind: "combat",
+      id,
+      target: `${report.attackerName} vs ${report.defenderName}`,
+      at: report.at,
+      lootText: resourceNames(report.loot) || "—",
+      lootValue: resourceTotal(report.loot),
+      coordsHtml: fmtCoordsLink(report.targetCoords),
+      coordsSort: coordsSortKey(report.targetCoords),
+      unread: false,
+      actions: `<span class="report-quick">${reportOpenButton("combat", id, busy)}${reportDetailsLink("combat", id)}</span>`,
+    });
+  }
+  for (const report of view.spyReports ?? []) {
+    const id = report.id;
+    const own = ownsReportCoords(view, report.targetCoords);
+    const attack = own
+      ? ""
+      : `<button type="button" data-spy-attack="${escapeAttr(id)}" data-testid="report-table-attack-${escapeAttr(id)}" ${busy ? "disabled" : ""}>Attack</button>`;
+    const message = `<button type="button" data-spy-message="${escapeAttr(id)}" data-testid="report-table-message-${escapeAttr(id)}" ${busy ? "disabled" : ""}>Message</button>`;
+    rows.push({
+      category: "espionage",
+      kind: "spy",
+      id,
+      target: report.targetName,
+      at: report.at,
+      lootText: resourceNames(report.resources) || "—",
+      lootValue: resourceTotal(report.resources),
+      coordsHtml: fmtCoordsLink(report.targetCoords),
+      coordsSort: coordsSortKey(report.targetCoords),
+      unread: false,
+      actions: `<span class="report-quick">${attack}${message}${reportOpenButton("spy", id, busy)}${reportDetailsLink("spy", id)}</span>`,
+    });
+  }
+  for (const report of view.expeditionReports ?? []) {
+    const id = report.id;
+    rows.push({
+      category: "expeditions",
+      kind: "expedition",
+      id,
+      target: report.summary || "Expedition",
+      at: report.at,
+      lootText: resourceNames(report.cargoGained) || "—",
+      lootValue: resourceTotal(report.cargoGained),
+      coordsHtml: fmtCoordsLink(report.targetCoords),
+      coordsSort: coordsSortKey(report.targetCoords),
+      unread: false,
+      actions: `<span class="report-quick">${reportOpenButton("expedition", id, busy)}${reportDetailsLink("expedition", id)}</span>`,
+    });
+  }
+  const transportIds = new Set(
+    collectInbox(view)
+      .filter(
+        (item) =>
+          item.kind !== "combat" && item.kind !== "spy" && item.kind !== "expedition",
+      )
+      .map((item) => item.id),
+  );
+  for (const entry of view.player.eventLog ?? []) {
+    if (!transportIds.has(entry.id)) continue;
+    const read = entry.readAt != null;
+    const mark = read
+      ? ""
+      : `<button type="button" class="ghost" data-event-read="${escapeAttr(entry.id)}" data-testid="report-table-read-${escapeAttr(entry.id)}" ${busy ? "disabled" : ""}>Mark read</button>`;
+    rows.push({
+      category: "transport",
+      kind: "transport",
+      id: entry.id,
+      target: entry.title,
+      at: entry.createdAt,
+      lootText: entry.body || "—",
+      lootValue: 0,
+      coordsHtml: "—",
+      coordsSort: "",
+      unread: !read,
+      actions: `<span class="report-quick">${mark}${reportDetailsLink(entry.kind, entry.id)}</span>`,
+    });
+  }
+  return rows;
+}
+
+function compareReportRows(a: ReportIndexRow, b: ReportIndexRow): number {
+  let diff = 0;
+  switch (reportSortKey) {
+    case "target":
+      diff = a.target.localeCompare(b.target);
+      break;
+    case "age":
+      diff = a.at - b.at;
+      break;
+    case "loot":
+      diff = a.lootValue - b.lootValue;
+      break;
+    case "coords":
+      diff = a.coordsSort.localeCompare(b.coordsSort);
+      break;
+    default: {
+      const unexpected: never = reportSortKey;
+      return unexpected;
+    }
+  }
+  if (diff === 0) diff = a.id.localeCompare(b.id);
+  return reportSortDir === "asc" ? diff : -diff;
+}
+
+function reportUnread(rows: readonly ReportIndexRow[], category: ReportCategory): number {
+  let unread = 0;
+  for (const row of rows) {
+    if (!row.unread) continue;
+    if (category !== "all" && row.category !== category) continue;
+    unread += 1;
+  }
+  return unread;
+}
+
+function reportTabButton(
+  id: ReportCategory,
+  label: string,
+  rows: readonly ReportIndexRow[],
+): string {
+  const pressed = id === reportCategory;
+  const unread = reportUnread(rows, id);
+  const badge =
+    unread > 0
+      ? `<span class="nav-badge" data-testid="report-tab-unread-${id}">${fmt(unread)}</span>`
+      : "";
+  return `<button type="button" class="ghost inbox-filter${pressed ? " active" : ""}" data-report-category="${id}" data-testid="report-tab-${id}" aria-pressed="${pressed ? "true" : "false"}">${escapeHtml(label)}${badge}</button>`;
+}
+
+function reportSortHeader(key: ReportSortKey, label: string): string {
+  const active = reportSortKey === key;
+  const aria = active ? (reportSortDir === "asc" ? "ascending" : "descending") : "none";
+  const mark = active ? (reportSortDir === "asc" ? " ↑" : " ↓") : "";
+  return `<th scope="col"><button type="button" data-report-sort="${key}" data-testid="report-sort-${key}" aria-sort="${aria}">${escapeHtml(label)}${mark}</button></th>`;
+}
+
+function reportIndexHtml(view: PlayerView, busy: boolean): string {
+  const rows = collectReportIndex(view, busy);
+  const visible = (reportCategory === "all"
+    ? rows
+    : rows.filter((row) => row.category === reportCategory)
+  ).slice().sort(compareReportRows);
+  const tabs = `<div class="inbox-filters report-categories" role="tablist" aria-label="Report categories" data-testid="report-categories">
+    ${reportTabButton("espionage", "Espionage", rows)}
+    ${reportTabButton("combat", "Combat", rows)}
+    ${reportTabButton("expeditions", "Expeditions", rows)}
+    ${reportTabButton("transport", "Transport/Other", rows)}
+    ${reportTabButton("all", "All", rows)}
+  </div>`;
+  const body =
+    visible.length === 0
+      ? `<p class="hint" data-testid="report-table-empty">No reports in this category.</p>`
+      : `<div class="report-table-wrap"><table class="report-table" data-testid="messages-report-table">
+        <thead><tr>
+          ${reportSortHeader("target", "Commander / Target")}
+          ${reportSortHeader("age", "Age / Time")}
+          ${reportSortHeader("loot", "Resources / Loot")}
+          ${reportSortHeader("coords", "Coordinates")}
+          <th scope="col">Quick actions</th>
+        </tr></thead>
+        <tbody>
+          ${visible
+            .map(
+              (row) => `<tr data-testid="report-row-${escapeAttr(row.kind)}-${escapeAttr(row.id)}" data-report-category="${row.category}">
+            <td>${escapeHtml(row.target)}</td>
+            <td><time datetime="${escapeAttr(new Date(row.at).toISOString())}">${escapeHtml(fmtWhen(row.at))}</time></td>
+            <td>${escapeHtml(row.lootText)}</td>
+            <td>${row.coordsHtml}</td>
+            <td>${row.actions}</td>
+          </tr>`,
+            )
+            .join("")}
+        </tbody>
+      </table></div>`;
+  return `${tabs}${body}`;
+}
+
 export function messagesPageHtml(
   view: PlayerView,
   opts?: { busy?: boolean; filter?: InboxFilter },
@@ -1245,7 +1516,7 @@ export function messagesPageHtml(
           : alertCount;
 
   return `
-    <section class="panel" data-testid="messages-panel" data-inbox-filter="${filter}" data-messages-tab="${messagesTab}">
+    <section class="panel" data-testid="messages-panel" data-inbox-filter="${filter}" data-report-category="${reportCategory}" data-messages-tab="${messagesTab}">
       <h2>Messages</h2>
       <div class="inbox-filters" role="tablist" aria-label="Messages sections">
         <button type="button" class="ghost inbox-filter${messagesTab === "inbox" ? " active" : ""}" data-messages-tab="inbox" data-testid="messages-tab-inbox" aria-pressed="${messagesTab === "inbox" ? "true" : "false"}">Inbox</button>
@@ -1270,6 +1541,8 @@ export function messagesPageHtml(
       <div class="inbox-filters" aria-label="Delete messages">
         ${deleteControl(filter, deleteCount, busy)}
       </div>
+      ${reportIndexHtml(view, busy)}
+      <h3 class="subhead">Inbox detail</h3>
       ${list}`}
       ${renderReportSubwindow(view, busy)}
     </section>`;

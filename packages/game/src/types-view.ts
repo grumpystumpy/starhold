@@ -1399,6 +1399,18 @@ export interface InviteRecord {
   expiresAt: number;
 }
 
+/**
+ * Cumulative counters for expedition resource tiers 6–10.
+ * Older saves omit the object. Each missing counter reads as 0.
+ * Total universe points are not stored here.
+ */
+export interface UniverseMilestones {
+  shipsDestroyed: number;
+  battlesFought: number;
+  expeditionsCompleted: number;
+  enemyMiniPlanetsDestroyed: number;
+}
+
 export interface UniverseState {
   id: string;
   name: string;
@@ -1531,6 +1543,11 @@ export interface UniverseState {
    * Never copied onto the 30s player view.
    */
   playerTradeOffers?: Record<string, PlayerTradeOffer>;
+  /**
+   * Expedition milestone counters. Older saves omit this and still load.
+   * `ensureUniverseShape` does not invent it. Universe points stay live.
+   */
+  milestones?: UniverseMilestones;
 }
 
 export type GalaxyEventType = "meteor_shower" | "solar_flare";
