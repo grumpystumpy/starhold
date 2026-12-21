@@ -1,144 +1,101 @@
 import assert from "node:assert/strict";
-import { createServer, type Server } from "node:http";
 import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
-import { chromium, type Browser, type Page } from "playwright";
 
-const uiDir = path.dirname(fileURLToPath(import.meta.url));
-
-const viewports = [
-  { name: "desktop", width: 1280, height: 800 },
-  { name: "phone", width: 390, height: 844 },
-] as const;
-
-function markup(kind: "short" | "tall" | "dossier"): string {
-  const body =
-    kind === "tall"
-      ? `<div>${Array.from({ length: 80 }, (_, i) => `<p>Round ${i} — ships fired, shields absorbed, losses recorded.</p>`).join("")}</div>`
-      : "<p>Metal 12000, crystal 4000, deuterium 800.</p>";
-  if (kind === "dossier") {
-    return `<div class="report-subwindow-backdrop" data-testid="commander-dossier">
-      <section class="report-subwindow commander-dossier" data-testid="commander-dossier-card">
-        <div class="report-subwindow-header">
-          <h3 class="report-subwindow-title">Commander — a long public name that wraps on a phone</h3>
-          <button type="button" class="report-subwindow-close" data-testid="commander-dossier-close" aria-label="Close">✕</button>
-        </div>
-        ${body}
-      </section>
-    </div>`;
+function blockFrom(css: string, openBrace: number): string {
+  assert.equal(css[openBrace], "{");
+  let depth = 0;
+  for (let i = openBrace; i < css.length; i++) {
+    if (css[i] === "{") depth += 1;
+    else if (css[i] === "}") {
+      depth -= 1;
+      if (depth === 0) return css.slice(openBrace, i + 1);
+    }
   }
-  return `<div class="report-subwindow-backdrop">
-    <div class="report-subwindow combat-report-win" data-testid="report-subwindow">
-      <div class="report-subwindow-header">
-        <h3 class="report-subwindow-title">Combat Report — Attacker (1:42:8) vs Defender (1:42:9)</h3>
-        <button type="button" class="report-subwindow-close" data-testid="close-report-window" aria-label="Close">✕</button>
-      </div>
-      ${body}
-    </div>
-  </div>`;
+  assert.fail("unclosed block");
 }
 
-async function listen(): Promise<{ server: Server; origin: string }> {
-  const server = createServer(async (req, res) => {
-    const url = new URL(req.url ?? "/", "http://127.0.0.1");
-    if (url.pathname === "/") {
-      res.setHeader("content-type", "text/html; charset=utf-8");
-      res.end(
-        "<!doctype html><html><head><link rel=\"stylesheet\" href=\"/styles.css\"></head><body><div id=\"root\"></div></body></html>",
-      );
-      return;
-    }
-    const rel = decodeURIComponent(url.pathname).replace(/^\/+/, "");
-    const file = path.normalize(path.join(uiDir, rel));
-    if (rel.includes("..") || !file.startsWith(`${uiDir}${path.sep}`)) {
-      res.statusCode = 403;
-      res.end();
-      return;
-    }
-    try {
-      const text = await readFile(file);
-      res.setHeader("content-type", "text/css; charset=utf-8");
-      res.end(text);
-    } catch {
-      res.statusCode = 404;
-      res.end();
-    }
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const address = server.address();
-  if (!address || typeof address === "string") throw new Error("no port");
-  return { server, origin: `http://127.0.0.1:${address.port}` };
+function ruleBody(css: string, selector: string): string {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = new RegExp(`(?:^|\\n)[ \\t]*${escaped}\\s*\\{`).exec(css);
+  assert.ok(match, `missing ${selector}`);
+  const open = match.index + match[0].length - 1;
+  return blockFrom(css, open);
 }
 
-async function show(page: Page, kind: "short" | "tall" | "dossier"): Promise<void> {
-  await page.evaluate((html) => {
-    const root = document.getElementById("root");
-    if (!root) throw new Error("missing root");
-    root.innerHTML = html;
-  }, markup(kind));
-}
-
-async function expectAnchored(page: Page, testId: string, short: boolean): Promise<void> {
-  const backdrop = page.locator(".report-subwindow-backdrop");
-  const panel = page.getByTestId(testId);
-  const close = panel.locator(".report-subwindow-close");
-  await panel.waitFor({ state: "visible" });
-  const style = await backdrop.evaluate((el) => {
-    const computed = getComputedStyle(el);
-    return { alignItems: computed.alignItems, overflowY: computed.overflowY };
-  });
-  assert.equal(style.alignItems, "flex-start");
-  assert.equal(style.overflowY, "auto");
-
-  const box = await panel.boundingBox();
-  const closeBox = await close.boundingBox();
-  const viewport = page.viewportSize();
-  assert.ok(box && closeBox && viewport);
-  assert.ok(box.y >= 0 && box.y <= 28, `${testId} top ${box.y}`);
-  assert.ok(closeBox.y >= 0 && closeBox.y + closeBox.height <= viewport.height + 1);
-  assert.ok(closeBox.x >= 0 && closeBox.x + closeBox.width <= viewport.width + 1);
-  assert.ok(box.x >= -1 && box.x + box.width <= viewport.width + 1);
-  assert.ok(box.y + box.height <= viewport.height + 1);
-  if (short) {
-    assert.ok(box.y + box.height / 2 < viewport.height / 2);
-  } else {
-    const overflow = await panel.evaluate((el) => el.scrollHeight - el.clientHeight);
-    assert.ok(overflow > 20, `expected the report to scroll, overflow ${overflow}`);
+function mediaBlock(css: string, header: RegExp, needle: string): string {
+  const flags = header.flags.includes("g") ? header.flags : `${header.flags}g`;
+  const re = new RegExp(header.source, flags);
+  for (const match of css.matchAll(re)) {
+    const open = match.index + match[0].lastIndexOf("{");
+    const full = css.slice(match.index, open) + blockFrom(css, open);
+    if (full.includes(needle)) return full;
   }
+  assert.fail(`no media block contains ${needle}`);
 }
 
 describe("report subwindow layout", () => {
-  let browser: Browser;
-  let server: Server;
-  let origin = "";
+  it("anchors the backdrop at the top and keeps the panel inside the viewport", async () => {
+    const css = await readFile(new URL("./styles.css", import.meta.url), "utf8");
+    const backdrop = ruleBody(css, ".report-subwindow-backdrop");
+    assert.match(backdrop, /display:\s*flex/);
+    assert.match(backdrop, /align-items:\s*flex-start/);
+    assert.match(backdrop, /justify-content:\s*center/);
+    assert.match(backdrop, /overflow-y:\s*auto/);
+    assert.match(backdrop, /padding:\s*1\.25rem\s+1rem\s+1rem/);
+    assert.doesNotMatch(backdrop, /align-items:\s*center/);
 
-  it("opens battle reports and the commander dossier at the top on desktop and phone", async () => {
-    const started = await listen();
-    server = started.server;
-    origin = started.origin;
-    browser = await chromium.launch({ headless: true });
-    try {
-      for (const viewport of viewports) {
-        const page = await browser.newPage({ viewport: { width: viewport.width, height: viewport.height } });
-        await page.route("**/*", (route) => {
-          const url = route.request().url();
-          if (url.startsWith(origin)) return route.continue();
-          return route.abort();
-        });
-        await page.goto(origin, { waitUntil: "load" });
-        await show(page, "short");
-        await expectAnchored(page, "report-subwindow", true);
-        await show(page, "tall");
-        await expectAnchored(page, "report-subwindow", false);
-        await show(page, "dossier");
-        await expectAnchored(page, "commander-dossier-card", true);
-        await page.close();
-      }
-    } finally {
-      await browser.close();
-      await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
-    }
+    const panel = ruleBody(css, ".report-subwindow");
+    assert.match(panel, /flex-shrink:\s*0/);
+    assert.match(panel, /width:\s*100%/);
+    assert.match(panel, /overflow-y:\s*auto/);
+    assert.match(panel, /max-height:\s*calc\(100vh - 2\.25rem\)/);
+    assert.match(panel, /max-height:\s*calc\(100dvh - 2\.25rem\)/);
+
+    const header = ruleBody(css, ".report-subwindow-header");
+    assert.match(header, /display:\s*flex/);
+    assert.match(header, /align-items:\s*center/);
+    assert.match(header, /justify-content:\s*space-between/);
+
+    const title = ruleBody(css, ".report-subwindow-title");
+    assert.match(title, /overflow-wrap:\s*anywhere/);
+
+    const close = ruleBody(css, ".report-subwindow-close");
+    assert.match(close, /cursor:\s*pointer/);
+
+    const phone = mediaBlock(css, /@media\s*\(\s*max-width:\s*640px\s*\)\s*\{/, ".report-subwindow-backdrop");
+    const phoneBackdrop = ruleBody(phone, ".report-subwindow-backdrop");
+    assert.match(phoneBackdrop, /align-items:\s*flex-start/);
+    assert.match(phoneBackdrop, /padding:\s*0\.75rem\s+0\.5rem/);
+    assert.doesNotMatch(phoneBackdrop, /align-items:\s*center/);
+    const phonePanel = ruleBody(phone, ".report-subwindow");
+    assert.match(phonePanel, /max-height:\s*calc\(100vh - 1\.5rem\)/);
+    assert.match(phonePanel, /max-height:\s*calc\(100dvh - 1\.5rem\)/);
+    assert.match(phonePanel, /padding:\s*0\.75rem/);
+    const phoneHeader = ruleBody(phone, ".report-subwindow-header");
+    assert.match(phoneHeader, /align-items:\s*flex-start/);
+  });
+
+  it("keeps battle, spy, expedition, and dossier close buttons in the top header", async () => {
+    const messages = await readFile(new URL("./render-messages.ts", import.meta.url), "utf8");
+    const backdrops = messages.match(/class="report-subwindow-backdrop"/g) ?? [];
+    assert.equal(backdrops.length, 3);
+    const headers = [
+      ...messages.matchAll(
+        /class="report-subwindow-header">[\s\S]*?class="report-subwindow-title">(?:Combat Report|Espionage Report|Expedition Report)[\s\S]*?class="report-subwindow-close ghost"[\s\S]*?data-testid="close-report-window"[\s\S]*?<\/button>\s*<\/div>/g,
+      ),
+    ];
+    assert.equal(headers.length, 3);
+    assert.match(messages, /class="report-subwindow \$\{pres\.className\}"/);
+    assert.match(messages, /data-testid="report-subwindow"/);
+
+    const dossier = await readFile(new URL("./commander-dossier.ts", import.meta.url), "utf8");
+    assert.match(dossier, /class="report-subwindow-backdrop"/);
+    assert.match(dossier, /class="report-subwindow commander-dossier"/);
+    assert.match(dossier, /data-testid="commander-dossier-card"/);
+    assert.match(
+      dossier,
+      /class="report-subwindow-header">[\s\S]*?class="report-subwindow-title"[\s\S]*?class="report-subwindow-close ghost"[\s\S]*?data-testid="commander-dossier-close"[\s\S]*?<\/button>\s*<\/div>/,
+    );
   });
 });

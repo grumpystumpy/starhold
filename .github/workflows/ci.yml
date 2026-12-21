@@ -49,6 +49,9 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
+      - name: Report subwindow layout
+        run: node scripts/report-subwindow-layout.mjs
+
       - name: Start API + static
         env:
           # Skip NPC raid combat so e2e metal bank is not drained by ~200 hourly pirates.

@@ -8,6 +8,7 @@ What it does:
 - verifies the web test script still includes `apps/web/src/save-fixture.test.ts`
 - runs the unit suite, typecheck, and production build
 - installs Playwright Chromium
+- runs `node scripts/report-subwindow-layout.mjs` immediately after that install, before the game server starts, so the report-window top-anchor check (desktop 1280×800 and phone 390×844) never runs inside `npm test`
 - generates and masks a throwaway `SESSION_SECRET` for the run; it does not use repository secrets
 - starts the server in its own process group on a fresh universe (unique `STARHOLD_UNIVERSE_KEY` per run, on a fresh runner)
 - runs the full browser and quality-gate matrix:

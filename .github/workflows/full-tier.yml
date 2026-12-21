@@ -60,6 +60,9 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
+      - name: Report subwindow layout
+        run: node scripts/report-subwindow-layout.mjs
+
       - name: Generate throwaway session secret
         run: |
           secret="$(openssl rand -hex 32)"
