@@ -9,6 +9,7 @@ import {
   type RivalLedgerEntry,
 } from "@starhold/game";
 import { flightProgress, flightTrailKind } from "../fleet-flight";
+import { serverNow } from "../server-clock";
 import { fmt, fmtCompact, fmtCoords, fmtCoordsLink, fmtEta, remainingSeconds } from "./format";
 import { isFleetSaveDismissed } from "./fleet-save-dismiss";
 import { escapeAttr, escapeHtml } from "./render-escape";
@@ -66,6 +67,31 @@ export function fleetEventGroup(fleet: FleetMission, hostile: boolean): FleetEve
 
 export function formatEventCountdown(arrivesAt: number, now: number): string {
   return fmtEta(remainingSeconds(arrivesAt, now));
+}
+
+const resolvingFleetEvents = new Set<string>();
+
+export function fleetEventDomId(fleetId: string, hostile: boolean): string {
+  return `${hostile ? "hostile-" : ""}${fleetId}`;
+}
+
+export function fleetEventResolveKey(fleetId: string, arrivesAt: number, hostile: boolean): string {
+  return `${fleetEventDomId(fleetId, hostile)}:${arrivesAt}`;
+}
+
+/** Overdue rows waiting on the arrival refresh. Cleared when the next state paint drops them. */
+export function setResolvingFleetEvents(keys: readonly string[]): void {
+  resolvingFleetEvents.clear();
+  for (const key of keys) resolvingFleetEvents.add(key);
+}
+
+export function isFleetEventResolving(key: string): boolean {
+  return resolvingFleetEvents.has(key);
+}
+
+export function eventCountdownText(arrivesAt: number, now: number, eventKey: string): string {
+  if (now >= arrivesAt && resolvingFleetEvents.has(eventKey)) return "Resolving…";
+  return formatEventCountdown(arrivesAt, now);
 }
 
 function missionLabel(mission: string): string {
@@ -291,7 +317,14 @@ export function eventsBannerHtml(
       minute: "2-digit",
     });
     const progress = Math.round(flightProgress(fleet.departedAt, fleet.arrivesAt, now) * 100);
-    const id = escapeHtml(`${hostile ? "hostile-" : ""}${fleet.id}`);
+    const domId = fleetEventDomId(fleet.id, hostile);
+    const id = escapeHtml(domId);
+    const countdown = eventCountdownText(
+      fleet.arrivesAt,
+      now,
+      fleetEventResolveKey(fleet.id, fleet.arrivesAt, hostile),
+    );
+    const resolvingAttr = countdown === "Resolving…" ? ' data-event-resolving="1"' : "";
     const testid = isSoonest ? ' data-testid="event-soonest"' : "";
     const tag = isSoonest ? "div" : "li";
     const missionCls = fleet.mission === "occupy" ? " mission-occupy" : "";
@@ -303,7 +336,7 @@ export function eventsBannerHtml(
     const clock = `<time class="event-arrival-clock" data-testid="event-arrival-clock" datetime="${escapeAttr(arrivalDate.toISOString())}">${escapeHtml(arrival)}</time>`;
     const bar = `<span class="event-progress" data-event-progress role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}" aria-label="Flight progress" style="--event-progress:${progress}%"><span class="event-progress-fill"></span></span>`;
 
-    return `<${tag} class="event-row ${presentation.className} event-trail-${trail}${missionCls}" data-event-id="${id}" data-event-arrives-at="${fleet.arrivesAt}" data-event-departed-at="${fleet.departedAt}"${testid}><span class="event-kind">${presentation.label}</span><span class="event-route"><span class="${fleet.mission === "occupy" ? "mission-occupy" : ""}">${escapeHtml(missionLabel(fleet.mission))}</span> · ${routeFrom} → ${routeTo}</span><span class="event-arrival">${clock} · <span data-event-countdown>${formatEventCountdown(fleet.arrivesAt, now)}</span></span>${bar}${recall}${save}</${tag}>`;
+    return `<${tag} class="event-row ${presentation.className} event-trail-${trail}${missionCls}" data-event-id="${id}" data-event-arrives-at="${fleet.arrivesAt}" data-event-departed-at="${fleet.departedAt}"${testid}><span class="event-kind">${presentation.label}</span><span class="event-route"><span class="${fleet.mission === "occupy" ? "mission-occupy" : ""}">${escapeHtml(missionLabel(fleet.mission))}</span> · ${routeFrom} → ${routeTo}</span><span class="event-arrival">${clock} · <span data-event-countdown${resolvingAttr}>${escapeHtml(countdown)}</span></span>${bar}${recall}${save}</${tag}>`;
   };
 
   const counts: Record<FleetEventGroup, number> = {
@@ -356,15 +389,21 @@ export function startEventsCountdown(
   }
   if (timer !== undefined) return;
   timer = window.setInterval(() => {
-    const now = Date.now();
+    const now = serverNow();
     document
       .querySelectorAll<HTMLElement>("[data-event-arrives-at]")
       .forEach((row) => {
         const arrivesAt = Number(row.dataset.eventArrivesAt);
         if (!Number.isFinite(arrivesAt)) return;
         const countdown = row.querySelector<HTMLElement>("[data-event-countdown]");
+        const eventKey = `${row.dataset.eventId ?? ""}:${arrivesAt}`;
         if (countdown) {
-          countdown.textContent = formatEventCountdown(arrivesAt, now);
+          const text = eventCountdownText(arrivesAt, now, eventKey);
+          countdown.textContent = text;
+          if (countdown.dataset) {
+            if (text === "Resolving…") countdown.dataset.eventResolving = "1";
+            else delete countdown.dataset.eventResolving;
+          }
         }
         const progress = row.querySelector<HTMLElement>("[data-event-progress]");
         const departedAt = Number(row.dataset.eventDepartedAt);
@@ -388,6 +427,7 @@ export function stopEventsCountdown(): void {
     timer = undefined;
   }
   refreshEvents = undefined;
+  refreshedArrivals.clear();
 }
 
 let watchedPlayerId: string | null = null;

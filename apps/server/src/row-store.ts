@@ -3054,6 +3054,37 @@ export function restoreUnresolvedFleets(loaded: LoadedRows): void {
   }
 }
 
+/**
+ * True when this read changed a fleet's arrival (phase, time, or removal).
+ * A quiet resource tick is not an arrival. Used so a missed lock does not
+ * pretend the fleet already resolved.
+ */
+function fleetArrivalMoved(loaded: LoadedRows): boolean {
+  const live = loaded.universe.fleets ?? {};
+  const seen = new Set<string>();
+  for (const fleet of Object.values(live)) {
+    seen.add(fleet.id);
+    const prev = loaded.fleetSnapshots.get(fleet.id);
+    if (!prev) continue;
+    if (prev.phase !== fleet.phase || prev.arrivesAt !== fleet.arrivesAt) return true;
+  }
+  for (const id of loaded.fleetSnapshots.keys()) {
+    if (!seen.has(id)) return true;
+  }
+  return false;
+}
+
+function markFleetPersistMissed<T>(result: T): T {
+  if (!(result instanceof Response)) return result;
+  const headers = new Headers(result.headers);
+  headers.set("X-Starhold-Fleet-Persist", "missed");
+  return new Response(result.body, {
+    status: result.status,
+    statusText: result.statusText,
+    headers,
+  }) as T;
+}
+
 function memorySystems(universe: UniverseState): Map<string, SystemWrite> {
   const map = new Map<string, SystemWrite>();
   const bucket = (galaxy: number, system: number) => {
@@ -4522,6 +4553,10 @@ export async function withRowUniverse<T>(
       }
       if (!kv || !(await acquireLocks(kv, locks, false))) {
         dropPush(loaded.universe);
+        // A lost lock is still HTTP 200. Mark the body so the client keeps
+        // the last saved fleet and retries instead of dropping the row.
+        // Scan only on this miss so a quiet locked read stays on the old budget.
+        if (fleetArrivalMoved(loaded)) return markFleetPersistMissed(result);
         return result;
       }
       try {
@@ -4530,7 +4565,12 @@ export async function withRowUniverse<T>(
         return result;
       } catch (err) {
         dropPush(loaded.universe);
-        if (!(err instanceof RowStaleError) || attempt === 2) return result;
+        if (!(err instanceof RowStaleError) || attempt === 2) {
+          if (err instanceof RowStaleError && fleetArrivalMoved(loaded)) {
+            return markFleetPersistMissed(result);
+          }
+          return result;
+        }
       } finally {
         await releaseLocks(kv, locks);
       }

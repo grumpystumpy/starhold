@@ -1370,6 +1370,77 @@ describe("row save review fixes", () => {
     assert.equal(stored.universe.fleets["fleet-cross"], undefined);
   });
 
+  it("resolves a due outbound fleet and its return on /api/state without skipping the tick", async () => {
+    const { db } = sqliteD1();
+    const source = fixture();
+    const alpha = Object.values(source.players).find((player) => player.name === "OldHand")!;
+    const home = source.planets[alpha.homePlanetId]!;
+    const now = Date.now();
+    source.fleets["fleet-home"] = {
+      id: "fleet-home",
+      ownerPlayerId: alpha.id,
+      originPlanetId: home.id,
+      targetPlanetId: null,
+      targetPlayerId: null,
+      targetCoords: { ...home.coords, slot: 16 },
+      mission: "harvest",
+      ships: { scout: 2 },
+      cargo: { metal: 15, crystal: 0, deuterium: 0 },
+      departedAt: now - 60_000,
+      arrivesAt: now - 1_000,
+      phase: "outbound",
+      reportId: null,
+    };
+    await migrateAll(db, source);
+    const store = createD1Store(db);
+    const app = createApp();
+    const scope = {
+      kv: store,
+      db,
+      mode: "d1" as const,
+      method: "GET",
+      cpuMs: 0,
+      budget: workersTickBudget(),
+    };
+    const call = () =>
+      runWithScope(scope, () =>
+        app.request(`/api/state?playerId=${encodeURIComponent(alpha.id)}`),
+      );
+
+    const outbound = await call();
+    const outboundBody = (await outbound.json()) as {
+      error?: string;
+      fleets?: Array<{ id: string; phase: string; arrivesAt: number }>;
+    };
+    assert.equal(outbound.status, 200, outboundBody.error ?? "");
+    assert.equal(outbound.headers.get("X-Starhold-State-Tick"), "advanced");
+    const turned = outboundBody.fleets?.find((fleet) => fleet.id === "fleet-home");
+    assert.equal(turned?.phase, "returning");
+    const afterOutbound = await loadWorkingSet(db, { playerIds: [alpha.id] });
+    assert.equal(afterOutbound.universe.fleets["fleet-home"]?.phase, "returning");
+
+    await runWithScope({ ...scope, method: "POST" }, () =>
+      withUniverse((universe) => {
+        const fleet = universe.fleets["fleet-home"];
+        assert.ok(fleet);
+        fleet.arrivesAt = Date.now() - 1_000;
+      }, { playerIds: [alpha.id] }),
+    );
+
+    const back = await call();
+    const backBody = (await back.json()) as {
+      error?: string;
+      fleets?: Array<{ id: string }>;
+    };
+    assert.equal(back.status, 200, backBody.error ?? "");
+    assert.equal(back.headers.get("X-Starhold-State-Tick"), "advanced");
+    assert.equal(backBody.fleets?.some((fleet) => fleet.id === "fleet-home"), false);
+    const stored = await loadWorkingSet(db, { playerIds: [alpha.id] });
+    assert.equal(stored.universe.fleets["fleet-home"], undefined);
+    assert.ok((stored.universe.planets[home.id]?.ships.scout ?? 0) >= 2);
+    assert.ok((stored.universe.planets[home.id]?.resources.metal ?? 0) >= 15);
+  });
+
   it("merges debris into an unloaded system, clears a harvest, and keeps debris for 30 days", async () => {
     const { db } = sqliteD1();
     const source = fixture();

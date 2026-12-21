@@ -713,6 +713,70 @@ describe("player state payload", () => {
     }
   });
 
+  it("resolves a due outbound fleet on /api/state and then the return leg", async () => {
+    const app = createApp();
+    const join = await app.request("/api/join", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "DueHauler" }),
+    });
+    const joined = (await join.json()) as PlayerView;
+    const fleetId = "fleet-harvest-due";
+    await withUniverse((universe) => {
+      const home = universe.planets[joined.planet.id]!;
+      home.ships.scout = (home.ships.scout ?? 0);
+      universe.fleets[fleetId] = {
+        id: fleetId,
+        ownerPlayerId: joined.player.id,
+        originPlanetId: home.id,
+        targetPlanetId: null,
+        targetPlayerId: null,
+        targetCoords: { ...home.coords, slot: 16 },
+        mission: "harvest",
+        ships: { scout: 1 },
+        cargo: { metal: 40, crystal: 0, deuterium: 0 },
+        departedAt: Date.now() - 60_000,
+        arrivesAt: Date.now() - 5,
+        phase: "outbound",
+        reportId: null,
+      };
+    });
+
+    const outbound = await app.request(
+      `/api/state?playerId=${encodeURIComponent(joined.player.id)}`,
+    );
+    const outboundView = (await outbound.json()) as PlayerView;
+    assert.equal(outbound.status, 200);
+    assert.equal(outbound.headers.get("X-Starhold-State-Tick"), "advanced");
+    const turned = outboundView.fleets.find((fleet) => fleet.id === fleetId);
+    assert.ok(turned, "outbound arrival should arm the return leg");
+    assert.equal(turned?.phase, "returning");
+    assert.ok((turned?.arrivesAt ?? 0) > Date.now() - 1_000);
+
+    await withUniverse((universe) => {
+      const live = universe.fleets[fleetId];
+      assert.equal(live?.phase, "returning");
+      if (live) live.arrivesAt = Date.now() - 5;
+    });
+
+    const home = await app.request(
+      `/api/state?playerId=${encodeURIComponent(joined.player.id)}`,
+    );
+    const homeView = (await home.json()) as PlayerView;
+    assert.equal(home.status, 200);
+    assert.equal(home.headers.get("X-Starhold-State-Tick"), "advanced");
+    assert.equal(
+      homeView.fleets.some((fleet) => fleet.id === fleetId),
+      false,
+    );
+    await withUniverse((universe) => {
+      assert.equal(universe.fleets[fleetId], undefined);
+      const planet = universe.planets[joined.planet.id]!;
+      assert.ok((planet.ships.scout ?? 0) >= 1);
+      assert.ok(planet.resources.metal >= 40);
+    });
+  });
+
   it("routes validated Shop trades in both directions", async () => {
     const originalNow = Date.now;
     Date.now = () => 1_700_000_000_000;

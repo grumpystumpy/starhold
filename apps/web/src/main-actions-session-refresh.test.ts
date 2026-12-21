@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { after, it } from "node:test";
 import type { BuildQueueItem, DefenseQueueItem, PlayerView, ResearchQueueItem, ShipQueueItem } from "@starhold/game";
 import { OVERLOAD_MESSAGE } from "./api";
+import { eventsBannerHtml } from "./ui/render-events";
+import { noteServerClock, resetServerClockForTests } from "./server-clock";
 
 const { POLL_RETRY_DELAY_MS, startPolling, stopPolling } = await import("./main-actions-session");
 const { schedulePaint, session, setPaintImpl } = await import("./session");
@@ -98,10 +100,12 @@ function reset(): void {
   now = 1_700_000_000_000;
   session.view = null;
   setPaintImpl(() => {});
+  resetServerClockForTests();
 }
 
 after(() => {
   stopPolling();
+  resetServerClockForTests();
   window.setTimeout = originalSetTimeout;
   window.clearTimeout = originalClearTimeout;
   Date.now = originalDateNow;
@@ -443,6 +447,210 @@ it("fetches messages when that page opens", async () => {
   } finally {
     win.location = previousLocation;
     win.history = previousHistory;
+    globalThis.fetch = original;
+  }
+});
+
+function stateResponse(body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+function fleetBody(fleet: Record<string, unknown> | null, serverAt = now): PlayerView {
+  return {
+    ...view(),
+    now: serverAt,
+    fleets: fleet ? [fleet] : [],
+    hostileInbound: [],
+    ownedPlanets: [],
+  } as unknown as PlayerView;
+}
+
+it("resolves a fleet when the browser clock is 2s ahead of the server", async () => {
+  reset();
+  noteServerClock(now - 2_000, now);
+  const arrivesAt = now + 1_000;
+  let calls = 0;
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => {
+    calls += 1;
+    const serverAt = Date.now() - 2_000;
+    const stillThere = calls < 2;
+    return stateResponse(fleetBody(
+      stillThere
+        ? { id: "f1", ownerPlayerId: "p1", phase: "outbound", arrivesAt }
+        : null,
+      serverAt,
+    ));
+  };
+  try {
+    setView(fleetBody({ id: "f1", ownerPlayerId: "p1", phase: "outbound", arrivesAt }, now - 2_000));
+    await advanceBy(3_249);
+    assert.equal(calls, 0);
+    await advanceBy(1);
+    assert.equal(calls, 1);
+    assert.equal(session.view?.fleets.length, 1);
+    await advanceBy(499);
+    assert.equal(calls, 1);
+    await advanceBy(1);
+    assert.equal(calls, 2);
+    assert.equal(session.view?.fleets.length, 0);
+    await advanceBy(30_000);
+    assert.equal(calls, 2);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+it("refreshes a fleet that is already more than 10s overdue", async () => {
+  reset();
+  const arrivesAt = now - 10_000;
+  let calls = 0;
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => {
+    calls += 1;
+    return stateResponse(fleetBody(null, Date.now()));
+  };
+  try {
+    const overdue = fleetBody({
+      id: "f1",
+      ownerPlayerId: "p1",
+      phase: "returning",
+      arrivesAt,
+      mission: "harvest",
+      originPlanetId: "pl1",
+      targetCoords: { galaxy: 1, system: 1, slot: 16 },
+      departedAt: arrivesAt - 8_000,
+      ships: {},
+      cargo: { metal: 0, crystal: 0, deuterium: 0 },
+    });
+    setView(overdue);
+    const waiting = eventsBannerHtml(session.view!, Date.now());
+    assert.match(waiting, /Resolving…/);
+    assert.match(waiting, /data-event-resolving="1"/);
+    assert.match(waiting, /data-testid="events-dropdown"/);
+    await advanceBy(0);
+    assert.equal(calls, 1);
+    const cleared = eventsBannerHtml(session.view!, Date.now());
+    assert.doesNotMatch(cleared, /events-dropdown/);
+    assert.doesNotMatch(cleared, /data-event-id="f1"/);
+    await advanceBy(30_000);
+    assert.equal(calls, 1);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+it("arms the return-leg timer when an outbound fleet arrives", async () => {
+  reset();
+  const arrivesAt = now + 1_000;
+  let calls = 0;
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => {
+    calls += 1;
+    if (calls === 1) {
+      return stateResponse(fleetBody({
+        id: "f1",
+        ownerPlayerId: "p1",
+        phase: "returning",
+        arrivesAt: Date.now() + 4_000,
+      }, Date.now()));
+    }
+    return stateResponse(fleetBody(null, Date.now()));
+  };
+  try {
+    setView(fleetBody({ id: "f1", ownerPlayerId: "p1", phase: "outbound", arrivesAt }));
+    await advanceBy(1_249);
+    assert.equal(calls, 0);
+    await advanceBy(1);
+    assert.equal(calls, 1);
+    assert.equal(session.view?.fleets[0]?.phase, "returning");
+    await advanceBy(4_249);
+    assert.equal(calls, 1);
+    await advanceBy(1);
+    assert.equal(calls, 2);
+    assert.equal(session.view?.fleets.length, 0);
+    assert.doesNotMatch(eventsBannerHtml(session.view!, Date.now()), /events-dropdown/);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+it("stops arrival retries after the bounded backoff", async () => {
+  reset();
+  const arrivesAt = now - 1_000;
+  let calls = 0;
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => {
+    calls += 1;
+    return stateResponse(fleetBody({
+      id: "f1",
+      ownerPlayerId: "p1",
+      phase: "outbound",
+      arrivesAt,
+    }, Date.now()));
+  };
+  try {
+    setView(fleetBody({ id: "f1", ownerPlayerId: "p1", phase: "outbound", arrivesAt }));
+    await advanceBy(0);
+    assert.equal(calls, 1);
+    await advanceBy(500);
+    assert.equal(calls, 2);
+    await advanceBy(1_500);
+    assert.equal(calls, 3);
+    await advanceBy(3_000);
+    assert.equal(calls, 4);
+    await advanceBy(30_000);
+    assert.equal(calls, 4);
+    assert.equal(session.view?.fleets.length, 1);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+it("keeps the overdue fleet when the arrival read did not persist", async () => {
+  reset();
+  const arrivesAt = now - 1_000;
+  let calls = 0;
+  const original = globalThis.fetch;
+  const outbound = {
+    id: "f1",
+    ownerPlayerId: "p1",
+    phase: "outbound",
+    arrivesAt,
+  };
+  globalThis.fetch = async () => {
+    calls += 1;
+    if (calls === 1) {
+      return new Response(JSON.stringify(fleetBody({
+        id: "f1",
+        ownerPlayerId: "p1",
+        phase: "returning",
+        arrivesAt: Date.now() + 4_000,
+      }, Date.now())), {
+        status: 200,
+        headers: {
+          "content-type": "application/json",
+          "X-Starhold-Fleet-Persist": "missed",
+        },
+      });
+    }
+    return stateResponse(fleetBody(null, Date.now()));
+  };
+  try {
+    setView(fleetBody(outbound));
+    await advanceBy(0);
+    assert.equal(calls, 1);
+    assert.equal(session.view?.fleets[0]?.phase, "outbound");
+    assert.equal(session.view?.fleets[0]?.arrivesAt, arrivesAt);
+    await advanceBy(499);
+    assert.equal(calls, 1);
+    await advanceBy(1);
+    assert.equal(calls, 2);
+    assert.equal(session.view?.fleets.length, 0);
+  } finally {
     globalThis.fetch = original;
   }
 });
