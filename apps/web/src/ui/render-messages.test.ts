@@ -23,6 +23,8 @@ import {
   setInboxFilter,
   spyCompareSections,
   setMessagesTab,
+  setReportCategory,
+  setReportSort,
   spyReportActionsHtml,
 } from "./render-messages";
 import { fmt, fmtCompact } from "./format";
@@ -1422,6 +1424,126 @@ describe("first expedition story", () => {
       assert.match(windowHtml, /data-testid="first-expedition-report"/);
     } finally {
       closeReportWindow();
+    }
+  });
+});
+
+describe("message report categories", () => {
+  const combat = {
+    id: "c-late",
+    at: 500,
+    missionId: "m1",
+    attackerPlayerId: "p1",
+    defenderPlayerId: "p2",
+    attackerName: "Zed",
+    defenderName: "Quill",
+    targetCoords: { galaxy: 3, system: 4, slot: 5 },
+    attackerBefore: {},
+    attackerAfter: {},
+    defenderBefore: {},
+    defenderAfter: {},
+    defensesBefore: {},
+    defensesAfter: {},
+    loot: { metal: 100, crystal: 0, deuterium: 0 },
+    debrisCreated: { metal: 0, crystal: 0, deuterium: 0 },
+    outcome: "attacker_win",
+    rounds: 1,
+    summary: "Raid won",
+  } as PlayerView["reports"][number];
+  const spy = {
+    id: "s-early",
+    at: 100,
+    missionId: "m2",
+    spyPlayerId: "p1",
+    targetPlayerId: "p2",
+    targetName: "Alpha Target",
+    targetCoords: { galaxy: 1, system: 2, slot: 3 },
+    detail: 1,
+    resources: { metal: 9, crystal: 0, deuterium: 0 },
+    buildings: null,
+    ships: null,
+    defenses: null,
+    research: null,
+    summary: "Scan",
+  } as PlayerView["spyReports"][number];
+  const expedition = {
+    id: "e-mid",
+    at: 300,
+    missionId: "m3",
+    playerId: "p1",
+    targetCoords: { galaxy: 1, system: 1, slot: 16 },
+    kind: "resources",
+    cargoGained: { metal: 40, crystal: 0, deuterium: 0 },
+    shipsDelta: {},
+    summary: "Cache",
+  } as PlayerView["expeditionReports"][number];
+
+  function indexedView(): PlayerView {
+    return baseView({
+      reports: [combat],
+      spyReports: [spy],
+      expeditionReports: [expedition],
+      player: {
+        id: "p1",
+        name: "Alpha",
+        eventLog: [
+          {
+            id: "haul",
+            kind: "fleetReturn",
+            createdAt: 200,
+            readAt: null,
+            title: "Hauler returned",
+            body: "Metal delivered",
+          },
+        ],
+      } as PlayerView["player"],
+    });
+  }
+
+  it("filters report categories and sorts columns without dropping the inbox", () => {
+    setReportCategory("all");
+    setReportSort("age", "asc");
+    try {
+      const all = messagesPageHtml(indexedView(), { filter: "all" });
+      assert.match(all, /data-testid="report-tab-espionage"/);
+      assert.match(all, /data-testid="report-tab-combat"/);
+      assert.match(all, /data-testid="report-tab-expeditions"/);
+      assert.match(all, /data-testid="report-tab-transport"/);
+      assert.match(all, /data-testid="report-tab-all"/);
+      assert.match(all, /data-testid="report-tab-unread-transport">1</);
+      assert.match(all, /data-testid="report-tab-unread-all">1</);
+      assert.match(all, /data-testid="messages-report-table"/);
+      assert.match(all, /data-testid="inbox-filter-spy"/);
+      assert.match(all, /data-testid="messages-inbox"/);
+      assert.match(all, /data-testid="open-report-combat-c-late"/);
+      const order = ["report-row-spy-s-early", "report-row-transport-haul", "report-row-expedition-e-mid", "report-row-combat-c-late"];
+      let cursor = 0;
+      for (const id of order) {
+        const at = all.indexOf(`data-testid="${id}"`);
+        assert.ok(at > cursor, id);
+        cursor = at;
+      }
+      assert.match(all, /data-testid="report-table-attack-s-early"/);
+      assert.match(all, /data-testid="report-table-message-s-early"/);
+      assert.match(all, /data-testid="report-sort-age"[^>]*aria-sort="ascending"/);
+
+      setReportCategory("espionage");
+      const spies = messagesPageHtml(indexedView(), { filter: "all" });
+      assert.match(spies, /data-testid="report-row-spy-s-early"/);
+      assert.doesNotMatch(spies, /data-testid="report-row-combat-c-late"/);
+      assert.match(spies, /data-testid="message-combat-c-late"/);
+
+      setReportSort("target", "asc");
+      setReportCategory("all");
+      const byName = messagesPageHtml(indexedView(), { filter: "all" });
+      const alpha = byName.indexOf('data-testid="report-row-spy-s-early"');
+      const hauler = byName.indexOf('data-testid="report-row-transport-haul"');
+      const zed = byName.indexOf('data-testid="report-row-combat-c-late"');
+      assert.ok(alpha < hauler && hauler < zed);
+      assert.match(byName, /data-testid="report-sort-target"[^>]*aria-sort="ascending"/);
+    } finally {
+      setReportCategory("all");
+      setReportSort("age", "desc");
     }
   });
 });

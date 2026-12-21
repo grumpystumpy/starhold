@@ -11,7 +11,16 @@ import {
 import { RESOURCE_ART } from "./assets";
 import { fmt, fmtBonusPct, fmtCompact, fmtCoords } from "./format";
 import { planetDiscHtml } from "./planet-disc";
-import { NAV_LABELS, NAV_PAGES, PHONE_BAR_PAGES, PHONE_MORE_PAGES, type NavPage } from "./nav";
+import {
+  NAV_LABELS,
+  NAV_PAGES,
+  PHONE_BAR_PAGES,
+  PHONE_MORE_PAGES,
+  navShortcutFor,
+  type NavPage,
+  type NavShortcut,
+  type NavShortcutId,
+} from "./nav";
 import { creditsHref, creditsNavHtml } from "./render-credits";
 import { helpHref, helpNavHtml } from "./render-help";
 import { accountNavHtml, securityHref } from "./render-security";
@@ -248,6 +257,31 @@ function planetDropdown(view: PlayerView, busy: boolean): string {
   return `<label class="nav-dropdown-wrap" data-testid="planet-dropdown-wrap"><span class="nav-dropdown-label">Colony</span><select class="nav-dropdown" data-planet-select data-testid="planet-dropdown" aria-label="Planets, moons, and mini planets" ${busy ? "disabled" : ""}>${options}</select></label>`;
 }
 
+function shortcutIcon(id: NavShortcutId): string {
+  switch (id) {
+    case "fleet-movement":
+      return `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 8h9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M8.2 4.4 12.6 8 8.2 11.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    case "tech-tree":
+      return `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="3.2" r="1.5" fill="currentColor"/><circle cx="4" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><path d="M8 4.8v2.2M8 7 4.4 10.4M8 7l3.6 3.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`;
+    case "resource-energy":
+      return `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M9.2 1.6 3.4 9.2h4.1L6.6 14.4 12.6 6.6H8.4Z" fill="currentColor"/></svg>`;
+    default: {
+      const unexpected: never = id;
+      return unexpected;
+    }
+  }
+}
+
+function navShortcutButton(
+  shortcut: NavShortcut,
+  query: { playerId: string; planetId: string },
+  testPrefix: string,
+): string {
+  const href = `${hrefForPage(shortcut.page, query)}#${shortcut.anchor}`;
+  const compact = testPrefix === "phone-shortcut" ? " phone-nav-shortcut" : "";
+  return `<a href="${escapeAttr(href)}" class="nav-shortcut${compact}" data-nav="${shortcut.page}" data-nav-anchor="${escapeAttr(shortcut.anchor)}" data-testid="${testPrefix}-${shortcut.id}" aria-label="${escapeAttr(shortcut.title)}" title="${escapeAttr(shortcut.title)}">${shortcutIcon(shortcut.id)}</a>`;
+}
+
 function leftNav(view: PlayerView, active: NavPage, busy: boolean): string {
   const q = navQuery(view);
   const params = new URLSearchParams();
@@ -264,7 +298,10 @@ function leftNav(view: PlayerView, active: NavPage, busy: boolean): string {
             unread > 0
               ? `<span class="nav-badge" data-testid="nav-messages-badge">${fmt(unread)}</span>`
               : "";
-          return `<li><a href="${escapeAttr(href)}" class="nav-link${id === gameActive ? " active" : ""}" data-nav="${id}" data-testid="nav-${id}">${NAV_LABELS[id]}${badge}</a></li>`;
+          const shortcut = navShortcutFor(id);
+          const jump = shortcut ? navShortcutButton(shortcut, q, "nav-shortcut") : "";
+          const itemClass = shortcut ? ` class="nav-item-with-shortcut"` : "";
+          return `<li${itemClass}><a href="${escapeAttr(href)}" class="nav-link${id === gameActive ? " active" : ""}" data-nav="${id}" data-testid="nav-${id}">${NAV_LABELS[id]}${badge}</a>${jump}</li>`;
         }).join("")}
         ${accountNavHtml(Boolean(session.account), session.accountMenu === "security", securityHref(`?${params.toString()}`))}
         ${session.account ? `<li class="nav-invite"><button type="button" class="nav-link" data-copy-invite data-testid="copy-invite" ${busy ? "disabled" : ""}>Copy invite link</button>${session.inviteShareUrl ? `<input class="invite-link-fallback" type="text" readonly value="${escapeAttr(session.inviteShareUrl)}" data-testid="invite-link-fallback" aria-label="Invite link" />` : ""}</li>` : ""}
@@ -292,6 +329,18 @@ function phoneBarLink(
       ? `<span class="nav-badge" data-testid="phone-nav-messages-badge">${fmt(unread)}</span>`
       : "";
   return `<a href="${escapeAttr(href)}" class="phone-nav-link${on ? " active" : ""}" data-nav="${id}" data-testid="phone-nav-${id}">${NAV_LABELS[id]}${badge}</a>`;
+}
+
+function phoneBarCell(
+  id: (typeof PHONE_BAR_PAGES)[number],
+  active: NavPage,
+  query: { playerId: string; planetId: string },
+  unread: number,
+): string {
+  const link = phoneBarLink(id, active, query, unread);
+  const shortcut = navShortcutFor(id);
+  if (!shortcut) return link;
+  return `<span class="phone-nav-slot">${link}${navShortcutButton(shortcut, query, "phone-shortcut")}</span>`;
 }
 
 function phoneSoundRow(): string {
@@ -326,7 +375,7 @@ function phoneBottomNav(view: PlayerView, active: NavPage, busy: boolean): strin
     : `<li><button type="button" class="nav-link" data-save-progress data-testid="phone-more-save-progress" ${busy ? "disabled" : ""}>Save your progress</button></li>`;
   return `
     <nav class="phone-bottom-nav" aria-label="Phone menu" data-testid="phone-bottom-nav">
-      ${PHONE_BAR_PAGES.map((id) => phoneBarLink(id, active, q, unread)).join("")}
+      ${PHONE_BAR_PAGES.map((id) => phoneBarCell(id, active, q, unread)).join("")}
       <button type="button" class="phone-nav-link${moreOn ? " active" : ""}" data-phone-more data-testid="phone-bottom-more" aria-expanded="${open ? "true" : "false"}" aria-controls="phone-more-sheet">More</button>
     </nav>
     <div class="phone-more" data-testid="phone-more" ${open ? "" : "hidden"}>
@@ -336,7 +385,10 @@ function phoneBottomNav(view: PlayerView, active: NavPage, busy: boolean): strin
           ${PHONE_MORE_PAGES.map((id) => {
             const href = hrefForPage(id, q);
             const on = !session.accountMenu && id === active;
-            return `<li><a href="${escapeAttr(href)}" class="nav-link${on ? " active" : ""}" data-nav="${id}" data-testid="phone-more-${id}">${NAV_LABELS[id]}</a></li>`;
+            const shortcut = navShortcutFor(id);
+            const jump = shortcut ? navShortcutButton(shortcut, q, "phone-more-shortcut") : "";
+            const itemClass = shortcut ? ` class="nav-item-with-shortcut"` : "";
+            return `<li${itemClass}><a href="${escapeAttr(href)}" class="nav-link${on ? " active" : ""}" data-nav="${id}" data-testid="phone-more-${id}">${NAV_LABELS[id]}</a>${jump}</li>`;
           }).join("")}
           ${security}
           ${invite}

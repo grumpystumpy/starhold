@@ -3,10 +3,12 @@ import { describe, it } from "node:test";
 import {
   ACCOUNT_MENU,
   NAV_PAGES,
+  NAV_SHORTCUTS,
   PHONE_BAR_PAGES,
   PHONE_MORE_PAGES,
   SHOP_TABS,
   accountMenuFromPath,
+  navShortcutFor,
   pageFromPath,
   pathForPage,
   resolveNavPage,
@@ -92,6 +94,16 @@ describe("nav routes", () => {
     assert.equal(accountMenuFromPath("/overview"), null);
     assert.equal(ACCOUNT_MENU.includes("help"), true);
     assert.equal((PHONE_BAR_PAGES as readonly string[]).includes("help"), false);
+    assert.deepEqual(
+      NAV_SHORTCUTS.map((row) => [row.page, row.anchor, row.title]),
+      [
+        ["fleet", "fleet-movement", "Fleet movement"],
+        ["research", "research-tree", "Tech tree"],
+        ["buildings", "resource-energy-settings", "Resource and energy settings"],
+      ],
+    );
+    assert.equal(navShortcutFor("fleet")?.id, "fleet-movement");
+    assert.equal(navShortcutFor("galaxy"), null);
     assert.deepEqual(PHONE_MORE_PAGES, [
       "goals",
       "buildings",

@@ -264,6 +264,17 @@ function galaxyMiniBadges(input: {
       ),
     );
   }
+  if (input.activity === "planet" && input.inactivity !== "i" && input.inactivity !== "I") {
+    parts.push(
+      galaxyMiniBadge(
+        `galaxy-activity-${slot}`,
+        "galaxy-badge-active",
+        "Recent visit",
+        GALAXY_GLYPH_IDLE,
+        "Active",
+      ),
+    );
+  }
   if (input.favorite) {
     parts.push(
       galaxyMiniBadge(
@@ -572,6 +583,68 @@ function galaxyDebrisControl(
 ): string {
   if (!debris || (debris.metal <= 0 && debris.crystal <= 0)) return "";
   return `<button type="button" class="galaxy-debris-badge" data-galaxy-harvest="${slot}" data-testid="galaxy-debris-${slot}" title="Harvest debris" aria-label="Harvest debris" ${busy ? "disabled" : ""}>debris ${fmt(debris.metal)}/${fmt(debris.crystal)} · ${escapeHtml(moonChanceLabel(debris))}</button>`;
+}
+
+const GALAXY_QUICK_SPY = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="2.2" fill="currentColor"/><path d="M1.8 8c1.6-2.6 3.7-3.8 6.2-3.8S12.6 5.4 14.2 8c-1.6 2.6-3.7 3.8-6.2 3.8S3.4 10.6 1.8 8Z" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>`;
+const GALAXY_QUICK_ATTACK = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 13.2 8.2 3.4 13 13.2H3Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8.2 6.4v3.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`;
+const GALAXY_QUICK_MESSAGE = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2.2 3.4h11.6v7.2H6.2L3 13.2V10.6H2.2Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>`;
+const GALAXY_QUICK_RECYCLE = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 2.4 10.2 5H9.2a4.2 4.2 0 1 1-1.3 3.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+function galaxyQuickButton(
+  attrs: string,
+  label: string,
+  icon: string,
+  busy: boolean,
+): string {
+  return `<button type="button" class="galaxy-quick" ${attrs} title="${escapeAttr(label)}" aria-label="${escapeAttr(label)}" ${busy ? "disabled" : ""}>${icon}</button>`;
+}
+
+/** Icon actions that stay on the row. The action sheet keeps the labeled buttons. */
+function galaxyRowQuickActions(input: {
+  slot: number;
+  foreignPlanet: boolean;
+  debris: boolean;
+  busy: boolean;
+}): string {
+  const buttons: string[] = [];
+  if (input.foreignPlanet) {
+    buttons.push(
+      galaxyQuickButton(
+        `data-galaxy-spy="${input.slot}" data-testid="galaxy-quick-spy-${input.slot}"`,
+        "Spy",
+        GALAXY_QUICK_SPY,
+        input.busy,
+      ),
+    );
+    buttons.push(
+      galaxyQuickButton(
+        `data-galaxy-message="${input.slot}" data-testid="galaxy-quick-message-${input.slot}"`,
+        "Message",
+        GALAXY_QUICK_MESSAGE,
+        input.busy,
+      ),
+    );
+    buttons.push(
+      galaxyQuickButton(
+        `data-galaxy-attack="${input.slot}" data-testid="galaxy-quick-attack-${input.slot}"`,
+        "Attack",
+        GALAXY_QUICK_ATTACK,
+        input.busy,
+      ),
+    );
+  }
+  if (input.debris) {
+    buttons.push(
+      galaxyQuickButton(
+        `data-galaxy-harvest="${input.slot}" data-testid="galaxy-quick-recycle-${input.slot}"`,
+        "Recycle debris",
+        GALAXY_QUICK_RECYCLE,
+        input.busy,
+      ),
+    );
+  }
+  if (buttons.length === 0) return "";
+  return `<span class="galaxy-quick-actions">${buttons.join("")}</span>`;
 }
 
 function galaxyDebrisNote(
@@ -1094,6 +1167,12 @@ export function galaxyPanel(
         testId: `galaxy-action-sheet-${s.coords.slot}`,
         body: `${favoriteStar}${pinTools}${actions}${fleetActions}${debrisText}`,
       });
+      const quick = galaxyRowQuickActions({
+        slot: s.coords.slot,
+        foreignPlanet,
+        debris: hasDebris,
+        busy,
+      });
       const openBtn = `<button type="button" class="galaxy-slot-open" data-galaxy-open-slot="${s.coords.slot}" data-testid="galaxy-slot-open-${s.coords.slot}" aria-haspopup="dialog" aria-expanded="${sheetOpen ? "true" : "false"}" aria-controls="galaxy-action-sheet-${s.coords.slot}" aria-label="Open actions for slot ${fmt(s.coords.slot)}">Actions</button>`;
       const point = orbitPoint(s.coords.slot);
       if (point) {
@@ -1109,7 +1188,7 @@ export function galaxyPanel(
         );
       }
       slotSheets.push(sheet);
-      return `<li class="${slotClass}" data-testid="galaxy-slot-${s.coords.slot}" data-galaxy-open-slot="${s.coords.slot}" tabindex="-1" data-art-id="${escapeAttr(s.artId)}"><span class="galaxy-slot-main">${slotNum}${pin}${thumb}${moonDisc}<span class="galaxy-slot-copy"><span class="galaxy-slot-label">${who}${debrisNote}${climate}</span>${badges}${status}</span></span><span class="galaxy-slot-side">${openBtn}</span>${sheet}${popover}</li>`;
+      return `<li class="${slotClass}" data-testid="galaxy-slot-${s.coords.slot}" data-activity="${escapeAttr(s.activity ?? "")}" data-galaxy-open-slot="${s.coords.slot}" tabindex="-1" data-art-id="${escapeAttr(s.artId)}"><span class="galaxy-slot-main">${slotNum}${pin}${thumb}${moonDisc}<span class="galaxy-slot-copy"><span class="galaxy-slot-label">${who}${debrisNote}${climate}</span>${badges}${status}</span></span><span class="galaxy-slot-side">${quick}${openBtn}</span>${sheet}${popover}</li>`;
     })
     .join("");
 
@@ -1135,8 +1214,16 @@ export function galaxyPanel(
     ? `<p class="hint alien-row" data-testid="galaxy-alien">${escapeHtml(galaxy.alienBase.name)} · Aliens · Lv ${fmt(galaxy.alienBase.level ?? galaxy.alienBase.tier)} · threat ${escapeHtml(galaxy.alienBase.threatHint)}${galaxy.alienBase.active ? "" : " · buildup"} · ${fmtCoordsLink(galaxy.alienBase.coords)}</p>`
     : `<p class="hint" data-testid="galaxy-alien-empty">No alien base reported.</p>`;
 
+  const fleetList = view.fleets ?? [];
+  const fleetCap = view.fleetSlotCap ?? 0;
+  const expeditionCap = view.expeditionSlotCap ?? 0;
+  const fleetActive = fleetList.length;
+  const expeditionActive = fleetList.filter((fleet) => fleet.mission === "expedition").length;
+  const probes = Math.max(0, Math.floor(view.planet?.ships?.probe ?? 0));
+  const recyclers = Math.max(0, Math.floor(view.planet?.ships?.recycler ?? 0));
+  const flightSummary = `<p class="galaxy-flight-summary" data-testid="galaxy-flight-summary">Fleets ${fmt(fleetActive)}/${fmt(fleetCap)} · Expeditions ${fmt(expeditionActive)}/${fmt(expeditionCap)} · Spy Satellites ${fmt(probes)} · Recovery Vessels ${fmt(recyclers)} · Colonized ${fmt(occupiedCount)}</p>`;
   const deep = galaxy.deepSpace
-    ? `<p class="hint" data-testid="galaxy-deep-space">Deep space ${fmtCoordsLink(galaxy.deepSpace.coords)} — expedition target.</p>`
+    ? `<div class="galaxy-expedition-bar" data-testid="galaxy-slot-16"><span class="galaxy-slot-num" data-testid="galaxy-slot-num-16">16</span><span class="galaxy-expedition-copy"><strong>Deep-space expedition</strong><span class="hint" data-testid="galaxy-deep-space">Deep space ${fmtCoordsLink(galaxy.deepSpace.coords)} — expedition target.</span></span><button type="button" class="galaxy-quick" data-galaxy-expedition data-testid="galaxy-launch-expedition" title="Launch expedition" aria-label="Launch expedition" ${busy ? "disabled" : ""}>Launch expedition</button></div>`
     : "";
 
   const maxTip = infoTooltip({
@@ -1208,6 +1295,7 @@ export function galaxyPanel(
           ${view.bountyBoard ? `<a class="chip chip-bounty" href="#bounty-board" data-testid="bounty-board-link">Bounties</a>` : ""}
           ${scanner.mark}
         </div>
+        ${flightSummary}
         ${scanner.hint}
         ${nearbySystemsStripHtml(galaxy.galaxy, galaxy.system, view.scannerMoons, busy)}
         <div class="galaxy-actions" data-testid="galaxy-actions">
@@ -1244,8 +1332,9 @@ export function galaxyPanel(
       ${
         galaxyViewMode === "map"
           ? `${orbitalMapHtml(orbitBodies.join(""), galaxy.system, galaxyFlightLayerHtml({ view, galaxy: galaxy.galaxy, system: galaxy.system, now: view.now ?? Date.now(), reducedMotion: prefersReducedMotion() }))}<div class="galaxy-map-sheets" data-testid="galaxy-map-sheets">${slotSheets.join("")}</div>`
-          : `<ul class="roster galaxy-slots" data-testid="galaxy-slots">${rows}</ul>`
+          : `<div class="galaxy-table-head" data-testid="galaxy-table-head"><span>Slot</span><span>Body</span><span>Actions</span></div><ul class="roster galaxy-slots galaxy-system-table" data-testid="galaxy-slots">${rows}</ul>`
       }
+      ${deep}
       ${
         galaxy.minis.length > 0
           ? `<h3 class="subhead">Mini planets</h3>
@@ -1347,10 +1436,6 @@ export function galaxyPanel(
           : ""
       }
       <div class="galaxy-tactical-deck">
-        <div class="tactical-section">
-          <h3 class="subhead">Deep space</h3>
-          ${deep}
-        </div>
         <div class="tactical-section">
           <h3 class="subhead">Asteroids</h3>
           ${asteroids}

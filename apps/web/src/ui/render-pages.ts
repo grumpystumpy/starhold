@@ -313,6 +313,7 @@ function buildingsPage(view: PlayerView, busy: boolean): string {
   return `
     <section class="panel" data-testid="buildings-panel">
       <h2>Buildings</h2>
+      ${resourceEnergySettingsHtml(view)}
       <p class="hint" data-testid="planet-fields">Fields ${fmt(view.economy.fields.used)} / ${fmt(view.economy.fields.cap)} · ${fmt(view.economy.fields.remaining)} free</p>
       ${
         isMini
@@ -337,6 +338,33 @@ function buildingsPage(view: PlayerView, busy: boolean): string {
       }
       ${fortressRelocatePanel(view, busy)}
     </section>`;
+}
+
+function resourceEnergySettingsHtml(view: PlayerView): string {
+  const economy = view.economy;
+  const productionPerHour = economy?.productionPerHour;
+  const storage = economy?.storage;
+  const energy = economy?.energy;
+  if (
+    !productionPerHour ||
+    !storage ||
+    !energy ||
+    typeof energy.produced !== "number" ||
+    typeof energy.used !== "number"
+  ) {
+    return "";
+  }
+  const deficit = energy.used > energy.produced;
+  return `<section id="resource-energy-settings" class="resource-energy-settings" data-testid="resource-energy-settings">
+    <h3 class="subhead">Resource and energy</h3>
+    <ul class="resource-energy-figures">
+      <li data-testid="resource-energy-metal">Metal ${fmt(productionPerHour.metal)}/h · vault ${fmt(storage.metal)}</li>
+      <li data-testid="resource-energy-crystal">Crystal ${fmt(productionPerHour.crystal)}/h · vault ${fmt(storage.crystal)}</li>
+      <li data-testid="resource-energy-deuterium">Deuterium ${fmt(productionPerHour.deuterium)}/h · vault ${fmt(storage.deuterium)}</li>
+      <li data-testid="resource-energy-power">Energy ${fmt(energy.produced)} produced · ${fmt(energy.used)} used${deficit ? " · deficit" : ""}</li>
+    </ul>
+    <p class="hint">Raise mines, vaults, and the Solar Array on this page. These figures come from the colony already loaded.</p>
+  </section>`;
 }
 
 function fortressRelocatePanel(view: PlayerView, busy: boolean): string {
@@ -497,8 +525,8 @@ function fleetPage(
     (view.expeditionReports?.length ?? 0) +
     (view.player.eventLog?.length ?? 0);
   return `
-    <section class="panel" data-testid="fleets-panel">
-      <h2>Fleets &amp; missions</h2>
+    <section class="panel" id="fleet-movement" data-testid="fleets-panel">
+      <h2>Fleet movement</h2>
       ${fleetComposer(view, busy, fleetDraft)}
       ${hostileInboundHtml(view.hostileInbound ?? [], view.roster, view.now)}
       ${sensorContactsHtml(view.sensorContacts ?? [], view.roster, view.now)}

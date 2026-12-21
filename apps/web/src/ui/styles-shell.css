@@ -271,6 +271,41 @@
   padding: 0;
 }
 
+.nav-item-with-shortcut {
+  display: flex;
+  align-items: stretch;
+}
+
+.nav-item-with-shortcut > .nav-link {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.nav-shortcut,
+.phone-nav-shortcut {
+  display: inline-flex;
+  flex: 0 0 2.75rem;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 2.75rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  border-left: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  border-radius: 0;
+  text-decoration: none;
+}
+
+.nav-shortcut:hover,
+.phone-nav-shortcut:hover {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--bg2) 80%, transparent);
+}
+
 .side-nav .nav-link {
   display: block;
   width: 100%;
@@ -1016,6 +1051,10 @@ button.planet-rename-pencil:focus-visible {
     padding: 0.35rem;
   }
 
+  .side-nav .nav-item-with-shortcut {
+    flex: 0 1 auto;
+  }
+
   .side-nav .nav-link {
     border-left: none;
     border-bottom: 2px solid transparent;
@@ -1123,6 +1162,25 @@ button.planet-rename-pencil:focus-visible {
     box-sizing: border-box;
     background: color-mix(in srgb, var(--bg1) 96%, black);
     border-top: 1px solid var(--line);
+  }
+
+  .phone-nav-slot {
+    display: flex;
+    flex: 1 1 0;
+    align-items: stretch;
+    min-width: 0;
+  }
+
+  .phone-nav-slot .phone-nav-link {
+    flex: 1 1 auto;
+  }
+
+  .phone-nav-shortcut {
+    flex: 0 0 2rem;
+    width: 2rem;
+    min-width: 2rem;
+    min-height: 2.75rem;
+    border-left: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
   }
 
   .phone-nav-link {

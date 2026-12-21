@@ -1296,3 +1296,87 @@ describe("galaxy list badges", () => {
     }
   });
 });
+
+describe("galaxy compact table and slot 16", () => {
+  it("renders the expedition bar, flight summary, and row quick actions", () => {
+    const view = {
+      now: 1_000,
+      fleetSlotCap: 4,
+      expeditionSlotCap: 2,
+      fleets: [{ mission: "expedition" }, { mission: "raid" }],
+      planet: { ships: { probe: 3, recycler: 1 } },
+      galaxy: {
+        galaxy: 2,
+        system: 9,
+        slots: [
+          {
+            coords: { galaxy: 2, system: 9, slot: 4 },
+            planetId: "pl-4",
+            playerId: "p4",
+            playerName: "Rival",
+            allianceTag: "FOE",
+            isOwn: false,
+            hasMoon: true,
+            moonId: "m4",
+            debris: { metal: 800, crystal: 200 },
+            artId: "world-4",
+            artThumbUrl: "/thumb.webp",
+            activity: "planet",
+            isMini: false,
+            allianceMarker: null,
+          },
+          {
+            coords: { galaxy: 2, system: 9, slot: 5 },
+            planetId: null,
+            playerId: null,
+            playerName: null,
+            allianceTag: null,
+            isOwn: false,
+            hasMoon: false,
+            moonId: null,
+            debris: null,
+            artId: "empty-5",
+            artThumbUrl: "",
+            activity: "empty",
+            isMini: false,
+            allianceMarker: null,
+          },
+        ],
+        minis: [],
+        asteroids: [],
+        deepSpace: { coords: { galaxy: 2, system: 9, slot: 16 } },
+        pirateBase: null,
+        alienBase: null,
+      },
+    } as unknown as PlayerView;
+
+    const html = galaxyPanel(view, false);
+    assert.match(html, /class="roster galaxy-slots galaxy-system-table"/);
+    assert.match(html, /data-testid="galaxy-table-head"/);
+    assert.match(html, /data-testid="galaxy-art-4"/);
+    assert.match(html, /data-testid="galaxy-moon-art-4"/);
+    assert.match(html, /\[FOE\]/);
+    assert.match(html, /data-testid="galaxy-activity-4"/);
+    assert.match(html, /data-testid="galaxy-quick-spy-4"/);
+    assert.match(html, /data-testid="galaxy-quick-message-4"[^>]*aria-label="Message"/);
+    assert.match(html, /data-testid="galaxy-quick-attack-4"[^>]*aria-label="Attack"/);
+    assert.match(html, /data-testid="galaxy-quick-recycle-4"[^>]*aria-label="Recycle debris"/);
+    assert.doesNotMatch(html, /data-testid="galaxy-quick-spy-5"/);
+    assert.doesNotMatch(html, /data-testid="galaxy-quick-attack-5"/);
+    assert.match(html, /data-testid="galaxy-flight-summary"/);
+    assert.match(html, /Fleets 2\/4/);
+    assert.match(html, /Expeditions 1\/2/);
+    assert.match(html, /Spy Satellites 3/);
+    assert.match(html, /Recovery Vessels 1/);
+    assert.match(html, /Colonized 1/);
+    const slotsAt = html.indexOf('data-testid="galaxy-slots"');
+    const slot16At = html.indexOf('data-testid="galaxy-slot-16"');
+    assert.ok(slotsAt >= 0 && slot16At > slotsAt);
+    assert.match(html, /data-testid="galaxy-slot-num-16">16</);
+    assert.match(html, /Deep-space expedition/);
+    assert.match(html, /data-testid="galaxy-deep-space"/);
+    assert.match(html, /data-testid="galaxy-launch-expedition"[^>]*aria-label="Launch expedition"/);
+    const busy = galaxyPanel(view, true);
+    assert.match(busy, /data-testid="galaxy-launch-expedition"[^>]*disabled/);
+  });
+});
