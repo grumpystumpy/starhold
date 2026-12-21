@@ -19,6 +19,7 @@ import type {
   ShipId,
 } from "@starhold/game";
 import { browserPushClient, clearPushDevice, readPushEndpoint } from "./push-alerts";
+import { noteServerClock } from "./server-clock";
 
 const FRIENDLY_PARSE =
   "The server sent an unreadable response. Retry in a moment.";
@@ -236,6 +237,20 @@ export function peekCachedState(
   const entry = stateCache.get(stateCacheKey(playerId, galaxy, system, scanners));
   if (!entry?.peekable) return null;
   return entry.view;
+}
+
+function noteClockFromState(res: Response, data: unknown): void {
+  if (data && typeof data === "object" && "now" in data) {
+    const now = (data as { now?: unknown }).now;
+    if (typeof now === "number" && Number.isFinite(now) && now > 0) {
+      noteServerClock(now);
+      return;
+    }
+  }
+  const header = res.headers.get("Date");
+  if (!header) return;
+  const parsed = Date.parse(header);
+  if (Number.isFinite(parsed)) noteServerClock(parsed);
 }
 
 function stateCacheKey(
@@ -613,7 +628,16 @@ export async function fetchState(
   const data = await parse<
     PlayerView | UnchangedStateBody | CatalogOmittedBody
   >(res);
+  noteClockFromState(res, data);
   const prior = cached?.view ?? opts?.base ?? null;
+  if (res.headers.get("X-Starhold-Fleet-Persist") === "missed" && prior) {
+    const stampedNow =
+      data && typeof data === "object" && "now" in data && typeof data.now === "number"
+        ? data.now
+        : prior.now;
+    onStatePollOk();
+    return { ...prior, now: stampedNow };
+  }
   if (isUnchangedState(data)) {
     if (!prior) throw new Error("State unchanged without a cached view.");
     const view: PlayerView = {

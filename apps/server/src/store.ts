@@ -517,6 +517,13 @@ async function withUniverseBody<T>(
   throw new UniverseBusyError();
 }
 
+function fleetArrivalSignature(universe: UniverseState): string {
+  return Object.values(universe.fleets ?? {})
+    .map((fleet) => `${fleet.id}\t${fleet.phase}\t${fleet.arrivesAt}`)
+    .sort()
+    .join("\n");
+}
+
 /**
  * Cheap "did anything structural change?" check for a D1 read.
  * A full slice hash of a seeded universe is slower than the Workers CPU
@@ -711,6 +718,7 @@ export async function withUniverseRead<T>(
     }
     const version = universeCache?.version ?? null;
     const beforeHint = structuralHint(universe);
+    const fleetsBefore = fleetArrivalSignature(universe);
     const before =
       universeCache?.universe === universe
         ? universeCache.slices
@@ -727,6 +735,7 @@ export async function withUniverseRead<T>(
       dropPush(universe);
       return result;
     }
+    const fleetsMoved = fleetArrivalSignature(universe) !== fleetsBefore;
     if (await acquireLock(client)) {
       try {
         const current = await client.get<string>(versionKey(), { fresh: true });
@@ -751,6 +760,17 @@ export async function withUniverseRead<T>(
     }
     dropPush(universe);
     universeCache = null;
+    // Same rule as the row store: a busy lock must not look like the fleet
+    // already resolved. The client keeps the previous fleet and retries.
+    if (fleetsMoved && result instanceof Response) {
+      const headers = new Headers(result.headers);
+      headers.set("X-Starhold-Fleet-Persist", "missed");
+      return new Response(result.body, {
+        status: result.status,
+        statusText: result.statusText,
+        headers,
+      }) as T;
+    }
     return result;
   });
 }

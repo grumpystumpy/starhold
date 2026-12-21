@@ -9,11 +9,13 @@ import {
   fleetEventGroup,
   formatEventCountdown,
   formatGalaxyNewsStamp,
+  fleetEventResolveKey,
   galaxyNewsFeedHtml,
   pirateBossEventCard,
   rivalsLedgerHtml,
   setBossBannerExpanded,
   isBossBannerExpanded,
+  setResolvingFleetEvents,
   startEventsCountdown,
   stopEventsCountdown,
   watchFleetLaunches,
@@ -58,6 +60,7 @@ function view(overrides: Partial<PlayerView> = {}): PlayerView {
 
 afterEach(() => {
   stopEventsCountdown();
+  setResolvingFleetEvents([]);
 });
 
 describe("events banner", () => {
@@ -105,6 +108,24 @@ describe("events banner", () => {
   it("formats a compact, non-negative countdown", () => {
     assert.equal(formatEventCountdown(1_700_000_061_000, 1_700_000_000_000), "1m 01s");
     assert.equal(formatEventCountdown(1_700_000_000_000, 1_700_000_001_000), "0s");
+  });
+
+  it("shows Resolving while an overdue fleet waits on its arrival refresh", () => {
+    const arrivesAt = 1_700_000_000_000;
+    setResolvingFleetEvents([fleetEventResolveKey("back", arrivesAt, false)]);
+    try {
+      const html = eventsBannerHtml(
+        view({
+          fleets: [fleet({ id: "back", phase: "returning", arrivesAt })],
+        }),
+        arrivesAt + 1_000,
+      );
+      assert.match(html, /Resolving…/);
+      assert.match(html, /data-event-resolving="1"/);
+      assert.match(html, /data-testid="events-dropdown"/);
+    } finally {
+      setResolvingFleetEvents([]);
+    }
   });
 
   it("assigns outgoing, returning, and hostile incoming presentation", () => {
@@ -217,6 +238,63 @@ describe("events banner", () => {
     assert.match(html, /data-recall-fleet="f1"/);
     assert.match(html, /data-recall-fleet="jump"/);
     assert.doesNotMatch(html, /data-recall-fleet="returning"/);
+  });
+
+  it("shows Resolving at 0s when the arrival refresh is already armed", () => {
+    const arrivesAt = 1_700_000_001_000;
+    const countdown = { textContent: "", dataset: {} as Record<string, string> };
+    const fleetRow = {
+      dataset: { eventId: "f1", eventArrivesAt: String(arrivesAt) },
+      querySelector: () => countdown,
+    };
+    let tick: (() => void) | undefined;
+    const originalWindow = globalThis.window;
+    const originalDocument = globalThis.document;
+    const originalNow = Date.now;
+    setResolvingFleetEvents([fleetEventResolveKey("f1", arrivesAt, false)]);
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: {
+        setInterval: (callback: () => void) => {
+          tick = callback;
+          return 9;
+        },
+        clearInterval: () => {},
+      },
+    });
+    Object.defineProperty(globalThis, "document", {
+      configurable: true,
+      value: { querySelectorAll: () => [fleetRow] },
+    });
+    Date.now = () => arrivesAt - 1_000;
+    try {
+      const early = eventsBannerHtml(
+        view({ fleets: [fleet({ id: "f1", arrivesAt })] }),
+        arrivesAt - 1_000,
+      );
+      assert.doesNotMatch(early, /Resolving…/);
+      stopEventsCountdown();
+      startEventsCountdown(view({ fleets: [fleet({ id: "f1", arrivesAt })] }), () => {});
+      assert.ok(tick);
+      tick();
+      assert.notEqual(countdown.textContent, "Resolving…");
+      Date.now = () => arrivesAt;
+      tick();
+      assert.equal(countdown.textContent, "Resolving…");
+      assert.equal(countdown.dataset.eventResolving, "1");
+    } finally {
+      stopEventsCountdown();
+      setResolvingFleetEvents([]);
+      Date.now = originalNow;
+      Object.defineProperty(globalThis, "window", {
+        configurable: true,
+        value: originalWindow,
+      });
+      Object.defineProperty(globalThis, "document", {
+        configurable: true,
+        value: originalDocument,
+      });
+    }
   });
 
   it("refetches once when a fleet arrives, despite repeated timer ticks", () => {

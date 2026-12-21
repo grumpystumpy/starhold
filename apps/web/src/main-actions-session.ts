@@ -8,6 +8,8 @@ import {
   type PlayerView,
 } from "@starhold/game";
 import { pollDelayFor } from "./poll-cadence";
+import { serverNow } from "./server-clock";
+import { setResolvingFleetEvents, fleetEventResolveKey } from "./ui/render-events";
 import type { NavPage } from "./ui/nav";
 import {
   ApiError,
@@ -85,6 +87,8 @@ const SCOPED_REFRESH_PAGES: ReadonlySet<NavPage> = new Set([
 ]);
 const QUEUE_COMPLETION_REFRESH_DELAY_MS = 250;
 const MAX_STALE_COMPLETION_MS = 5_000;
+/** After an arrival refresh leaves the same fleet overdue. Then stop. */
+const FLEET_RESOLVE_RETRY_DELAYS_MS = [500, 1_500, 3_000] as const;
 /** No input for this long: stop polling until the player interacts. */
 export const IDLE_PAUSE_MS = 3 * 60 * 1000;
 
@@ -186,6 +190,101 @@ let idleTimer: number | undefined;
 let idlePaused = false;
 let queueCompletionTimer: number | undefined;
 const completedQueueTimes = new Set<string>();
+const fleetResolveRetries = new Map<string, number>();
+let queueCompletionInFlight: string | null = null;
+
+type CompletionItem = {
+  completesAt: number;
+  tag: string;
+  kind: "queue" | "fleet" | "hostile";
+  fleetId?: string;
+  phase?: string;
+};
+
+function completionItems(view: PlayerView): CompletionItem[] {
+  const items: CompletionItem[] = [];
+  const queue = (
+    rows: Array<{ id?: string; completesAt: number }> | undefined,
+    prefix: string,
+  ) => {
+    for (const item of rows ?? []) {
+      items.push({
+        completesAt: item.completesAt,
+        tag: `${prefix}:${item.id}:${item.completesAt}`,
+        kind: "queue",
+      });
+    }
+  };
+  queue(view.planet?.buildQueue, "build");
+  queue(view.player?.researchQueue, "research");
+  queue(view.planet?.shipQueue, "ship");
+  queue(view.planet?.defenseQueue, "defense");
+  for (const fleet of view.fleets ?? []) {
+    items.push({
+      completesAt: fleet.arrivesAt,
+      tag: `fleet:${fleet.id}:${fleet.phase}:${fleet.arrivesAt}`,
+      kind: "fleet",
+      fleetId: fleet.id,
+      phase: fleet.phase,
+    });
+  }
+  for (const fleet of view.hostileInbound ?? []) {
+    items.push({
+      completesAt: fleet.arrivesAt,
+      tag: `hostile:${fleet.id}:${fleet.arrivesAt}`,
+      kind: "hostile",
+      fleetId: fleet.id,
+    });
+  }
+  return items;
+}
+
+function fleetRetryExhausted(tag: string): boolean {
+  return (fleetResolveRetries.get(tag) ?? 0) > FLEET_RESOLVE_RETRY_DELAYS_MS.length;
+}
+
+function fleetStillOverdue(item: CompletionItem, now: number): boolean {
+  const view = session.view;
+  if (!view || item.kind === "queue" || !item.fleetId) return false;
+  const list = item.kind === "hostile" ? view.hostileInbound ?? [] : view.fleets ?? [];
+  return list.some(
+    (fleet) =>
+      fleet.id === item.fleetId &&
+      fleet.arrivesAt === item.completesAt &&
+      (item.kind === "hostile" || fleet.phase === item.phase) &&
+      fleet.arrivesAt <= now,
+  );
+}
+
+function syncResolvingFleetLabels(items: CompletionItem[], now: number): void {
+  const keys: string[] = [];
+  for (const item of items) {
+    if (item.kind === "queue" || !item.fleetId) continue;
+    if (!Number.isFinite(item.completesAt)) continue;
+    if (fleetRetryExhausted(item.tag)) continue;
+    keys.push(fleetEventResolveKey(item.fleetId, item.completesAt, item.kind === "hostile"));
+  }
+  setResolvingFleetEvents(keys);
+  if (typeof document === "undefined" || keys.length === 0) return;
+  const wanted = new Set(keys);
+  for (const row of document.querySelectorAll<HTMLElement>("[data-event-arrives-at]")) {
+    const arrivesAt = Number(row.dataset.eventArrivesAt);
+    if (!Number.isFinite(arrivesAt) || arrivesAt > now) continue;
+    const key = `${row.dataset.eventId ?? ""}:${arrivesAt}`;
+    if (!wanted.has(key)) continue;
+    const countdown = row.querySelector<HTMLElement>("[data-event-countdown]");
+    if (!countdown) continue;
+    countdown.textContent = "Resolving…";
+    countdown.dataset.eventResolving = "1";
+  }
+}
+
+function clearFleetArrivalTracking(): void {
+  completedQueueTimes.clear();
+  fleetResolveRetries.clear();
+  queueCompletionInFlight = null;
+  setResolvingFleetEvents([]);
+}
 function tabHidden(): boolean {
   return typeof document !== "undefined" && document.visibilityState === "hidden";
 }
@@ -212,40 +311,56 @@ function scheduleQueueCompletionRefresh(): void {
   clearQueueCompletionTimer();
   const view = session.view;
   if (!view) {
-    completedQueueTimes.clear();
+    clearFleetArrivalTracking();
     return;
   }
 
-  const now = Date.now();
-  const finishAt = [
-    ...view.planet.buildQueue.map((item) => ({ completesAt: item.completesAt, tag: `build:${item.id}:${item.completesAt}` })),
-    ...view.player.researchQueue.map((item) => ({ completesAt: item.completesAt, tag: `research:${item.id}:${item.completesAt}` })),
-    ...view.planet.shipQueue.map((item) => ({ completesAt: item.completesAt, tag: `ship:${item.id}:${item.completesAt}` })),
-    ...(view.planet.defenseQueue ?? []).map((item) => ({ completesAt: item.completesAt, tag: `defense:${item.id}:${item.completesAt}` })),
-    ...(view.fleets ?? []).map((f) => ({ completesAt: f.arrivesAt, tag: `fleet:${f.id}:${f.phase}:${f.arrivesAt}` })),
-    ...(view.hostileInbound ?? []).map((f) => ({ completesAt: f.arrivesAt, tag: `hostile:${f.id}:${f.arrivesAt}` })),
-  ]
-    .map((item) => item.completesAt)
-    .filter(
-      (time) =>
-        Number.isFinite(time) &&
-        time >= now - MAX_STALE_COMPLETION_MS &&
-        !completedQueueTimes.has(`${view.player.id}:${time}`),
-    )
-    .sort((a, b) => a - b)[0];
-  if (finishAt === undefined) return;
+  const now = serverNow();
+  const all = completionItems(view);
+  syncResolvingFleetLabels(all, now);
+  const items = all.filter((item) => {
+    if (!Number.isFinite(item.completesAt)) return false;
+    if (item.tag === queueCompletionInFlight) return false;
+    if (item.kind !== "queue") {
+      if (item.completesAt <= now && fleetRetryExhausted(item.tag)) return false;
+      return true;
+    }
+    if (completedQueueTimes.has(item.tag)) return false;
+    return item.completesAt >= now - MAX_STALE_COMPLETION_MS;
+  });
+  items.sort((a, b) => a.completesAt - b.completesAt || a.tag.localeCompare(b.tag));
+  const next = items[0];
+  if (!next) return;
+
+  const tries = next.kind === "queue" ? 0 : (fleetResolveRetries.get(next.tag) ?? 0);
+  const delay =
+    next.kind !== "queue" && next.completesAt <= now
+      ? tries === 0
+        ? 0
+        : FLEET_RESOLVE_RETRY_DELAYS_MS[tries - 1] ??
+          FLEET_RESOLVE_RETRY_DELAYS_MS[FLEET_RESOLVE_RETRY_DELAYS_MS.length - 1]
+      : Math.max(0, next.completesAt - now + QUEUE_COMPLETION_REFRESH_DELAY_MS);
 
   const playerId = view.player.id;
-  const completionKey = `${playerId}:${finishAt}`;
+  const tag = next.tag;
   queueCompletionTimer = window.setTimeout(() => {
     queueCompletionTimer = undefined;
     if (session.view?.player.id !== playerId) return;
-    completedQueueTimes.add(completionKey);
+    if (next.kind === "queue") completedQueueTimes.add(tag);
+    queueCompletionInFlight = tag;
     invalidateCachedState();
     void silentRefresh(playerId, "Server unreachable", true, {
       scanners: session.activePage === "galaxy",
+    }).finally(() => {
+      if (queueCompletionInFlight === tag) queueCompletionInFlight = null;
+      if (next.kind !== "queue" && fleetStillOverdue(next, serverNow())) {
+        fleetResolveRetries.set(tag, (fleetResolveRetries.get(tag) ?? 0) + 1);
+      } else if (next.kind !== "queue") {
+        fleetResolveRetries.delete(tag);
+      }
+      scheduleQueueCompletionRefresh();
     });
-  }, Math.max(0, finishAt - now + QUEUE_COMPLETION_REFRESH_DELAY_MS));
+  }, delay);
 }
 
 /**
@@ -501,7 +616,7 @@ function ensureVisibilityListener(): void {
 
 export function startPolling(playerId: string): void {
   if (pollPlayerId !== playerId) {
-    completedQueueTimes.clear();
+    clearFleetArrivalTracking();
   }
   pollPlayerId = playerId;
   lastActivityAt = Date.now();
@@ -518,7 +633,7 @@ export function stopPolling(): void {
   pollPlayerId = null;
   clearPollTimer();
   clearQueueCompletionTimer();
-  completedQueueTimes.clear();
+  clearFleetArrivalTracking();
   clearIdleTimer();
 }
 
