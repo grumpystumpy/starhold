@@ -161,6 +161,8 @@ Colony founding never writes a row. Headlines do not include coordinates, so a c
 
 ## Messages
 
+Battle, spy, and expedition report windows (`.report-subwindow` in `apps/web/src/ui/render-messages.ts`) open anchored near the top of the viewport. `.report-subwindow-backdrop` uses `align-items: flex-start`, top padding, and `overflow-y: auto`. The panel keeps its own scroll and its max height stays inside that padding, including at 390px. The commander dossier in `apps/web/src/ui/commander-dossier.ts` uses the same backdrop and the same top alignment. The close button stays in the header.
+
 Spy reports show Attack, Spy again, and View in Galaxy on the inbox row and in the report window (`data-testid="spy-actions-<id>"` in `apps/web/src/ui/render-messages.ts`). Attack (`data-spy-attack`) calls `doGalaxyFleetPreset(coords, "raid")` and only prefills the fleet page. It is hidden when those coordinates belong to one of the commander's own bodies, and otherwise follows the galaxy Attack button (shown for a foreign slot, disabled while the client is busy). Spy again (`data-spy-again`, `doSpyAgain` in `apps/web/src/main-actions-fleet.ts`) prefills `GALAXY_SPY_PROBES` limited to the probes in orbit and does not launch. With no probe it flashes "No Spy Satellites in orbit." and stays put. View in Galaxy is the existing `fmtCoordsLink` (`data-galaxy-coords`). A moon and a planet in the same slot share coordinates, so these actions cannot tell them apart. Combat reports, the compare panel, the share-with-alliance button, and the public share page are unchanged. The galaxy Spy button still sends at once.
 
 Messages in the inbox display a category badge matching their filter bucket (`Combat`, `Spy`, `Alerts`). The kind badge (`message-kind`) is shown beside it only when the two labels differ, so Combat and Spy are not repeated. After combat resolves, each attacker (including a Joint Strike participant) and the defender receive that combat report, and no extra raid alert is written. A saved post-resolution `raidAlert` stays hidden, including from the unread badge, only when its matching combat report is visible. Unrelated alerts and pre-attack hostile-fleet warnings remain. The combat report, in the inbox details and the report subwindow, compares each side's ships before, survivors, and losses from that report's before/after counts, and shows loot and debris as separate figures. Replay rounds stays that details block. When the saved report has a `roundLog`, Play, Pause, and Restart (`data-testid="battle-replay-play"`, `battle-replay-pause`, `battle-replay-restart`) step the visible round about every 800ms. The active round shows ships firing, shield absorption from `shieldsAbsorbed` (a missing field counts as zero), and that round's losses. A round tab still selects a round and pauses playback. `prefers-reduced-motion: reduce` does not autoplay and does not animate; the tabs and static panes stay usable. Open or closed, the current round, and play or pause survive a 30s `/api/state` remount and do not jump back to round 1. Reports with no `roundLog` stay on `data-testid="battle-replay-legacy"` ("Summary only — older reports have no round replay."). The public share page renders the same replay when `publicCombatReport` includes `roundLog`. A legacy public link without the log still loads and stays summary-only. No schema bump and no extra fields on the 30s poll. Attacker and defender viewpoints, Before/After tables, share links, and inbox filters stay. An espionage report that has an earlier scan of the same coordinates shows Compare with previous (`data-testid="compare-spy-<id>"` on the inbox row and `data-testid="compare-spy-window-<id>"` in the report subwindow, both `data-compare-spy`, rendered in `apps/web/src/ui/render-messages.ts` and handled in `apps/web/src/main-handlers-click.ts`). The panel (`data-testid="spy-compare-<id>"` and `data-testid="spy-compare-window-<id>"`) places that report beside the immediately older scan of the same galaxy, system, and slot. It lists resources, fleet, defense, buildings, and research when that layer is present on either scan, and highlights the change. Scans of other targets are ignored. A target with only one report has no button. Nothing is stored; the pair is chosen from the spy reports already on the view. Copy share (`data-copy-battle-share` via `combatBattleExtrasHtml` in the inbox and report subwindow, handled in `apps/web/src/main-handlers-click.ts`) writes the plaintext card from `formatCombatShareCard` plus the public URL from `battleShareUrl` in `apps/web/src/ui/shared-report.ts`. The card names both sides' ship counts before and after. The public page shows the same before/after ship tables. The paths are `world-arrival-raid.ts` (planet, occupy, and moon fights), `world-pirates.ts` (pirate and alien raids), `world-view.ts` (who receives the report), `render-messages.ts` and `styles.css` (inbox and subwindow), and `render-shell.ts` with `patch-chrome.ts` (unread badge).
@@ -706,6 +708,37 @@ The move is refused when the target slot is invalid or occupied, the colony is a
 | Relocate | `POST /api/relocate-colony` `{ playerId, planetId, galaxy, system, slot }` | owning session (401 without a cookie, 403 for another commander) |
 
 Overview shows `data-testid="colony-relocate"` only on a non-home planet. Submit is `data-testid="colony-relocate-submit"`. The route is not called on a page load and adds nothing to the 30s poll except the optional stamp already on the planet. Tests: `packages/game/src/colonies-pack.test.ts`.
+
+## Expedition ambush scaling and fleet-point finds
+
+`scaleAmbushFleet` in `packages/game/src/world-expedition.ts` mirrors every hull the expedition sent (`SHIP_ORDER` where the sent count is greater than 0). A deterministic difficulty unit from `fleet.id` and `fleet.arrivesAt` (`ambushDifficultyUnit`) picks the fight. Pirates field 50%–90% of each sent hull, aliens 75%–90%, both hard-capped at 95%, and a sent hull is never rounded below 1. Pirate weapons, armour, and shielding are 1 or 2 levels under the player's effective combat tech. Aliens are 2 or 3 levels over. Levels floor at 0. The same fleet id and arrival time always produce the same fleet and the same tech. This path is the expedition ambush only. Pirate and alien base raids keep their own tech offsets.
+
+A resource find uses `shipStockPoints` of the sent fleet (`(metal + crystal + deuterium) * count / 1000`). The roll lands on one resource, between that tier's min and max, and is then capped by `fleetCargoCapacity(ships)`. Class, relic, and alliance yield still multiply the find, and the result is capped again so the hold cannot be overloaded.
+
+| Tier | Fleet points | Find | Milestones |
+| --- | --- | --- | --- |
+| 1 | 1–50,000 | 1,000,000–2,000,000 | no |
+| 2 | 50,001–250,000 | 2,000,000–5,000,000 | no |
+| 3 | 250,001–1,000,000 | 5,000,000–12,500,000 | no |
+| 4 | 1,000,001–5,000,000 | 12,500,000–30,000,000 | no |
+| 5 | 5,000,001–25,000,000 | 30,000,000–75,000,000 | no |
+| 6 | 25,000,001–75,000,000 | 75,000,000–150,000,000 | yes |
+| 7 | 75,000,001–200,000,000 | 150,000,000–300,000,000 | yes |
+| 8 | 200,000,001–500,000,000 | 300,000,000–600,000,000 | yes |
+| 9 | 500,000,001–1,500,000,000 | 600,000,000–1,100,000,000 | yes |
+| 10 | 1,500,000,001+ | 1,100,000,000–2,000,000,000 | yes |
+
+Tiers 6–10 gain +1% per unlocked step across five tracks (`1 + 0.01 * totalSteps`). A step unlocks at `base`, then again each time the track grows by 60% (`round(base * 1.6^(step - 1))`). One step on every track is +5%. Dropping below a threshold removes those steps on the next find.
+
+| Track | Base | Where it lives |
+| --- | --- | --- |
+| Total universe points | 5,000,000 | Live sum of `empirePoints` for players already loaded. Not stored. No extra D1 read on `/api/state`. |
+| Ships destroyed | 50,000 | `recordCombatReport` hull losses, both sides, defenses excluded. A pirate or alien raid that resolves on a player poll (`skipNpcRaids`) does not count, so that poll does not rewrite the world document. The NPC job counts the raids it resolves. |
+| Battles fought | 1,000 | One per counted `recordCombatReport`, with the same page-load NPC-raid exception |
+| Expeditions completed | 2,500 | One per resolved expedition, including an empty find |
+| Enemy mini-planets destroyed | 10, 16, 26, 41, … | `destroyMiniPlanet` only when the destroyer is a different player from the owner |
+
+The four counters are optional `universe.milestones`. A missing object reads as zeros. `ensureUniverseShape` does not create it, and `migrateOrResetUniverse` does not reset a save that omits it. Abandoning a colony and destroying your own mini planet do not increment the enemy-mini counter. Tests: `packages/game/src/expedition-scaling.test.ts`.
 
 ## Expedition salvage modules and logbook
 

@@ -432,6 +432,8 @@ describe("expedition salvage modules and logbook", () => {
 
     const resourceAt = stampFor("flt_haul", "resources");
     const haul = expeditionFleet(universe, joined.player.id, planet.id, "flt_haul", resourceAt);
+    // One scout is under 1 fleet point, which is below tier 1.
+    haul.ships = { ...emptyFleetShips(), hauler: 2 };
     resolveExpeditionArrival(universe, haul, resourceAt);
     delete universe.fleets[haul.id];
     const holeAt = stampFor("flt_hole", "blackHole");

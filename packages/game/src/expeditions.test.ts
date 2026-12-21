@@ -3,11 +3,19 @@ import { describe, it } from "node:test";
 import { EXPEDITION_SLOT, PIRATE_TARGET_BASE_COUNT, SHIPS, SHIP_ORDER } from "./catalog.js";
 import { FIRST_EXPEDITION_CARGO, FIRST_EXPEDITION_SHIPS } from "./data/tuning.js";
 import {
+  emptyDefenses,
+  effectiveCombatResearch,
+  fleetShipCount,
+  normalizeFleetShips,
+  resolveCombat,
+} from "./formulas.js";
+import {
   EXPEDITION_BLACK_HOLE_CHANCE,
   EXPEDITION_NEW_ALIEN_BASE_ROLL_COUNT,
   EXPEDITION_NEW_PIRATE_BASE_ROLL_COUNT,
   EXPEDITION_PVP_BASE_CHANCE,
   expeditionAmbushLossFraction,
+  expeditionAmbushResearch,
   expeditionBlackHoleRoll,
   expeditionKindFromRoll,
   expeditionPlayerEncounterChance,
@@ -17,6 +25,7 @@ import {
   expeditionStarshardsFind,
   resourceFind,
   resolveExpeditionArrival,
+  scaleAmbushFleet,
 } from "./world-expedition.js";
 import {
   activePirateBases,
@@ -571,14 +580,12 @@ describe("P2 expeditions", () => {
     }
   });
 
-  it("scales resource finds linearly with fleet structural (hull) points below cap", () => {
-    // Hauler hull = 60, cargo = 5000.
-    // 10 Haulers -> hull = 600, cargo = 50,000.
-    // 20 Haulers -> hull = 1200 (exactly 2x), cargo = 100,000.
-    // Both fleets are well below structural cap (10,000) and have surplus cargo.
+  it("caps small hauler finds at cargo and keeps the haul proportional to cargo", () => {
+    // Hauler cargo = 5,000. Both fleets are tier 1 (points under 50,000)
+    // and the tier minimum (1,000,000) is above either hold, so the find
+    // is the cargo cap. 20 haulers carry exactly twice 10 haulers.
     const fleet10 = { hauler: 10 };
     const fleet20 = { hauler: 20 };
-    // Find roll 0 -> kind "resources", rollFactor = 0.55.
     const roll = 0;
     const find10 = resourceFind(fleet10, roll);
     const find20 = resourceFind(fleet20, roll);
@@ -586,18 +593,15 @@ describe("P2 expeditions", () => {
     const total10 = find10.metal + find10.crystal + find10.deuterium;
     const total20 = find20.metal + find20.crystal + find20.deuterium;
 
-    // Hand-computed:
-    // Raw budget 10 = 600 * 15 * 0.55 = 4950.
-    // Raw budget 20 = 1200 * 15 * 0.55 = 9900.
-    assert.equal(total10, 4950);
-    assert.equal(total20, 9900);
+    assert.equal(total10, 50_000);
+    assert.equal(total20, 100_000);
     assert.equal(total20, 2 * total10);
   });
 
-  it("caps resource finds for huge fleets at EXPEDITION_STRUCTURAL_CAP", () => {
-    // 500 Haulers -> hull = 30,000.
-    // 1000 Haulers -> hull = 60,000.
-    // Both exceed structural cap (10,000).
+  it("pays the tier-1 minimum once cargo can hold it, for large hauler fleets", () => {
+    // 500 haulers: 480 points, cargo 2,500,000.
+    // 1000 haulers: 960 points, cargo 5,000,000.
+    // Both are tier 1. Roll 0 is the tier minimum, and both holds can carry it.
     const hugeFleet1 = { hauler: 500 };
     const hugeFleet2 = { hauler: 1000 };
     const roll = 0;
@@ -608,9 +612,8 @@ describe("P2 expeditions", () => {
     const total1 = find1.metal + find1.crystal + find1.deuterium;
     const total2 = find2.metal + find2.crystal + find2.deuterium;
 
-    // Hand-computed cap find: 10,000 * 15 * 0.55 = 82,500.
-    assert.equal(total1, 82500);
-    assert.equal(total2, 82500);
+    assert.equal(total1, 1_000_000);
+    assert.equal(total2, 1_000_000);
   });
 
   it("scales Starshard finds with fleet structural points up to cap and applies 5% rate", () => {
@@ -950,9 +953,24 @@ describe("P2 expeditions", () => {
 
     let timeA = 100_100;
     const fleetIdA = "flt_alien_ambush_test";
+    const sentAlien = normalizeFleetShips({ cruiser: 10, scout: 10 });
+    const alienWipesFleet = (at: number) => {
+      const attackerResearch = effectiveCombatResearch(p.player);
+      const enemy = scaleAmbushFleet(sentAlien, true, fleetIdA, at);
+      const combat = resolveCombat(
+        sentAlien,
+        enemy,
+        emptyDefenses(),
+        attackerResearch,
+        expeditionAmbushResearch(attackerResearch, true, fleetIdA, at),
+        { seed: `${fleetIdA}:ambush:${at}` },
+      );
+      return fleetShipCount(combat.attackerAfter) < 1;
+    };
     while (
       expeditionBlackHoleRoll(fleetIdA, timeA) ||
-      expeditionKindFromRoll(expeditionRoll(fleetIdA, timeA)) !== "newAlienBase"
+      expeditionKindFromRoll(expeditionRoll(fleetIdA, timeA)) !== "newAlienBase" ||
+      alienWipesFleet(timeA)
     ) {
       timeA++;
     }
@@ -963,7 +981,7 @@ describe("P2 expeditions", () => {
       mission: "expedition",
       originPlanetId: planet.id,
       targetCoords: { galaxy: 9, system: 1, slot: EXPEDITION_SLOT },
-      ships: { cruiser: 10, scout: 10 },
+      ships: sentAlien,
       cargo: { metal: 0, crystal: 0, deuterium: 0 },
       arrivesAt: timeA,
       returnsAt: timeA + 1000,

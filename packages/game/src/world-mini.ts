@@ -37,6 +37,7 @@ import {
   fleetShipCount,
 } from "./formulas.js";
 import { hashSeed } from "./formulas-position.js";
+import { noteUniverseMilestone } from "./universe-milestones.js";
 import { consumeTickBudget } from "./tick-budget.js";
 import { noteWarCapitalLoss } from "./world-alliance-war.js";
 import {
@@ -625,6 +626,14 @@ export function destroyMiniPlanet(
       capitalInvested(planet, defenseCostBefore),
       now,
     );
+  }
+  if (
+    isMiniPlanet(planet) &&
+    attackerPlayerId &&
+    planet.ownerPlayerId &&
+    attackerPlayerId !== planet.ownerPlayerId
+  ) {
+    noteUniverseMilestone(universe, "enemyMiniPlanetsDestroyed", 1);
   }
   const payout: Resources = {
     metal: Math.floor(planet.resources.metal * MINI_DESTROY_RESOURCE_MULT),
