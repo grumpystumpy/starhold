@@ -18,6 +18,7 @@ import {
 } from "./commander-dossier";
 import { syncVacationBanner, syncWhatsNewPopup } from "./render-shell";
 import { applyGalaxySpotlight, closeQuickJump, syncQuickJump } from "./quick-jump";
+import { applyPendingNavAnchor } from "./nav-anchor";
 import { applyOnboardingHighlight, resetScrollOnPageChange } from "./onboarding-jump";
 import { renderJoin, reconnectScreenHtml } from "./render-chrome";
 import { helpPageHtml } from "./render-help";
@@ -204,6 +205,7 @@ export function renderApp(
     applyOnboardingHighlight(root);
     const pageChanged = previousPage !== state.activePage || previousMenu !== menu;
     if (pageChanged) resetScrollOnPageChange();
+    applyPendingNavAnchor(root);
     previousPage = state.activePage;
     previousMenu = menu;
     finishPwaChrome();
@@ -227,6 +229,7 @@ export function renderApp(
   applyOnboardingHighlight(root);
   const pageChanged = previousPage !== state.activePage || previousMenu !== menu;
   if (pageChanged) resetScrollOnPageChange();
+  applyPendingNavAnchor(root);
   previousPage = state.activePage;
   previousMenu = menu;
   finishPwaChrome();

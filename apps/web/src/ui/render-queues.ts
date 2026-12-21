@@ -7,7 +7,9 @@ import {
 } from "@starhold/game";
 import { fmt, fmtEta, remainingSeconds } from "./format";
 import { queueProgressHtml, type QueueClock } from "./queue-progress";
-import { escapeHtml } from "./render-escape";
+import { escapeAttr, escapeHtml } from "./render-escape";
+import { hrefForPage } from "./router";
+import type { NavPage } from "./nav";
 
 function etaSpan(completesAt: number, now: number, clock: QueueClock): string {
   const secs = remainingSeconds(completesAt, now);
@@ -154,17 +156,75 @@ export function researchQueueHtml(
   return `<div class="queue queue-list" data-testid="research-queue"><ol>${rows}</ol></div>`;
 }
 
-/** Compact queue strip for Overview. */
+type OverviewQueueCard = {
+  id: "buildings" | "shipyard" | "defenses" | "research";
+  title: string;
+  page: NavPage;
+  idle: string;
+  action: string;
+};
+
+const OVERVIEW_QUEUE_CARDS: readonly OverviewQueueCard[] = [
+  {
+    id: "buildings",
+    title: "Buildings",
+    page: "buildings",
+    idle: "No buildings in construction",
+    action: "Open Resources/Buildings",
+  },
+  {
+    id: "research",
+    title: "Research",
+    page: "research",
+    idle: "No research active",
+    action: "Open Research",
+  },
+  {
+    id: "shipyard",
+    title: "Shipyard",
+    page: "shipyard",
+    idle: "Shipyard idle",
+    action: "Open Shipyard",
+  },
+  {
+    id: "defenses",
+    title: "Defenses",
+    page: "defenses",
+    idle: "No defenses in construction",
+    action: "Open Defenses",
+  },
+];
+
+function emptyQueueCard(card: OverviewQueueCard, view: PlayerView): string {
+  const href = hrefForPage(card.page, {
+    playerId: view.player.id,
+    planetId: view.planet.id,
+  });
+  return `<section class="queue-card queue-card-empty" data-testid="queue-empty-${card.id}">
+    <h4 class="queue-card-title">${escapeHtml(card.title)}</h4>
+    <p class="hint">${escapeHtml(card.idle)} — <a href="${escapeAttr(href)}" data-nav="${card.page}" data-testid="queue-empty-${card.id}-link">${escapeHtml(card.action)}</a></p>
+  </section>`;
+}
+
+function filledQueueCard(card: OverviewQueueCard, body: string): string {
+  return `<section class="queue-card" data-testid="queue-card-${card.id}">
+    <h4 class="queue-card-title">${escapeHtml(card.title)}</h4>
+    ${body}
+  </section>`;
+}
+
+/** One card per queue on Overview. An idle card links straight to that tab. */
 export function overviewQueuesHtml(view: PlayerView): string {
   const { planet, player, now } = view;
-  const parts = [
-    buildQueueHtml(planet, now),
-    shipQueueHtml(planet, now),
-    defenseQueueHtml(planet, now),
-    researchQueueHtml(player, now),
-  ].filter(Boolean);
-  if (parts.length === 0) {
-    return `<p class="hint" data-testid="queues-empty">No active construction or research.</p>`;
-  }
-  return `<div class="queue-strip" data-testid="queues-overview">${parts.join("")}</div>`;
+  const bodies: Record<OverviewQueueCard["id"], string> = {
+    buildings: buildQueueHtml(planet, now),
+    research: researchQueueHtml(player, now),
+    shipyard: shipQueueHtml(planet, now),
+    defenses: defenseQueueHtml(planet, now),
+  };
+  const cards = OVERVIEW_QUEUE_CARDS.map((card) => {
+    const body = bodies[card.id];
+    return body ? filledQueueCard(card, body) : emptyQueueCard(card, view);
+  });
+  return `<div class="queue-strip" data-testid="queues-overview">${cards.join("")}</div>`;
 }
