@@ -106,9 +106,11 @@ describe("catalog tiles", () => {
     );
     assert.match(poor, /data-item-state="dimmed"/);
     assert.doesNotMatch(poor, /data-testid="item-plus-building-solarPlant"/);
+    assert.match(poor, /data-testid="item-state-building-solarPlant">Need resources</);
 
     const locked = shipRow("cruiser", planet({ buildings: { shipyard: 1 } }), false);
     assert.match(locked, /data-item-state="locked"/);
+    assert.match(locked, /data-testid="item-state-ship-cruiser">Locked</);
     assert.doesNotMatch(locked, /data-testid="item-plus-ship-cruiser"/);
     assert.match(locked, /data-testid="item-tile-name-ship-cruiser">Guided-Missile Cruiser</);
     assert.match(locked, /class="item-level-badge" aria-label="Owned 0">0</);

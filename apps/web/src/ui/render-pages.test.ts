@@ -276,9 +276,9 @@ describe("empire overview strip", () => {
     assert.match(html, /data-testid="empire-overview-strip"/);
     assert.match(html, /data-testid="empire-planet-row-home"/);
     assert.match(html, /data-testid="empire-planet-row-colony"/);
-    assert.match(html, /data-testid="empire-metal-total">3\.2k</);
-    assert.match(html, /data-testid="empire-crystal-total">1k</);
-    assert.match(html, /data-testid="empire-deuterium-total">200</);
+    assert.match(html, /data-testid="empire-metal-total"><span class="compact-exact" title="3,250" tabindex="0">3\.2k<\/span></);
+    assert.match(html, /data-testid="empire-crystal-total"><span class="compact-exact" title="1,000" tabindex="0">1k<\/span></);
+    assert.match(html, /data-testid="empire-deuterium-total"><span class="compact-exact" title="200" tabindex="0">200<\/span></);
     assert.ok(html.includes(`Building ${BUILDINGS.metalMine.name} → L2`));
     assert.ok(html.includes(`Ships 3× ${SHIPS.scout.name}`));
     assert.ok(html.includes(`Defense 4× ${DEFENSES.laserBattery.name}`));

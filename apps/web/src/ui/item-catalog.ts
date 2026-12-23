@@ -112,9 +112,17 @@ export function plateFace(opts: {
   badgeHtml: string;
   selected: boolean;
   label: string;
+  state?: PlateState;
 }): string {
   const key = `${opts.kind}:${opts.id}`;
-  return `<div class="item-plate-face" role="button" tabindex="0" data-select-item="${escapeAttr(key)}" aria-pressed="${opts.selected ? "true" : "false"}" aria-label="${escapeAttr(opts.label)}"><div class="item-plate-art">${opts.artHtml}</div><span class="item-tile-name" data-testid="item-tile-name-${escapeAttr(opts.kind)}-${escapeAttr(opts.id)}">${escapeHtml(opts.label)}</span>${opts.badgeHtml}</div>`;
+  const state = opts.state ?? "affordable";
+  const chip =
+    state === "locked"
+      ? `<span class="item-state-chip" data-testid="item-state-${escapeAttr(opts.kind)}-${escapeAttr(opts.id)}">Locked</span>`
+      : state === "dimmed"
+        ? `<span class="item-state-chip" data-testid="item-state-${escapeAttr(opts.kind)}-${escapeAttr(opts.id)}">Need resources</span>`
+        : "";
+  return `<div class="item-plate-face" role="button" tabindex="0" data-select-item="${escapeAttr(key)}" aria-pressed="${opts.selected ? "true" : "false"}" aria-label="${escapeAttr(opts.label)}"><div class="item-plate-art">${opts.artHtml}</div><span class="item-tile-name" data-testid="item-tile-name-${escapeAttr(opts.kind)}-${escapeAttr(opts.id)}">${escapeHtml(opts.label)}</span>${chip}${opts.badgeHtml}</div>`;
 }
 
 export function plateDetail(kind: CatalogKind, id: string, art: string, body: string): string {

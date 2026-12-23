@@ -9,7 +9,7 @@
 .game-shell {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: var(--space-2);
 }
 
 .idle-pause {
@@ -152,7 +152,7 @@
 }
 
 .nav-dropdown-label {
-  font-size: 0.65rem;
+  font-size: var(--fs-min);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
@@ -351,7 +351,7 @@
   display: block;
   padding: 0.15rem 0.75rem 0;
   color: var(--text);
-  font-size: 0.68rem;
+  font-size: var(--fs-min);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -403,7 +403,7 @@
   border-radius: 999px;
   background: var(--accent);
   color: #1a1208;
-  font-size: 0.68rem;
+  font-size: var(--fs-min);
   font-weight: 700;
   line-height: 1.35;
   text-align: center;
@@ -517,7 +517,7 @@
 }
 
 .planet-chip-name {
-  font-size: 0.72rem;
+  font-size: var(--fs-min);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -535,7 +535,7 @@
 }
 
 .planet-chip-coords {
-  font-size: 0.72rem;
+  font-size: var(--fs-min);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   flex: none;
@@ -546,7 +546,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.72rem;
+  font-size: var(--fs-min);
   color: var(--muted);
 }
 
@@ -1200,7 +1200,7 @@ button.planet-rename-pencil:focus-visible {
     box-shadow: none;
     font: inherit;
     font-weight: 600;
-    font-size: 0.72rem;
+    font-size: var(--fs-min);
     line-height: 1.15;
     text-align: center;
     text-decoration: none;
@@ -1218,7 +1218,7 @@ button.planet-rename-pencil:focus-visible {
     margin-left: 0;
     min-width: 0.95rem;
     padding: 0 0.22rem;
-    font-size: 0.62rem;
+    font-size: var(--fs-min);
     line-height: 1.25;
   }
 
@@ -1333,7 +1333,7 @@ button.planet-rename-pencil:focus-visible {
   }
 
   .nav-dropdown-label {
-    font-size: 0.58rem;
+    font-size: var(--fs-min);
   }
 
   .nav-dropdown {
@@ -1343,7 +1343,7 @@ button.planet-rename-pencil:focus-visible {
   }
 
   .topbar-newbie-badge {
-    font-size: 0.68rem;
+    font-size: var(--fs-min);
     line-height: 1.2;
     padding: 0.08rem 0.35rem;
   }
@@ -1382,7 +1382,7 @@ button.planet-rename-pencil:focus-visible {
   }
 
   .resource-bar .res .label {
-    font-size: 0.62rem;
+    font-size: var(--fs-min);
     letter-spacing: 0.04em;
   }
 
@@ -1392,7 +1392,7 @@ button.planet-rename-pencil:focus-visible {
   }
 
   .resource-bar .res .sub {
-    font-size: 0.65rem;
+    font-size: var(--fs-min);
     min-height: 0;
     line-height: 1.15;
   }
@@ -1403,7 +1403,7 @@ button.planet-rename-pencil:focus-visible {
   }
 
   .resource-bar .res.energy .sub {
-    font-size: 0.58rem;
+    font-size: var(--fs-min);
     letter-spacing: -0.01em;
   }
 
@@ -1507,7 +1507,7 @@ button.planet-rename-pencil:focus-visible {
 
 .quick-jump-group {
   padding: 0.35rem 0.65rem 0.1rem;
-  font-size: 0.65rem;
+  font-size: var(--fs-min);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
@@ -1608,7 +1608,7 @@ button.planet-rename-pencil:focus-visible {
     font-size: 0.78rem;
   }
   .topbar-newbie-badge {
-    font-size: 0.62rem;
+    font-size: var(--fs-min);
     padding: 0.05rem 0.3rem;
     display: inline-block;
   }
@@ -1631,7 +1631,7 @@ button.planet-rename-pencil:focus-visible {
     font-size: 0.85rem;
   }
   .resource-bar .res .sub {
-    font-size: 0.6rem;
+    font-size: var(--fs-min);
   }
   .resource-bar .res-fill {
     height: 2px;

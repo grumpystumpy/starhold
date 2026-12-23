@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { writeExactResource } from "./exact-resources";
-import { exactResourceLine, fmt, fmtCompact, fmtCoordsLink, fmtExact, fmtLabel, fmtBonusPct } from "./format";
+import { compactExactHtml, exactResourceLine, fmt, fmtCompact, fmtCoordsLink, fmtExact, fmtLabel, fmtBonusPct } from "./format";
 
 describe("fmt", () => {
   it("uses compact notation for numbers >= 1000 with floored rounding", () => {
@@ -49,6 +49,13 @@ describe("exactResourceLine", () => {
     writeExactResource(scope, "metal", 30412, 30000, 1734);
     assert.equal(figures.textContent, "30,412 stock · cap 30,000 · +1,734/h");
     assert.notEqual(figures.textContent, fmt(30412));
+  });
+});
+
+describe("compactExactHtml", () => {
+  it("shows the compact figure and keeps the exact value on the title", () => {
+    assert.equal(compactExactHtml(30412), '<span class="compact-exact" title="30,412" tabindex="0">30.4k</span>');
+    assert.equal(compactExactHtml(200), '<span class="compact-exact" title="200" tabindex="0">200</span>');
   });
 });
 
