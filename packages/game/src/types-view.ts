@@ -863,9 +863,15 @@ export interface SeasonPlayerCounters {
   /** Resources spent toward the next economy point (below SEASON_ECONOMY_SPEND_DIV). */
   economyRemainder?: number;
   claimedBoards?: SeasonBoardId[];
+  /** Finished expeditions this month. Missing on older saves. */
+  expeditions?: number;
+  /** Enemy hulls destroyed this month. Missing on older saves. */
+  shipsDestroyed?: number;
+  /** Hull value dealt to the seasonal mothership this month. Missing on older saves. */
+  bossDamage?: number;
 }
 
-/** Cosmetic unlocks. No shop — earned from sealed-season placement only. */
+/** Cosmetic unlocks. No shop — earned from sealed-season placement or season achievement tiers. */
 export interface SeasonCosmetics {
   titles: string[];
   activeTitle: string | null;
@@ -919,6 +925,47 @@ export interface PirateBossSeasonSchedule {
   nextSpawnAt: number;
 }
 
+export type ComingUpKind =
+  | "galaxyEvent"
+  | "galaxyEventNext"
+  | "bossPhase"
+  | "bossSpawn"
+  | "seasonEnd"
+  | "weeklyReset"
+  | "dailyReset";
+
+/** One upcoming clock. `at` is the countdown target. View-only. */
+export interface ComingUpItem {
+  id: string;
+  kind: ComingUpKind;
+  at: number;
+  label: string;
+  detail?: string;
+}
+
+export type SeasonAchievementMetric =
+  | "expeditions"
+  | "shipsDestroyed"
+  | "pirateBases"
+  | "bossDamage";
+
+export interface SeasonAchievementTierView {
+  tier: number;
+  target: number;
+  unlocked: boolean;
+  title: string | null;
+  skinId: string | null;
+}
+
+export interface SeasonAchievementTrackView {
+  id: string;
+  metric: SeasonAchievementMetric;
+  title: string;
+  detail: string;
+  progress: number;
+  tiers: SeasonAchievementTierView[];
+}
+
 /** Current month boards plus sealed seasons the player can claim. */
 export interface SeasonLeaderboardView {
   seasonId: string;
@@ -930,6 +977,8 @@ export interface SeasonLeaderboardView {
   claims: SeasonClaimView[];
   /** Active window, cooldown, and next spawn for this month's mothership. */
   bossSchedule?: PirateBossSeasonSchedule;
+  /** Tiered season tracks. Cosmetic rewards only. Older responses omit it. */
+  seasonAchievements?: SeasonAchievementTrackView[];
 }
 
 /** On when present. `startedAt` is the turn-on time. Absent means off. */
@@ -1893,6 +1942,11 @@ export interface PlayerView {
   pirateBoss?: PirateBossView;
   /** Active galaxy event, if its 24h window covers `now`. */
   galaxyEvent?: GalaxyEventView;
+  /**
+   * Upcoming events and resets, soonest first. Compact timestamps only.
+   * Older responses omit it.
+   */
+  comingUp?: ComingUpItem[];
   /**
    * This commander's rival ledger. Present on a messages read and a full
    * read. Omitted from the overview poll.

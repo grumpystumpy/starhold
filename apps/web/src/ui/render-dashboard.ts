@@ -9,6 +9,7 @@ import { securityPageHtml } from "./render-security";
 import { escapeAttr, escapeHtml } from "./render-escape";
 import { enrichResourceTitles, shellHtml } from "./render-shell";
 import { hrefForPage } from "./router";
+import { comingUpTeaserHtml } from "./render-coming-up";
 
 const LOADING_CREDITS = `<section class="panel" data-testid="credits-loading" aria-busy="true"><p>Loading credits…</p></section>`;
 
@@ -136,7 +137,7 @@ export function firstLaunchBannerHtml(now = Date.now()): string {
 }
 
 function withOverviewCards(html: string, view: PlayerView): string {
-  const cards = `${firstExpeditionOverviewHtml(view)}${comingNextCardHtml(view)}`;
+  const cards = `${firstExpeditionOverviewHtml(view)}${comingNextCardHtml(view)}${comingUpTeaserHtml(view)}`;
   if (!cards) return html;
   const marker = `<h3 class="subhead">Build queues</h3>`;
   const at = html.indexOf(marker);

@@ -39,9 +39,16 @@ export {
   galaxyEventDebrisMult,
   galaxyEventShieldMods,
   galaxyEventView,
+  nextScheduledGalaxyEvent,
   scheduledGalaxyEvent,
   tickGalaxyEvents,
 } from "./world-galaxy-events.js";
+export { comingUpView } from "./world-coming-up.js";
+export {
+  addSeasonAchievementCount,
+  evaluateSeasonAchievements,
+  seasonAchievementsView,
+} from "./world-season-achievements.js";
 export {
   FULL_STATE_POLL_INCLUDE,
   omittedStateSections,
@@ -425,6 +432,8 @@ export {
   claimGoal,
   ensureGoalBoard,
   goalsView,
+  nextDailyResetAt,
+  nextWeeklyResetAt,
   noteGoalMetric,
   utcWeekKey,
   type GoalActionResult,
@@ -566,6 +575,8 @@ export {
   rollSeasons,
   pirateBossSeasonFlavor,
   pirateBossSeasonSchedule,
+  grantOwnedCosmetic,
+  seasonEndsAt,
   seasonIdFromTime,
   seasonLeaderboardView,
   seasonPilotTitle,

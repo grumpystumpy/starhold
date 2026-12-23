@@ -10,6 +10,7 @@ import type {
   AllianceResearchId,
   ResearchDef,
   ResearchId,
+  SeasonAchievementMetric,
   ShipDef,
   ShipId,
 } from "../types.js";
@@ -2577,6 +2578,76 @@ export const ACHIEVEMENTS: readonly AchievementTuning[] = [
     detail: "Reach commander level 5.",
     target: 5,
     starshards: 15,
+  },
+];
+
+export interface SeasonAchievementTierTuning {
+  target: number;
+  title: string | null;
+  skinId: string | null;
+}
+
+export interface SeasonAchievementTuning {
+  id: string;
+  metric: SeasonAchievementMetric;
+  title: string;
+  detail: string;
+  tiers: readonly SeasonAchievementTierTuning[];
+}
+
+/**
+ * Season-long tracks. Each tier grants a title or a planet skin once.
+ * Rewards are cosmetic only: no Starshards, resources, or combat power.
+ * Thresholds and cosmetics are defaults for Micah to retune.
+ */
+export const SEASON_ACHIEVEMENTS: readonly SeasonAchievementTuning[] = [
+  {
+    id: "seasonExpeditions",
+    metric: "expeditions",
+    title: "Far-lane runs",
+    detail: "Finish expeditions this month. An empty find still counts.",
+    tiers: [
+      { target: 3, title: "Lane Cadet", skinId: null },
+      { target: 8, title: null, skinId: "drift-lane-pennant" },
+      { target: 15, title: "Lane Veteran", skinId: null },
+      { target: 25, title: null, skinId: "drift-lane-banner" },
+    ],
+  },
+  {
+    id: "seasonHulls",
+    metric: "shipsDestroyed",
+    title: "Hull tally",
+    detail: "Destroy enemy ships this month. Defenses do not count.",
+    tiers: [
+      { target: 50, title: "Hull Spotter", skinId: null },
+      { target: 200, title: null, skinId: "ember-hull-rim" },
+      { target: 500, title: "Hull Reaper", skinId: null },
+      { target: 1500, title: null, skinId: "ember-hull-crown" },
+    ],
+  },
+  {
+    id: "seasonNests",
+    metric: "pirateBases",
+    title: "Nest clears",
+    detail: "Destroy pirate bases this month.",
+    tiers: [
+      { target: 2, title: "Nest Raider", skinId: null },
+      { target: 5, title: null, skinId: "ash-nest-band" },
+      { target: 10, title: "Nest Warden", skinId: null },
+      { target: 20, title: null, skinId: "ash-nest-seal" },
+    ],
+  },
+  {
+    id: "seasonScars",
+    metric: "bossDamage",
+    title: "Mothership scars",
+    detail: "Deal hull damage to the seasonal pirate mothership this month.",
+    tiers: [
+      { target: 10_000, title: "Scar Initiate", skinId: null },
+      { target: 50_000, title: null, skinId: "veil-scar-mark" },
+      { target: 150_000, title: "Scar Captain", skinId: null },
+      { target: 400_000, title: null, skinId: "veil-scar-halo" },
+    ],
   },
 ];
 

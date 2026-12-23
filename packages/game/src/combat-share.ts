@@ -19,6 +19,7 @@ import { noteMajorBattle } from "./galaxy-news.js";
 import { recordPvpRivals } from "./rivals.js";
 import { noteUniverseMilestone } from "./universe-milestones.js";
 import { noteAchievementCount } from "./world-achievements.js";
+import { addSeasonAchievementCount } from "./world-season-achievements.js";
 import { scoreActiveWarCombat } from "./world-alliance-war.js";
 
 function fmtNum(n: number): string {
@@ -203,7 +204,16 @@ export function recordCombatReport(
       if (side.lostBattle) stats.losses += 1;
       player.combatStats = stats;
       const hullShare = splitValue(side.hulls, count, index);
-      if (hullShare > 0) noteAchievementCount(player, "shipsDestroyed", hullShare);
+      if (hullShare > 0) {
+        noteAchievementCount(player, "shipsDestroyed", hullShare);
+        addSeasonAchievementCount(
+          universe,
+          player,
+          "shipsDestroyed",
+          hullShare,
+          report.at,
+        );
+      }
     });
   }
   scoreActiveWarCombat(

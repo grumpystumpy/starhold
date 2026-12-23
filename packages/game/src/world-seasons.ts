@@ -20,6 +20,10 @@ import type {
   SeasonStanding,
   UniverseState,
 } from "./types.js";
+import {
+  grantSeasonAchievementsBeforeRoll,
+  seasonAchievementsView,
+} from "./world-season-achievements.js";
 
 export const SEASON_BOARDS = [
   "combat",
@@ -94,7 +98,7 @@ function emptySeason(seasonId: string): SeasonPlayerCounters {
 }
 
 function copySeason(season: SeasonPlayerCounters): SeasonPlayerCounters {
-  return {
+  const copied: SeasonPlayerCounters = {
     seasonId: season.seasonId,
     combat: season.combat,
     economy: season.economy,
@@ -102,6 +106,12 @@ function copySeason(season: SeasonPlayerCounters): SeasonPlayerCounters {
     economyRemainder: season.economyRemainder ?? 0,
     claimedBoards: [...(season.claimedBoards ?? [])],
   };
+  if (season.expeditions != null) copied.expeditions = nonNegInt(season.expeditions);
+  if (season.shipsDestroyed != null) {
+    copied.shipsDestroyed = nonNegInt(season.shipsDestroyed);
+  }
+  if (season.bossDamage != null) copied.bossDamage = nonNegInt(season.bossDamage);
+  return copied;
 }
 
 function normalizeSeason(
@@ -120,7 +130,34 @@ function normalizeSeason(
     pirateKills: nonNegInt(raw.pirateKills),
     economyRemainder: nonNegInt(raw.economyRemainder),
     claimedBoards: normalizeClaims(raw.claimedBoards),
+    ...(raw.expeditions != null
+      ? { expeditions: nonNegInt(raw.expeditions) }
+      : {}),
+    ...(raw.shipsDestroyed != null
+      ? { shipsDestroyed: nonNegInt(raw.shipsDestroyed) }
+      : {}),
+    ...(raw.bossDamage != null ? { bossDamage: nonNegInt(raw.bossDamage) } : {}),
   };
+}
+
+/** First instant of the next UTC month. */
+export function seasonEndsAt(now: number): number {
+  const when = Number.isFinite(now) ? now : Date.now();
+  const date = new Date(when);
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1);
+}
+
+/** Add a title or skin without changing the player's active selection. */
+export function grantOwnedCosmetic(
+  player: PlayerState,
+  title: string | null,
+  skinId: string | null,
+): void {
+  const cosmetics = ensureCosmetics(player);
+  if (title && !cosmetics.titles.includes(title)) cosmetics.titles.push(title);
+  if (skinId && !cosmetics.planetSkinIds.includes(skinId)) {
+    cosmetics.planetSkinIds.push(skinId);
+  }
 }
 
 function ensureCosmetics(player: PlayerState): SeasonCosmetics {
@@ -274,6 +311,7 @@ export function rollSeasons(universe: UniverseState, now: number): void {
   const ids = [...pending].sort();
   for (const seasonId of ids) {
     sealSeason(universe, seasonId, now);
+    grantSeasonAchievementsBeforeRoll(universe, seasonId);
     for (const player of Object.values(universe.players)) {
       if (player.season?.seasonId !== seasonId) continue;
       archiveSeason(player, player.season);
@@ -626,5 +664,6 @@ export function seasonLeaderboardView(
     },
     claims,
     bossSchedule: pirateBossSeasonSchedule(universe, now),
+    seasonAchievements: seasonAchievementsView(universe, player, now),
   };
 }
