@@ -28,7 +28,7 @@ import {
   salvageFleetForm,
   type FleetDraft,
 } from "./render-fleets";
-import { creditsColumnHtml, dashboardHtml, mainColumnHtml } from "./render-dashboard";
+import { creditsColumnHtml, dashboardHtml, livePageColumnHtml } from "./render-dashboard";
 import { captureMerchantDraft } from "./shop-merchant";
 import type { UiHandlers } from "./render-helpers";
 import {
@@ -177,7 +177,7 @@ export function renderApp(
   const shell = root.querySelector<HTMLElement>('[data-testid="game-shell"]');
   const menu = session.accountMenu ?? "";
   const menuMatches = (shell?.dataset.accountMenu ?? "") === menu;
-  const pageColumn = mainColumnHtml(
+  const pageColumn = livePageColumnHtml(
     state.view,
     state.busy,
     fleetDraft,

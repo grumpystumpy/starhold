@@ -3118,6 +3118,22 @@ code {
   background: linear-gradient(140deg, #9be7ff, #3d7dff 55%, #14325c);
 }
 
+.planet-frame[data-planet-skin^="drift-lane-"] {
+  background: linear-gradient(140deg, #d7f3c8, #3f8f6b 55%, #16382c);
+}
+
+.planet-frame[data-planet-skin^="ember-hull-"] {
+  background: linear-gradient(140deg, #ffd0a8, #d45a2a 55%, #5a1d12);
+}
+
+.planet-frame[data-planet-skin^="ash-nest-"] {
+  background: linear-gradient(140deg, #e6d7c3, #8a6a4a 55%, #3a2a1c);
+}
+
+.planet-frame[data-planet-skin^="veil-scar-"] {
+  background: linear-gradient(140deg, #e4d4ff, #6a4dff 55%, #24164a);
+}
+
 .planet-frame img {
   border-radius: 12px;
   display: block;
@@ -3314,6 +3330,27 @@ code {
 .season-pickers select {
   width: 100%;
   max-width: 24rem;
+}
+
+.coming-up,
+.season-achievements {
+  min-width: 0;
+  margin: 0.75rem 0;
+}
+
+.coming-up {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.65rem 0.75rem;
+}
+
+.coming-up h3,
+.season-achievements .subhead {
+  margin: 0 0 0.35rem;
+}
+
+.coming-up-teaser .season-list {
+  margin-top: 0.35rem;
 }
 
 .pirate-boss-panel {

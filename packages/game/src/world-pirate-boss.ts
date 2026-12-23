@@ -9,6 +9,7 @@ import type {
 } from "./types.js";
 import { grantStarshards } from "./world-boosts.js";
 import { pirateBossSeasonFlavor, seasonIdFromTime, seasonalBossRecords } from "./world-seasons.js";
+import { addSeasonAchievementCount } from "./world-season-achievements.js";
 import { addCargoToPlanet } from "./world-tick.js";
 
 export type BossLeaderboardRow = {
@@ -68,7 +69,7 @@ export function recordBossDamage(
   bossId: string,
   playerId: string,
   killedValue: number,
-  _now: number,
+  now: number,
 ): void {
   const base = universe.pirateBases?.[bossId];
   if (!base?.seasonalBoss || !playerId) return;
@@ -76,6 +77,10 @@ export function recordBossDamage(
   if (added <= 0) return;
   if (!base.bossDamage) base.bossDamage = {};
   base.bossDamage[playerId] = (base.bossDamage[playerId] ?? 0) + added;
+  const player = universe.players[playerId];
+  if (player) {
+    addSeasonAchievementCount(universe, player, "bossDamage", added, now);
+  }
 }
 
 export function bossLeaderboard(

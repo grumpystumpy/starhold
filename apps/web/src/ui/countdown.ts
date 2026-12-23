@@ -72,6 +72,19 @@ export function paintCountdown(now = Date.now()): void {
     if (!Number.isFinite(until)) return;
     el.textContent = fmtEta(remainingSeconds(until, now));
   });
+  document.querySelectorAll<HTMLElement>("[data-coming-until]").forEach((el) => {
+    const until = Number(el.dataset.comingUntil);
+    if (!Number.isFinite(until)) return;
+    const secs = remainingSeconds(until, now);
+    const local = new Date(until).toLocaleString(undefined, {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+    el.textContent = secs <= 0 ? `Now · ${local}` : `${local} · ${fmtEta(secs)}`;
+  });
   document.querySelectorAll<HTMLElement>("[data-local-until]").forEach((el) => {
     const until = Number(el.dataset.localUntil);
     if (!Number.isFinite(until)) return;

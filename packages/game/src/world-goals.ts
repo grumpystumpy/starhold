@@ -41,6 +41,32 @@ export function utcWeekKey(now: number): string {
   return `${isoYear}-W${String(week).padStart(2, "0")}`;
 }
 
+/** Next 00:00 UTC after `now`. Exact midnight rolls to the following day. */
+export function nextDailyResetAt(now: number): number {
+  const date = new Date(now);
+  return Date.UTC(
+    date.getUTCFullYear(),
+    date.getUTCMonth(),
+    date.getUTCDate() + 1,
+  );
+}
+
+/**
+ * Next Monday 00:00 UTC after `now`. Exact Monday midnight rolls to the
+ * following Monday, matching `utcWeekKey`.
+ */
+export function nextWeeklyResetAt(now: number): number {
+  const date = new Date(now);
+  const start = Date.UTC(
+    date.getUTCFullYear(),
+    date.getUTCMonth(),
+    date.getUTCDate(),
+  );
+  const day = date.getUTCDay() || 7;
+  const add = day === 1 && now === start ? 7 : 8 - day;
+  return start + add * 86_400_000;
+}
+
 function periodKey(cadence: GoalCadence, now: number): string {
   switch (cadence) {
     case "daily":
