@@ -25,6 +25,7 @@ import {
   launchFleet,
   migrateOrResetUniverse,
   playerView,
+  setHomePlacementRandomForTests,
 } from "./world.js";
 
 describe("universe map constants (contract A)", () => {
@@ -47,11 +48,16 @@ describe("universe map constants (contract A)", () => {
   });
 
   it("join prefers mid home slots (4–12)", () => {
-    const universe = createUniverse("Home Drift", 8);
-    const { planet } = joinUniverse(universe, "Homebody", 200_000_000);
-    assert.ok(planet.coords.slot >= 4 && planet.coords.slot <= 12);
-    assert.equal(planet.coords.galaxy, 1);
-    assert.equal(planet.coords.system, 1);
+    setHomePlacementRandomForTests(() => 0);
+    try {
+      const universe = createUniverse("Home Drift", 8);
+      const { planet } = joinUniverse(universe, "Homebody", 200_000_000);
+      assert.ok(planet.coords.slot >= 4 && planet.coords.slot <= 12);
+      assert.equal(planet.coords.galaxy, 1);
+      assert.equal(planet.coords.system, 1);
+    } finally {
+      setHomePlacementRandomForTests(null);
+    }
   });
 });
 

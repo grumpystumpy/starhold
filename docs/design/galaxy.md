@@ -8,7 +8,7 @@ Browse a system’s slots (occupied / empty / debris / moon / asteroids / deep s
 
 - **10** galaxies × **399** systems × **15** planet slots
 - Slot **16** = deep space (`DEEP_SPACE_SLOT` / `EXPEDITION_SLOT`) — expeditions only
-- Join assigns the next free slot (prefer mid slots **4–12**)
+- Join assigns a random free system in the lowest galaxy under `HOME_GALAXY_FILL_TARGET` (500 colonized planets), preferring mid slots **4–12**. Invites still land near the inviter.
 
 ## API
 

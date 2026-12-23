@@ -51,9 +51,35 @@ async function waitHealthy(ms = 30_000) {
   throw new Error("API health timeout");
 }
 
-async function apiJson(path, init) {
-  const res = await fetch(`${API}${path}`, init);
+let apiCookie = "";
+
+async function apiJson(path, init = {}) {
+  const headers = { ...(init.headers ?? {}) };
+  if (apiCookie) headers.Cookie = apiCookie;
+  const res = await fetch(`${API}${path}`, { ...init, headers });
+  const setCookies =
+    typeof res.headers.getSetCookie === "function" ? res.headers.getSetCookie() : [];
+  if (setCookies.length) {
+    apiCookie = setCookies.map((row) => row.split(";")[0]).join("; ");
+  }
   return res.json();
+}
+
+async function mintNearbyInvite(playerId) {
+  const stamp = Date.now().toString(36);
+  const signup = await apiJson("/api/auth/signup", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      email: `smoke${stamp}@example.com`,
+      password: "starhold-smoke",
+      claimPlayerId: playerId,
+    }),
+  });
+  if (signup.error) throw new Error(`smoke signup: ${JSON.stringify(signup)}`);
+  const minted = await apiJson("/api/invite", { method: "POST" });
+  if (!minted.code) throw new Error(`smoke invite: ${JSON.stringify(minted)}`);
+  return minted.code;
 }
 
 // Wait on the server's own progress: sleep until the build queue's endsAt
@@ -181,10 +207,11 @@ async function apiSmoke() {
   if (!scoutReady) throw new Error("scout never entered hangar");
 
   const victimName = `Vic${Date.now().toString(36).slice(-5)}`;
+  const invite = await mintNearbyInvite(playerId);
   const victim = await apiJson("/api/join", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: victimName }),
+    body: JSON.stringify({ name: victimName, invite }),
   });
   if (!victim.player?.id || !victim.planet?.id) {
     throw new Error(`victim join failed: ${JSON.stringify(victim)}`);
@@ -908,11 +935,35 @@ async function uiSmoke() {
   logs.push("build-feedback-ok");
 
   const rivalName = `Riv${Date.now().toString(36).slice(-4)}`;
+  const attackerId = await page.evaluate(() => window.starhold?.getState()?.playerId ?? null);
+  if (!attackerId) throw new Error("ui smoke missing attacker id before rival join");
+  const inviteCode = await page.evaluate(async (playerId) => {
+    const stamp = Date.now().toString(36);
+    const signup = await fetch("/api/auth/signup", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: `uismoke${stamp}@example.com`,
+        password: "starhold-smoke",
+        claimPlayerId: playerId,
+      }),
+    });
+    const signupBody = await signup.json();
+    if (!signup.ok) throw new Error(`ui smoke signup: ${JSON.stringify(signupBody)}`);
+    const minted = await fetch("/api/invite", { method: "POST", credentials: "include" });
+    const mintedBody = await minted.json();
+    if (!minted.ok || !mintedBody.code) {
+      throw new Error(`ui smoke invite: ${JSON.stringify(mintedBody)}`);
+    }
+    return mintedBody.code;
+  }, attackerId);
   const rivalPage = await armWhatsNewDismiss(await browser.newPage({ viewport: { width: 1280, height: 800 } }));
   captureBrowserErrors(rivalPage, "ui-smoke-rival");
-  await rivalPage.goto(`${WEB}/?commander=${encodeURIComponent(rivalName)}`, {
-    waitUntil: "networkidle",
-  });
+  await rivalPage.goto(
+    `${WEB}/?invite=${encodeURIComponent(inviteCode)}&commander=${encodeURIComponent(rivalName)}`,
+    { waitUntil: "networkidle" },
+  );
   await rivalPage.waitForSelector('[data-testid="resources"]', { timeout: 15_000 });
   logs.push(`rival-join:${rivalName}`);
   // getState() exposes playerId (not player.id) + roster planet ids.

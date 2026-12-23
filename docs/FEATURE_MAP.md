@@ -647,13 +647,19 @@ There is no API route, no save field, and no D1 table. The run reads the open vi
 
 Buildings, Research, Shipyard, and Defense rows each carry one `costTooltip` (`data-testid="cost-tip"`) from `apps/web/src/ui/render-chrome-join.ts` and `apps/web/src/ui/render-chrome-rows.ts`. The bubble names the catalog effect (`description`), the next cost, the build or research time, and the requirements: current level, energy use, building gates (Lunar Habitat, Shipyard, Solar Array, Research Lab, Manufacture Line), shipyard level, class, and research levels with the commander's current level. Hover, keyboard focus, and a tap (`aria-expanded` through `toggleTip` in `apps/web/src/main-handlers-pointer.ts`) open and close it. The ? control sits outside the Upgrade, Build, and Research button, and a pointer down on it does not arm that action. Resource, fleet, officer, and hangar tips are unchanged. No save fields were added.
 
+## New commander placement
+
+`nextCoords` in `packages/game/src/world-home-placement.ts` places a new commander who did not arrive through a live invite. It picks the lowest galaxy whose colonized-planet count is still below `HOME_GALAXY_FILL_TARGET` (500) in `packages/game/src/data/tuning.ts`. A colonized planet is a non-moon, non-mini body whose `ownerPlayerId` is a commander in `universe.players`. Moons, mini planets, unowned bodies, and pirate or alien bases do not count. When every galaxy is at or over the target, the galaxy with the fewest colonized planets wins, and a tie keeps the lower galaxy number.
+
+Inside that galaxy the join draws a uniform random system in `1..MAP_SYSTEMS` and takes the first free slot from `HOME_SLOT_PREFERENCE`. Occupied planets, pirate bases, and alien bases are skipped through `slotBlocked`. After `HOME_PLACEMENT_RANDOM_TRIES` misses it scans that galaxy from system 1, then the other galaxies, so a free slot is never skipped while one exists. Production uses `Math.random`. Tests inject a seeded generator or `setHomePlacementRandomForTests`. Under `node --test`, an omitted generator returns `0`, so older fixtures that expect the first free system-1 slot stay stable. Invite joins still use `resolveInviteCoords` and land near the inviter. Existing commanders stay where they are. No save field was added.
+
 ## Invite a friend nearby
 
 A signed-in commander copies an invite link from the side nav (`data-testid="copy-invite"`). The link is `/?invite=<code>`. The code is 8 characters from an unambiguous alphabet. It is not a player id and not an email. If the clipboard fails, the same URL sits in a text box under the button.
 
 `POST /api/invite` requires a session and a commander. A live code is reused, so copying again does not mint another one. A new code is refused with 429 until 60 seconds after the last mint. Codes last 7 days. The map holds at most 64 codes and is pruned only when a code is minted, not on `GET /api/state`.
 
-`POST /api/join` and `POST /api/auth/join` take an optional `invite` string. A valid code places the new home on the nearest open slot in the inviter's galaxy, within 12 systems, using the usual home-slot order. A full neighborhood, or any invalid or expired code, uses `nextCoords` and still joins. An account that already has a commander is not moved. The join screen shows a short hint when `?invite=` is present. It does not warn that a code is bad.
+`POST /api/join` and `POST /api/auth/join` take an optional `invite` string. A valid code places the new home on the nearest open slot in the inviter's galaxy, within 12 systems, using the usual home-slot order. A full neighborhood, or any invalid or expired code, uses `nextCoords` (galaxy fill gate, then a random free system) and still joins. An account that already has a commander is not moved. The join screen shows a short hint when `?invite=` is present. It does not warn that a code is bad.
 
 Optional save field `universe.invites` stores `{ code, playerId, createdAt, expiresAt }`. Older saves omit it. The field is not part of the 30s player view. No rewards.
 

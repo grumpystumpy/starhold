@@ -82,9 +82,16 @@ async function main() {
   await page.getByTestId("overview-panel").waitFor({ timeout: 20_000 });
   logs.push("persist_reload");
 
+  const minted = await page.evaluate(async () => {
+    const res = await fetch("/api/invite", { method: "POST", credentials: "include" });
+    return res.json();
+  });
+  if (!minted.code) {
+    throw new Error(`invite mint failed: ${JSON.stringify(minted)}`);
+  }
   const defenderJoin = await apiJson("/api/join", {
     method: "POST",
-    body: JSON.stringify({ name: `BrDef${stamp.slice(-4)}` }),
+    body: JSON.stringify({ name: `BrDef${stamp.slice(-4)}`, invite: minted.code }),
   });
   if (!defenderJoin.ok || !defenderJoin.data.player?.id || !defenderJoin.data.planet?.id) {
     throw new Error(`defender join failed: ${JSON.stringify(defenderJoin)}`);

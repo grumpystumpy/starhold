@@ -39,13 +39,38 @@ async function api(path, init = {}) {
   return { status: res.status, body };
 }
 
-async function join(name) {
+async function join(name, invite = "") {
   const { status, body } = await api("/api/join", {
     method: "POST",
-    body: JSON.stringify({ name }),
+    body: JSON.stringify(invite ? { name, invite } : { name }),
   });
   assert(status === 200 && body?.player?.id, `join ${name}: ${JSON.stringify(body)}`);
   return body;
+}
+
+async function mintNearbyInvite(playerId, stamp) {
+  const signup = await fetch(`${API}/api/auth/signup`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      email: `playtest${stamp}@example.com`,
+      password: "starhold-playtest",
+      claimPlayerId: playerId,
+    }),
+  });
+  const signupBody = await signup.json();
+  assert(signup.ok, `playtest signup: ${JSON.stringify(signupBody)}`);
+  const cookie = (signup.headers.getSetCookie?.() ?? [])
+    .map((part) => part.split(";")[0])
+    .join("; ");
+  assert(cookie, "playtest signup set no session cookie");
+  const minted = await fetch(`${API}/api/invite`, {
+    method: "POST",
+    headers: { cookie },
+  });
+  const mintedBody = await minted.json();
+  assert(minted.ok && mintedBody.code, `playtest invite: ${JSON.stringify(mintedBody)}`);
+  return mintedBody.code;
 }
 
 async function grant(playerId, resources, ships) {
@@ -687,8 +712,9 @@ async function main() {
   const phoneLab = await setupLab(`LabP${stamp}`);
 
   const victimName = `New${stamp}`;
-  const victim = await join(victimName);
   const spy = await join(`Spy${stamp}`);
+  const invite = await mintNearbyInvite(spy.player.id, stamp);
+  const victim = await join(victimName, invite);
   await grant(spy.player.id, { metal: 5_000, crystal: 5_000, deuterium: 5_000 }, { probe: 4 });
   const launch = await api("/api/launch-fleet", {
     method: "POST",
