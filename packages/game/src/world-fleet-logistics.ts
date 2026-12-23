@@ -426,6 +426,114 @@ function evenSplit(total: number, parts: number, index: number): number {
   return base + (index < rem ? 1 : 0);
 }
 
+function cloneCargoHangar(hangar: FleetShips): FleetShips {
+  const copy = emptyShips();
+  for (const id of CARGO_SHIP_IDS) copy[id] = Math.max(0, Math.floor(hangar[id] ?? 0));
+  return copy;
+}
+
+function evenCargo(
+  startStock: Resources,
+  shippableDeuterium: number,
+  parts: number,
+  index: number,
+): Resources {
+  return {
+    metal: evenSplit(startStock.metal, parts, index),
+    crystal: evenSplit(startStock.crystal, parts, index),
+    deuterium: evenSplit(shippableDeuterium, parts, index),
+  };
+}
+
+function fuelForShips(
+  universe: UniverseState,
+  player: PlayerState,
+  origin: PlanetState,
+  dest: PlanetState,
+  ships: FleetShips,
+  now: number,
+): number {
+  const ally = allianceBonusesForPlayer(universe, player.id, now);
+  return fuelCostOneWay(origin.coords, dest.coords, ships, ally.fuelMult);
+}
+
+/** Fuel for the ships each even-split line would need, without mutating the real hangar. */
+function estimateEvenSplitFuel(
+  universe: UniverseState,
+  player: PlayerState,
+  origin: PlanetState,
+  destPlanets: PlanetState[],
+  hangar: FleetShips,
+  startStock: Resources,
+  shippableDeuterium: number,
+  now: number,
+): number {
+  const sim = cloneCargoHangar(hangar);
+  let total = 0;
+  for (let i = 0; i < destPlanets.length; i++) {
+    const cargo = evenCargo(startStock, shippableDeuterium, destPlanets.length, i);
+    const need = cargoSum(cargo);
+    if (need < 1) continue;
+    const ships = pickShipsForCargo(sim, need, universe, player, now);
+    if (!ships || cargoShipTotal(ships) < 1) continue;
+    total += fuelForShips(universe, player, origin, destPlanets[i]!, ships, now);
+  }
+  return total;
+}
+
+/**
+ * Reserve even-split fuel, then split only the deuterium that remains.
+ * Bound pass uses the fuel for the unreserved cargo size. Iterate then
+ * lowers the shippable deuterium until cargo plus fuel fits the stock.
+ */
+function shippableEvenSplitDeuterium(
+  universe: UniverseState,
+  player: PlayerState,
+  origin: PlanetState,
+  destPlanets: PlanetState[],
+  hangar: FleetShips,
+  startStock: Resources,
+  now: number,
+): number {
+  const boundFuel = estimateEvenSplitFuel(
+    universe,
+    player,
+    origin,
+    destPlanets,
+    hangar,
+    startStock,
+    startStock.deuterium,
+    now,
+  );
+  let shippable = Math.max(0, startStock.deuterium - boundFuel);
+  for (let i = 0; i < 8; i++) {
+    const fuel = estimateEvenSplitFuel(
+      universe,
+      player,
+      origin,
+      destPlanets,
+      hangar,
+      startStock,
+      shippable,
+      now,
+    );
+    const next = Math.max(0, startStock.deuterium - fuel);
+    if (next === shippable) return shippable;
+    shippable = next;
+  }
+  const fuel = estimateEvenSplitFuel(
+    universe,
+    player,
+    origin,
+    destPlanets,
+    hangar,
+    startStock,
+    shippable,
+    now,
+  );
+  return Math.max(0, Math.min(shippable, startStock.deuterium - fuel));
+}
+
 function planSpread(
   universe: UniverseState,
   player: PlayerState,
@@ -462,17 +570,29 @@ function planSpread(
   };
   const remainingStock = { ...startStock };
   const lines: LogisticsLine[] = [];
+  const shippableDeuterium = opts.splitEvenly
+    ? shippableEvenSplitDeuterium(
+        universe,
+        player,
+        origin,
+        destPlanets,
+        hangar,
+        startStock,
+        now,
+      )
+    : startStock.deuterium;
 
   for (let i = 0; i < destPlanets.length; i++) {
     const dest = destPlanets[i]!;
     const spec = destinations[i]!;
     let cargo: Resources;
     if (opts.splitEvenly) {
-      cargo = {
-        metal: evenSplit(startStock.metal, destPlanets.length, i),
-        crystal: evenSplit(startStock.crystal, destPlanets.length, i),
-        deuterium: evenSplit(startStock.deuterium, destPlanets.length, i),
-      };
+      cargo = evenCargo(
+        startStock,
+        shippableDeuterium,
+        destPlanets.length,
+        i,
+      );
     } else {
       cargo = floorCargo(spec);
     }

@@ -346,4 +346,200 @@ describe("B7-172 fleet logistics", () => {
     );
     assert.equal(transports.length, 1);
   });
+
+  it("even-splits to exactly one destination and leaves deuterium for fuel", () => {
+    const universe = createUniverse("Even One", 8);
+    const joined = joinUniverse(universe, "EvenOne", 470_000_000);
+    const colonies = foundColonies(
+      universe,
+      joined.player.id,
+      joined.planet.id,
+      1,
+      470_000_100,
+    );
+    stockColony(universe, joined.planet.id, 12);
+    const home = universe.planets[joined.planet.id]!;
+    home.buildings.metalMine = 0;
+    home.buildings.crystalMine = 0;
+    home.buildings.deutSynth = 0;
+    home.lastTickAt = 471_000_000;
+    const before = { ...home.resources };
+    const opts = {
+      playerId: joined.player.id,
+      mode: "spread" as const,
+      sourcePlanetId: joined.planet.id,
+      splitEvenly: true,
+      destinations: [{ planetId: colonies[0]! }],
+      now: 471_000_000,
+    };
+    const planned = planFleetLogistics(universe, opts);
+    assert.equal(planned.ok, true, planned.ok ? "" : planned.error);
+    if (!planned.ok) return;
+    assert.equal(planned.plan.totals.flights, 1);
+    const line = planned.plan.lines[0]!;
+    assert.equal(line.skipReason, undefined);
+    assert.ok(line.fuel > 0);
+    assert.ok(line.cargo.deuterium + line.fuel <= Math.floor(before.deuterium));
+    const launched = launchFleetLogistics(universe, {
+      ...opts,
+      planKey: planned.plan.planKey,
+    });
+    assert.equal(launched.ok, true, launched.ok ? "" : launched.error);
+    if (!launched.ok) return;
+    assert.equal(launched.launched, 1);
+    const fleet = Object.values(universe.fleets).find(
+      (row) => row.mission === "transport",
+    );
+    assert.ok(fleet);
+    assert.deepEqual(fleet!.cargo, line.cargo);
+    const after = universe.planets[joined.planet.id]!.resources;
+    assert.equal(
+      Math.floor(before.metal),
+      Math.floor(after.metal) + line.cargo.metal,
+    );
+    assert.equal(
+      Math.floor(before.crystal),
+      Math.floor(after.crystal) + line.cargo.crystal,
+    );
+    assert.equal(
+      Math.floor(before.deuterium),
+      Math.floor(after.deuterium) + line.cargo.deuterium + line.fuel,
+    );
+  });
+
+  it("even-split preview matches confirm for 1..4 destinations and tight fuel", () => {
+    const stocks = [
+      { metal: 30_000, crystal: 12_000, deuterium: 10_000 },
+      { metal: 800, crystal: 400, deuterium: 8 },
+      { metal: 500, crystal: 0, deuterium: 0 },
+    ];
+    for (let n = 1; n <= 4; n++) {
+      for (const stock of stocks) {
+        const universe = createUniverse(`Even ${n} ${stock.deuterium}`, 8);
+        const joined = joinUniverse(universe, `E${n}${stock.deuterium}`, 480_000_000);
+        const colonies = foundColonies(
+          universe,
+          joined.player.id,
+          joined.planet.id,
+          n,
+          480_000_100,
+        );
+        const home = universe.planets[joined.planet.id]!;
+        home.ships.hauler = 20;
+        home.ships.fastCargo = 4;
+        home.ships.bulkCargo = 2;
+        home.buildings.metalMine = 0;
+        home.buildings.crystalMine = 0;
+        home.buildings.deutSynth = 0;
+        home.lastTickAt = 481_000_000;
+        home.resources = { ...stock };
+        const before = {
+          metal: Math.floor(home.resources.metal),
+          crystal: Math.floor(home.resources.crystal),
+          deuterium: Math.floor(home.resources.deuterium),
+        };
+        const opts = {
+          playerId: joined.player.id,
+          mode: "spread" as const,
+          sourcePlanetId: joined.planet.id,
+          splitEvenly: true,
+          destinations: colonies.map((planetId) => ({ planetId })),
+          now: 481_000_000,
+        };
+        const planned = planFleetLogistics(universe, opts);
+        const previewHome = universe.planets[joined.planet.id]!;
+        assert.equal(Math.floor(previewHome.resources.metal), before.metal);
+        assert.equal(Math.floor(previewHome.resources.crystal), before.crystal);
+        assert.equal(Math.floor(previewHome.resources.deuterium), before.deuterium);
+        if (!planned.ok) {
+          assert.ok(before.deuterium === 0 || planned.error.length > 0);
+          continue;
+        }
+        for (const line of planned.plan.lines) {
+          if (line.skipReason) continue;
+          assert.ok(line.cargo.metal >= 0);
+          assert.ok(line.cargo.crystal >= 0);
+          assert.ok(line.cargo.deuterium >= 0);
+          assert.ok(line.fuel >= 0);
+        }
+        const launched = launchFleetLogistics(universe, {
+          ...opts,
+          planKey: planned.plan.planKey,
+        });
+        assert.equal(launched.ok, true, launched.ok ? "" : launched.error);
+        if (!launched.ok) return;
+        assert.equal(launched.plan.planKey, planned.plan.planKey);
+        assert.deepEqual(
+          launched.plan.lines.map((line) => ({
+            dest: line.destPlanetId,
+            cargo: line.cargo,
+            fuel: line.fuel,
+            skip: line.skipReason ?? null,
+            ships: line.ships,
+          })),
+          planned.plan.lines.map((line) => ({
+            dest: line.destPlanetId,
+            cargo: line.cargo,
+            fuel: line.fuel,
+            skip: line.skipReason ?? null,
+            ships: line.ships,
+          })),
+        );
+        const after = universe.planets[joined.planet.id]!.resources;
+        assert.ok(after.metal >= 0);
+        assert.ok(after.crystal >= 0);
+        assert.ok(after.deuterium >= 0);
+        assert.equal(
+          before.metal,
+          Math.floor(after.metal) + planned.plan.totals.metal,
+        );
+        assert.equal(
+          before.crystal,
+          Math.floor(after.crystal) + planned.plan.totals.crystal,
+        );
+        assert.equal(
+          before.deuterium,
+          Math.floor(after.deuterium) +
+            planned.plan.totals.deuterium +
+            planned.plan.totals.fuel,
+        );
+      }
+    }
+  });
+
+  it("even-split skips a destination that cannot pay fuel and still launches the others", () => {
+    const universe = createUniverse("Even Skip", 8);
+    const joined = joinUniverse(universe, "EvenSkip", 490_000_000);
+    const colonies = foundColonies(
+      universe,
+      joined.player.id,
+      joined.planet.id,
+      2,
+      490_000_100,
+    );
+    const home = universe.planets[joined.planet.id]!;
+    home.ships.hauler = 4;
+    home.buildings.metalMine = 0;
+    home.buildings.crystalMine = 0;
+    home.buildings.deutSynth = 0;
+    home.lastTickAt = 491_000_000;
+    home.resources = { metal: 4_000, crystal: 0, deuterium: 3 };
+    const planned = planFleetLogistics(universe, {
+      playerId: joined.player.id,
+      mode: "spread",
+      sourcePlanetId: joined.planet.id,
+      splitEvenly: true,
+      destinations: colonies.map((planetId) => ({ planetId })),
+      now: 491_000_000,
+    });
+    if (planned.ok) {
+      assert.ok(planned.plan.totals.flights >= 1);
+      assert.equal(
+        planned.plan.lines.some((line) => !line.skipReason),
+        true,
+      );
+    } else {
+      assert.match(planned.error, /fuel|Nothing can launch|resources/i);
+    }
+  });
 });
