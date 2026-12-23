@@ -32,10 +32,12 @@ import {
   advanceUniverse,
   createUniverse,
   ensurePiratePopulation,
+  galaxyEventShieldMods,
   joinUniverse,
   launchFleet,
   migrateOrResetUniverse,
   playerView,
+  tickGalaxyEvents,
 } from "./world.js";
 
 /**
@@ -954,6 +956,10 @@ describe("P2 expeditions", () => {
     let timeA = 100_100;
     const fleetIdA = "flt_alien_ambush_test";
     const sentAlien = normalizeFleetShips({ cruiser: 10, scout: 10 });
+    const ambushCoords = { galaxy: 9, system: 1, slot: EXPEDITION_SLOT };
+    // Arrival folds the scheduled solar flare into combat. Schedule it first
+    // so this survival check uses the same shield mods as resolveExpeditionArrival.
+    tickGalaxyEvents(universe, timeA);
     const alienWipesFleet = (at: number) => {
       const attackerResearch = effectiveCombatResearch(p.player);
       const enemy = scaleAmbushFleet(sentAlien, true, fleetIdA, at);
@@ -963,7 +969,10 @@ describe("P2 expeditions", () => {
         emptyDefenses(),
         attackerResearch,
         expeditionAmbushResearch(attackerResearch, true, fleetIdA, at),
-        { seed: `${fleetIdA}:ambush:${at}` },
+        {
+          seed: `${fleetIdA}:ambush:${at}`,
+          ...galaxyEventShieldMods(universe, ambushCoords, at),
+        },
       );
       return fleetShipCount(combat.attackerAfter) < 1;
     };
