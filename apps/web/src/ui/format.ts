@@ -46,6 +46,11 @@ export function fmt(n: number): string {
   return `${sign}${abs}`;
 }
 
+/** Compact figure with the exact grouped value on hover, focus, and tap title. */
+export function compactExactHtml(n: number): string {
+  return `<span class="compact-exact" title="${fmtExact(n)}" tabindex="0">${fmt(n)}</span>`;
+}
+
 /** Compact point totals rounded to one decimal place with half-up rounding. */
 export function fmtCompact(n: number): string {
   if (!Number.isFinite(n)) return "—";

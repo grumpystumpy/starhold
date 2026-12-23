@@ -1,6 +1,6 @@
 import type { PlayerView } from "@starhold/game";
 import { BUILDINGS, DEFENSES, SHIPS } from "@starhold/game";
-import { fmt, fmtCoords, fmtEta, remainingSeconds } from "./format";
+import { compactExactHtml, fmt, fmtCoords, fmtEta, remainingSeconds } from "./format";
 import { colonyQueueClocks, queueProgressHtml, researchQueueClock, type QueueClock } from "./queue-progress";
 import { escapeAttr, escapeHtml } from "./render-escape";
 import { idleMarkerHtml, isBuildIdle } from "./idle-marker";
@@ -93,9 +93,9 @@ export function empireTableHtml(view: PlayerView, busy: boolean): string {
             ${idle}
           </button>
         </td>
-        <td>${fmt(body.resources.metal)}<br>${metalFill}</td>
-        <td>${fmt(body.resources.crystal)}<br>${cryFill}</td>
-        <td>${fmt(body.resources.deuterium)}<br>${deutFill}</td>
+        <td>${compactExactHtml(body.resources.metal)}<br>${metalFill}</td>
+        <td>${compactExactHtml(body.resources.crystal)}<br>${cryFill}</td>
+        <td>${compactExactHtml(body.resources.deuterium)}<br>${deutFill}</td>
         <td>${metalFill} ${cryFill} ${deutFill}</td>
         <td>${energyPct}</td>
         <td>${mines}</td>
@@ -116,9 +116,9 @@ export function empireTableHtml(view: PlayerView, busy: boolean): string {
   return `<section class="empire-overview" data-testid="empire-overview-strip" aria-label="Empire overview">
     <h3>Empire resources</h3>
     <div class="empire-overview-totals" aria-label="Empire resource totals">
-      <span><small>Metal</small><strong data-testid="empire-metal-total">${fmt(totals.metal)}</strong></span>
-      <span><small>Crystal</small><strong data-testid="empire-crystal-total">${fmt(totals.crystal)}</strong></span>
-      <span><small>Deuterium</small><strong data-testid="empire-deuterium-total">${fmt(totals.deuterium)}</strong></span>
+      <span><small>Metal</small><strong data-testid="empire-metal-total">${compactExactHtml(totals.metal)}</strong></span>
+      <span><small>Crystal</small><strong data-testid="empire-crystal-total">${compactExactHtml(totals.crystal)}</strong></span>
+      <span><small>Deuterium</small><strong data-testid="empire-deuterium-total">${compactExactHtml(totals.deuterium)}</strong></span>
     </div>
     ${researchLabel ? `<p class="hint">${researchLabel}</p>` : ""}
     <div class="empire-table-wrap">

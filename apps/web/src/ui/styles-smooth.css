@@ -1,7 +1,7 @@
 :root {
-  --radius-control: 10px;
-  --radius-card: 14px;
-  --radius-dialog: 18px;
+  --radius-control: 8px;
+  --radius-card: 10px;
+  --radius-dialog: 12px;
   --border-soft: color-mix(in srgb, var(--line) 46%, transparent);
   --surface-raised: color-mix(in srgb, var(--bg1) 86%, transparent);
   --surface-inset: color-mix(in srgb, var(--bg0) 62%, transparent);
@@ -350,7 +350,7 @@ button.galaxy-debris-badge {
   border: 1px solid var(--border-soft);
   background: color-mix(in srgb, var(--bg0) 55%, transparent);
   color: var(--text);
-  font-size: 0.68rem;
+  font-size: var(--fs-min);
   font-weight: 700;
   letter-spacing: 0.04em;
   line-height: 1.35;

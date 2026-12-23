@@ -655,7 +655,7 @@ function categoryHint(id: HighscoreCategoryId): string {
 }
 
 function categoryLine(id: HighscoreCategoryId, row: HighscoreEntry, selfId: string): string {
-  return `<li data-testid="highscore-${id}-${row.rank}" data-player-id="${escapeAttr(row.playerId)}" data-home-planet="${escapeAttr(row.homePlanetId)}"><span class="row-with-thumb"><span class="hs-rank">#${fmt(row.rank)}</span>${planetDiscHtml({ src: row.artThumbUrl, artId: row.artId, size: 32 })}${row.allianceTag ? `[${escapeHtml(row.allianceTag)}] ` : ""}${escapeHtml(row.name)}${row.playerId === selfId ? " (you)" : ""}</span><span>Home ${escapeHtml(row.planetName || "world")} · ${fmtCoordsLink(row.coords)} · ${fmtCompact(row.points)} pts</span></li>`;
+  return `<li data-testid="highscore-${id}-${row.rank}" data-player-id="${escapeAttr(row.playerId)}" data-home-planet="${escapeAttr(row.homePlanetId)}"><span class="row-with-thumb"><span class="hs-rank">#${fmt(row.rank)}</span>${planetDiscHtml({ src: row.artThumbUrl, artId: row.artId, size: 32 })}${row.allianceTag ? `[${escapeHtml(row.allianceTag)}] ` : ""}${escapeHtml(row.name)}${row.playerId === selfId ? " (you)" : ""}</span><span>Home ${escapeHtml(row.planetName || "world")} · ${fmtCoordsLink(row.coords)} · <span class="compact-exact" title="${fmtExact(row.points)}" tabindex="0">${fmtCompact(row.points)}</span> pts</span></li>`;
 }
 
 function highscoreList(view: PlayerView): string {
@@ -665,7 +665,7 @@ function highscoreList(view: PlayerView): string {
       const playerRows = (view.highscores ?? [])
         .map(
           (h) =>
-            `<li data-testid="highscore-${h.rank}" data-player-id="${escapeAttr(h.playerId)}" data-home-planet="${escapeAttr(h.homePlanetId)}"><span class="row-with-thumb"><span class="hs-rank">#${fmt(h.rank)}</span>${planetDiscHtml({ src: h.artThumbUrl, artId: h.artId, size: 32 })}${h.allianceTag ? `[${escapeHtml(h.allianceTag)}] ` : ""}${commanderNameButton(h.playerId, h.name, `open-commander-${h.playerId}`)}${h.playerId === view.player.id ? " (you)" : ""}</span>${rankSparkline(h.playerId, h.rankHistory)}<span class="hs-meta">Home ${escapeHtml(h.planetName || "world")} · ${fmtCoordsLink(h.coords)} · ${fmtCompact(h.points)} pts · Lv ${fmt(h.level ?? 1)} · ${fmtCompact(h.xpTotal ?? 0)} XP</span></li>`,
+            `<li data-testid="highscore-${h.rank}" data-player-id="${escapeAttr(h.playerId)}" data-home-planet="${escapeAttr(h.homePlanetId)}"><span class="row-with-thumb"><span class="hs-rank">#${fmt(h.rank)}</span>${planetDiscHtml({ src: h.artThumbUrl, artId: h.artId, size: 32 })}${h.allianceTag ? `[${escapeHtml(h.allianceTag)}] ` : ""}${commanderNameButton(h.playerId, h.name, `open-commander-${h.playerId}`)}${h.playerId === view.player.id ? " (you)" : ""}</span>${rankSparkline(h.playerId, h.rankHistory)}<span class="hs-meta">Home ${escapeHtml(h.planetName || "world")} · ${fmtCoordsLink(h.coords)} · <span class="compact-exact" title="${fmtExact(h.points)}" tabindex="0">${fmtCompact(h.points)}</span> pts · Lv ${fmt(h.level ?? 1)} · <span class="compact-exact" title="${fmtExact(h.xpTotal ?? 0)}" tabindex="0">${fmtCompact(h.xpTotal ?? 0)}</span> XP</span></li>`,
         )
         .join("");
       return `<p class="hint">One row per commander — their home planet only. Points still count the whole empire.</p>

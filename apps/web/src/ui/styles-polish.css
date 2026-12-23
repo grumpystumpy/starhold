@@ -130,18 +130,27 @@
 
 #app .side-nav button.nav-link.active,
 #app .side-nav button.nav-link[aria-pressed="true"],
+#app .side-nav a.nav-link.active,
+#app .phone-more-sheet a.nav-link.active,
 #app .phone-more-sheet button.nav-link.active,
+#app a.phone-nav-link.active,
 #app button.phone-nav-link.active {
-  background: transparent;
+  background: color-mix(in srgb, var(--bg2) 90%, transparent);
   color: var(--accent);
   box-shadow: none;
+  font-weight: 600;
 }
 
+#app .side-nav a.nav-link.active,
 #app .side-nav button.nav-link.active,
-#app .side-nav button.nav-link[aria-pressed="true"] {
-  border-left-color: var(--accent);
-  background: color-mix(in srgb, var(--bg2) 90%, transparent);
-  font-weight: 600;
+#app .side-nav button.nav-link[aria-pressed="true"],
+#app .phone-more-sheet a.nav-link.active {
+  border-left: 3px solid var(--accent);
+}
+
+#app a.phone-nav-link.active,
+#app button.phone-nav-link.active {
+  border-bottom: 3px solid var(--accent);
 }
 
 #app button.phone-more-backdrop {
@@ -317,7 +326,7 @@
   }
 
   #app:has([data-testid="galaxy-panel"]) .topbar-newbie-badge {
-    font-size: 0.62rem;
+    font-size: var(--fs-min);
     line-height: 1.15;
     padding: 0.02rem 0.3rem;
   }
@@ -338,7 +347,7 @@
   }
 
   #app:has([data-testid="galaxy-panel"]) .resource-bar .res .label {
-    font-size: 0.6rem;
+    font-size: var(--fs-min);
     letter-spacing: 0.01em;
   }
 
@@ -348,7 +357,7 @@
   }
 
   #app:has([data-testid="galaxy-panel"]) .resource-bar .res .sub {
-    font-size: 0.66rem;
+    font-size: var(--fs-min);
     line-height: 1.15;
     overflow-wrap: anywhere;
   }
@@ -381,7 +390,7 @@
   }
 
   #app:has([data-testid="galaxy-panel"]) .pirate-boss-card p {
-    font-size: 0.72rem;
+    font-size: var(--fs-min);
     line-height: 1.2;
   }
 
@@ -458,7 +467,7 @@
 
   #app .galaxy-system-bar .chip {
     padding: 0.02rem 0.28rem;
-    font-size: 0.64rem;
+    font-size: var(--fs-min);
     line-height: 1.2;
   }
 

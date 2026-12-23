@@ -1,24 +1,31 @@
 @import "./styles-polish.css";
 
 :root {
-  --bg0: #0f1a24;
-  --bg1: #162636;
-  --bg2: #1e3348;
-  --line: #2d4a63;
-  --text: #e7eef5;
-  /* Slightly lifted for readable secondary text on dark panels (UI review). */
-  --muted: #a8bdd0;
+  --bg0: #070b10;
+  --bg1: #0c1218;
+  --bg2: #141c26;
+  --line: #2a3848;
+  --text: #e8eef4;
+  --muted: #b7c6d4;
   --accent: #e0a45a;
   --accent-dim: #b8792e;
   --ok: #5cb88a;
   --warn: #d4a017;
-  --bad: #d06b6b;
+  --bad: #e08a8a;
   --metal: #c5d0da;
   --crystal: #7ec8e3;
   --deut: #9ad27a;
   --energy: #f0c96a;
   --font-ui: "IBM Plex Sans", system-ui, sans-serif;
   --font-brand: "Orbitron", "IBM Plex Sans", sans-serif;
+  --fs-min: 0.75rem;
+  --fs-body: 0.875rem;
+  --fs-ui: 1rem;
+  --fs-title: 1.15rem;
+  --space-1: 0.25rem;
+  --space-2: 0.45rem;
+  --space-3: 0.7rem;
+  --panel-pad: 0.85rem 0.95rem;
 }
 
 *,
@@ -35,11 +42,12 @@ body {
 
 body {
   font-family: var(--font-ui);
+  font-size: var(--fs-ui);
   color: var(--text);
   background:
-    radial-gradient(1200px 600px at 10% -10%, #2a4a5f 0%, transparent 55%),
-    radial-gradient(900px 500px at 90% 0%, #3a2f1f 0%, transparent 50%),
-    linear-gradient(165deg, var(--bg0), #122032 45%, #0c141c);
+    radial-gradient(1100px 520px at 8% -12%, #15202c 0%, transparent 55%),
+    radial-gradient(800px 420px at 92% 0%, #1a1610 0%, transparent 50%),
+    linear-gradient(165deg, var(--bg0), #0a1016 45%, #06090d);
   /* scroll — fixed attachment leaves white gutters in full-page screenshots / some mobile browsers */
   background-attachment: scroll;
   background-color: var(--bg0);
@@ -52,9 +60,9 @@ body {
 }
 
 body[data-starhold-bg="galaxy"] {
-  background-color: #0f1a24;
+  background-color: var(--bg0);
   background-image:
-    linear-gradient(180deg, rgba(15, 26, 36, 0.45), rgba(15, 26, 36, 0.72)),
+    linear-gradient(180deg, color-mix(in srgb, var(--bg0) 45%, transparent), color-mix(in srgb, var(--bg0) 72%, transparent)),
     url("/assets/backgrounds/kenney-sky-galaxy.webp");
   background-size: cover;
   background-position: center;
@@ -63,9 +71,9 @@ body[data-starhold-bg="galaxy"] {
 }
 
 body[data-starhold-bg="join"] {
-  background-color: #0f1a24;
+  background-color: var(--bg0);
   background-image:
-    linear-gradient(180deg, rgba(15, 26, 36, 0.62), rgba(15, 26, 36, 0.82)),
+    linear-gradient(180deg, color-mix(in srgb, var(--bg0) 62%, transparent), color-mix(in srgb, var(--bg0) 82%, transparent)),
     url("/assets/backgrounds/nasa-earthrise.webp");
   background-size: cover;
   background-position: center;
@@ -158,11 +166,11 @@ body[data-starhold-bg="join"] {
 
 .join-panel,
 .panel {
-  background: color-mix(in srgb, var(--bg1) 88%, transparent);
+  background: color-mix(in srgb, var(--bg1) 92%, transparent);
   border: 1px solid var(--line);
   border-radius: 4px;
-  padding: 1rem 1.1rem;
-  margin-bottom: 1rem;
+  padding: var(--panel-pad);
+  margin-bottom: var(--space-3);
 }
 
 .join-panel {
@@ -405,7 +413,7 @@ button.ghost {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.68rem;
+  font-size: var(--fs-min);
   font-variant-numeric: tabular-nums;
   color: var(--text);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
