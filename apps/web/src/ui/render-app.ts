@@ -55,16 +55,10 @@ function finishPwaChrome(): void {
  * Poll refreshes patch the shell and the open page in place so focus,
  * scroll position, and typed field values survive.
  */
-function syncBackdrop(signedInView: boolean, page: NavPage): void {
+export function syncBackdrop(signedInView: boolean, page: NavPage): void {
   if (typeof document === "undefined") return;
-  const bg =
-    !signedInView
-      ? "join"
-      : page === "galaxy" && !session.accountMenu
-        ? "galaxy"
-        : "";
-  if (bg) document.body.dataset.starholdBg = bg;
-  else delete document.body.dataset.starholdBg;
+  document.body.dataset.starholdBg = signedInView ? "space" : "join";
+  void page;
 }
 
 let previousPage: NavPage | null = null;
