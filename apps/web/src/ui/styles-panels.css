@@ -4351,7 +4351,7 @@ code {
   }
 
   .catalog-row.item-thumb > div:not(.actions) > p,
-  .catalog-row .item-flavor {
+  .catalog-row.item-thumb:not([data-selected="1"]) .item-flavor {
     display: none;
   }
 

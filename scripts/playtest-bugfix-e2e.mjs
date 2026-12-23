@@ -355,7 +355,7 @@ async function runViewport(browser, viewport, ids) {
     const mantleRow = page.locator('[data-testid="building-mantleLoom"]');
     await mantleRow.waitFor();
     const mantleDetail = mantleRow.locator('[data-testid="item-detail-building-mantleLoom"]');
-    const mantleDesc = mantleDetail.locator(".item-detail-copy > p:not(.item-delta)");
+    const mantleDesc = mantleDetail.locator('[data-testid="item-flavor-building-mantleLoom"]');
     if (tag === "390x844") {
       const collapsed = await mantleDesc.evaluate((el) => {
         const detail = el.closest(".item-detail");

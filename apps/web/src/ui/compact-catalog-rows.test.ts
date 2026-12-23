@@ -153,7 +153,7 @@ describe("compact catalog rows", () => {
     assert.ok(start >= 0, "phone catalog comment missing");
     const block = css.slice(start);
     assert.match(block, /@media \(max-width: 639px\)/);
-    assert.match(block, /\.catalog-row\.item-thumb > div:not\(\.actions\) > p,\s*\.catalog-row \.item-flavor \{\s*display: none;/);
+    assert.match(block, /\.catalog-row\.item-thumb > div:not\(\.actions\) > p,\s*\.catalog-row\.item-thumb:not\(\[data-selected="1"\]\) \.item-flavor \{\s*display: none;/);
     assert.match(block, /\.catalog-row \.catalog-phone-extra \{\s*display: none;/);
     assert.match(block, /min-height: 44px/);
     assert.doesNotMatch(block, /\.blocked-reason[^{]*\{[^}]*display:\s*none/);
