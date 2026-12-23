@@ -23,6 +23,7 @@ import {
   leaveAllianceRequest,
   fetchAllianceRecruitingDirectory,
   postAllianceChatRequest,
+  postAllianceMail,
   proposeAllianceStrikeRequest,
   rejectAllianceRequest,
   setAllianceJoinModeRequest,
@@ -46,6 +47,7 @@ import { clearFlash, root, schedulePaint, session, setFlash } from "./session";
 import { fmtCoords } from "./ui/format";
 import { navigateTo } from "./ui/router";
 import { settleMutation } from "./recover-action";
+import { reloadAllianceMail } from "./main-actions-session";
 
 /** Fill Joint Strike controls when that fleet UI is on the page. */
 export function wireJointStrikeForm(prefill: AcsPrefill): boolean {
@@ -1266,6 +1268,28 @@ export async function doSetWarCapital(planetId: string): Promise<void> {
       failureFallback: "War capital failed.",
       applied: (view) => view.alliance?.warCapital?.planetId === planetId,
       successNotice: () => "War capital set.",
+    });
+  } finally {
+    session.busy = false;
+    schedulePaint();
+  }
+}
+
+export async function doSendAllianceMail(to: string, body: string): Promise<void> {
+  if (!session.view || session.busy) return;
+  session.busy = true;
+  clearFlash();
+  schedulePaint();
+  try {
+    await postAllianceMail(to, body);
+    await reloadAllianceMail();
+    setFlash("notice", "Alliance message sent.");
+  } catch (err) {
+    await settleMutation({
+      err,
+      failureFallback: "Alliance message failed.",
+      applied: () => false,
+      successNotice: () => "Alliance message sent.",
     });
   } finally {
     session.busy = false;

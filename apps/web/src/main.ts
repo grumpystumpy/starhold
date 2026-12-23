@@ -46,6 +46,7 @@ import {
   POLL_INTERVAL_MS,
   silentRefresh,
   refreshAllianceChatIfOpen,
+  refreshAllianceMailIfOpen,
   ensureAllianceRecruitingDirectory,
   refreshMarketIfOpen,
   refreshCommanderMailIfOpen,
@@ -372,6 +373,7 @@ window.starhold = {
     if (!session.view) return;
     await silentRefresh(session.view.player.id);
     await refreshAllianceChatIfOpen();
+    await refreshAllianceMailIfOpen();
     await refreshMarketIfOpen();
     await refreshCommanderMailIfOpen();
   },

@@ -2608,6 +2608,10 @@ export const ALLIANCE_CHAT_RATE_PER_MIN = 20;
 export const COMMANDER_MAIL_MAX_CHARS = 500;
 export const COMMANDER_MAIL_MAX_PER_RECIPIENT = 100;
 export const COMMANDER_MAIL_RATE_PER_MIN = 20;
+/** Alliance-to-alliance messages. Not stored on the universe document. */
+export const ALLIANCE_MAIL_MAX_CHARS = 1000;
+export const ALLIANCE_MAIL_MAX_PER_ALLIANCE = 100;
+export const ALLIANCE_MAIL_RATE_PER_MIN = 20;
 /** Friends list on the player. Missing on older saves. Not on the 30s poll. */
 export const FRIENDS_CAP = 40;
 /** Pending friend requests, incoming and outgoing counted separately. */

@@ -77,22 +77,117 @@ describe("alliances panel", () => {
     );
     assert.match(html, /data-testid="alliance-tag-badge"/);
     assert.match(html, /\[SOL\]/);
+    assert.match(html, /data-testid="alliance-tabs"/);
+    assert.match(html, /data-testid="alliance-tab-overview"/);
     assert.match(html, /data-testid="alliance-roster"/);
-    assert.match(html, /data-testid="alliance-leave-btn"/);
-    assert.match(html, /data-testid="alliance-disband-btn"/);
-    assert.match(html, /data-testid="alliance-relations-empty"/);
-    assert.match(html, /data-testid="alliance-diplomacy-none"/);
-    assert.match(html, /data-testid="alliance-chat-form"/);
-    assert.match(html, /Hold the lane/);
     assert.match(html, /data-testid="alliance-intel-empty"/);
     assert.match(html, /data-testid="alliance-markers-empty"/);
-    assert.match(html, /data-testid="alliance-class-select"/);
-    assert.match(html, /data-testid="alliance-class-label"/);
-    assert.match(html, /No alliance class/);
-    assert.match(html, /data-testid="alliance-treasury"/);
-    assert.match(html, /data-testid="alliance-donate-form"/);
-    assert.match(html, /data-testid="alliance-donations"/);
-    assert.match(html, /data-testid="alliance-research"/);
+    assert.doesNotMatch(html, /data-testid="alliance-chat-form"/);
+    assert.doesNotMatch(html, /data-testid="alliance-leave-btn"/);
+
+    const settings = alliancesPageHtml(
+      baseView({
+        alliance: {
+          id: "ally_1",
+          name: "Solar Guard",
+          tag: "SOL",
+          joinMode: "open",
+          createdAt: 1,
+          founderPlayerId: "p1",
+          myRole: "founder",
+          members: [
+            {
+              playerId: "p1",
+              name: "Alpha",
+              role: "founder",
+              joinedAt: 1,
+              pointsHint: 100,
+            },
+          ],
+          pendingInvites: [],
+          memberCount: 1,
+          maxMembers: 16,
+          chat: [],
+          intel: [],
+          markers: [],
+        },
+      }),
+      false,
+      null,
+      "settings",
+    );
+    assert.match(settings, /data-testid="alliance-leave-btn"/);
+    assert.match(settings, /data-testid="alliance-disband-btn"/);
+
+    const command = alliancesPageHtml(
+      baseView({
+        alliance: {
+          id: "ally_1",
+          name: "Solar Guard",
+          tag: "SOL",
+          joinMode: "open",
+          createdAt: 1,
+          founderPlayerId: "p1",
+          myRole: "founder",
+          members: [],
+          pendingInvites: [],
+          memberCount: 1,
+          maxMembers: 16,
+          chat: [],
+          intel: [],
+          markers: [],
+        },
+        allianceDirectory: [
+          {
+            id: "ally_1",
+            name: "Solar Guard",
+            tag: "SOL",
+            joinMode: "open",
+            memberCount: 1,
+            maxMembers: 16,
+          },
+        ],
+      }),
+      false,
+      null,
+      "command",
+    );
+    assert.match(command, /data-testid="alliance-relations-empty"/);
+    assert.match(command, /data-testid="alliance-diplomacy-none"/);
+    assert.match(command, /data-testid="alliance-class-select"/);
+    assert.match(command, /data-testid="alliance-class-label"/);
+    assert.match(command, /No alliance class/);
+    assert.match(command, /data-testid="alliance-past-wars"/);
+    assert.doesNotMatch(command, /data-testid="alliance-war-/);
+    assert.doesNotMatch(command, /data-testid="alliance-war-aftermath"/);
+
+    const research = alliancesPageHtml(
+      baseView({
+        alliance: {
+          id: "ally_1",
+          name: "Solar Guard",
+          tag: "SOL",
+          joinMode: "open",
+          createdAt: 1,
+          founderPlayerId: "p1",
+          myRole: "founder",
+          members: [],
+          pendingInvites: [],
+          memberCount: 1,
+          maxMembers: 16,
+          chat: [],
+          intel: [],
+          markers: [],
+        },
+      }),
+      false,
+      null,
+      "research",
+    );
+    assert.match(research, /data-testid="alliance-treasury"/);
+    assert.match(research, /data-testid="alliance-donate-form"/);
+    assert.match(research, /data-testid="alliance-donations"/);
+    assert.match(research, /data-testid="alliance-research"/);
     for (const id of [
       "allianceWeapons",
       "allianceShields",
@@ -101,12 +196,44 @@ describe("alliances panel", () => {
       "allianceCargo",
       "allianceFuel",
     ]) {
-      assert.match(html, new RegExp(`data-testid="alliance-research-${id}"`));
+      assert.match(research, new RegExp(`data-testid="alliance-research-${id}"`));
     }
-    assert.match(html, /data-testid="alliance-research-buy-allianceWeapons"/);
-    assert.match(html, /data-testid="alliance-past-wars"/);
-    assert.doesNotMatch(html, /data-testid="alliance-war-/);
-    assert.doesNotMatch(html, /data-testid="alliance-war-aftermath"/);
+    assert.match(research, /data-testid="alliance-research-buy-allianceWeapons"/);
+
+    const messaging = alliancesPageHtml(
+      baseView({
+        alliance: {
+          id: "ally_1",
+          name: "Solar Guard",
+          tag: "SOL",
+          joinMode: "open",
+          createdAt: 1,
+          founderPlayerId: "p1",
+          myRole: "founder",
+          members: [],
+          pendingInvites: [],
+          memberCount: 1,
+          maxMembers: 16,
+          chat: [
+            {
+              id: "chat_1",
+              playerId: "p1",
+              displayName: "Alpha",
+              body: "Hold the lane",
+              createdAt: 1,
+            },
+          ],
+          intel: [],
+          markers: [],
+        },
+      }),
+      false,
+      null,
+      "messaging",
+      "internal",
+    );
+    assert.match(messaging, /data-testid="alliance-chat-form"/);
+    assert.match(messaging, /Hold the lane/);
   });
 
   it("renders war cards, aftermath, capital, and past wars", () => {
@@ -209,6 +336,8 @@ describe("alliances panel", () => {
         },
       }),
       false,
+      null,
+      "command",
     );
     assert.match(html, /data-testid="alliance-war-war_test"/);
     assert.match(html, /Leading/);
@@ -276,6 +405,8 @@ describe("alliances panel", () => {
         allianceDirectory: directory,
       }),
       false,
+      null,
+      "command",
     );
     assert.match(founder, /data-testid="alliance-relations"/);
     assert.match(founder, /\[FOE\] Foes · NAP · pending/);
@@ -309,6 +440,8 @@ describe("alliances panel", () => {
         allianceDirectory: directory,
       }),
       false,
+      null,
+      "command",
     );
     assert.match(member, /\[FOE\] Foes · War/);
     assert.doesNotMatch(member, /data-testid="alliance-diplomacy-form"/);
@@ -334,7 +467,7 @@ describe("alliances panel", () => {
       markers: [],
       allianceClass: "destroyer" as const,
     };
-    const html = alliancesPageHtml(baseView({ alliance }), false);
+    const html = alliancesPageHtml(baseView({ alliance }), false, null, "command");
     assert.match(html, /Class: Destroyer's/);
     assert.match(html, /fleet speed ×1\.05/);
     assert.match(html, /loot ×1\.10/);
@@ -401,9 +534,37 @@ describe("alliances panel", () => {
       false,
     );
     assert.match(leader, /you are Leader/);
-    assert.match(leader, /data-testid="alliance-approve-p3"/);
-    assert.match(leader, /data-testid="alliance-reject-p3"/);
     assert.match(leader, /data-testid="alliance-demote-p2"/);
+    const applications = alliancesPageHtml(
+      baseView({
+        alliance: {
+          id: "ally_r",
+          name: "Request Gate",
+          tag: "REQ",
+          joinMode: "request",
+          createdAt: 1,
+          founderPlayerId: "p1",
+          myRole: "founder",
+          members: [],
+          pendingInvites: [],
+          pendingRequests: [
+            { playerId: "p3", name: "Cara", requestedAt: 3 },
+          ],
+          memberCount: 2,
+          maxMembers: 16,
+          chat: [],
+          intel: [],
+          markers: [],
+          allianceClass: null,
+        },
+      }),
+      false,
+      null,
+      "applications",
+    );
+    assert.match(applications, /data-testid="alliance-approve-p3"/);
+    assert.match(applications, /data-testid="alliance-reject-p3"/);
+    assert.match(applications, /data-testid="alliance-tab-applications-count"/);
     assert.match(leader, /Transfer Leader/);
     assert.doesNotMatch(leader, /Transfer Founder/);
   });
@@ -505,12 +666,37 @@ describe("alliances panel", () => {
       }),
       false,
       { directory },
+      "settings",
     );
     assert.match(leader, /data-testid="alliance-recruiting-form"/);
     assert.match(leader, /data-testid="alliance-recruiting-save"/);
-    assert.match(leader, /data-testid="alliance-recruitment-summary"/);
-    assert.match(leader, /data-testid="alliance-recruiting-flag"/);
     assert.match(leader, /value="&lt;img src=x onerror=alert\(1\)&gt;"/);
+    const leaderOverview = alliancesPageHtml(
+      baseView({
+        alliance: {
+          id: "ally_r",
+          name: "Request Gate",
+          tag: "REQ",
+          joinMode: "request",
+          createdAt: 1,
+          founderPlayerId: "p1",
+          myRole: "founder",
+          members: [],
+          pendingInvites: [],
+          memberCount: 2,
+          maxMembers: 16,
+          chat: [],
+          intel: [],
+          markers: [],
+          allianceClass: null,
+        },
+      }),
+      false,
+      { directory },
+      "overview",
+    );
+    assert.match(leaderOverview, /data-testid="alliance-recruitment-summary"/);
+    assert.match(leaderOverview, /data-testid="alliance-recruiting-flag"/);
     assert.doesNotMatch(leader, /<img/);
     assert.doesNotMatch(leader, /<script/);
 
@@ -536,8 +722,35 @@ describe("alliances panel", () => {
       }),
       false,
       { directory },
+      "overview",
     );
     assert.match(officer, /data-testid="alliance-recruitment-summary"/);
+    const officerSettings = alliancesPageHtml(
+      baseView({
+        alliance: {
+          id: "ally_r",
+          name: "Request Gate",
+          tag: "REQ",
+          joinMode: "request",
+          createdAt: 1,
+          founderPlayerId: "p9",
+          myRole: "officer",
+          members: [],
+          pendingInvites: [],
+          memberCount: 2,
+          maxMembers: 16,
+          chat: [],
+          intel: [],
+          markers: [],
+          allianceClass: null,
+        },
+      }),
+      false,
+      { directory },
+      "settings",
+    );
+    assert.match(officerSettings, /data-testid="alliance-settings-readonly"/);
+    assert.match(officerSettings, /data-testid="alliance-leave-btn"/);
     assert.doesNotMatch(officer, /data-testid="alliance-recruiting-form"/);
     assert.doesNotMatch(officer, /data-testid="alliance-recruiting-save"/);
     assert.doesNotMatch(officer, /data-testid="alliance-recruitment-blurb-input"/);
@@ -564,6 +777,7 @@ describe("alliances panel", () => {
       }),
       false,
       { directory },
+      "settings",
     );
     assert.doesNotMatch(member, /data-testid="alliance-recruiting-form"/);
     assert.doesNotMatch(member, /alliance-recruiting-save/);
@@ -601,7 +815,7 @@ describe("B7-144 alliance donate Max buttons", () => {
   } as PlayerView["ownedPlanets"][number];
 
   it("B7-144 renders a type=button Max beside each resource, disabled when busy or planetless", () => {
-    const open = alliancesPageHtml(donateAllianceView([home]), false);
+    const open = alliancesPageHtml(donateAllianceView([home]), false, null, "research");
     for (const resource of ["metal", "crystal", "deuterium"]) {
       assert.match(
         open,
@@ -619,9 +833,9 @@ describe("B7-144 alliance donate Max buttons", () => {
     }
     assert.match(open, /data-testid="alliance-donate-metal"/);
 
-    const busy = alliancesPageHtml(donateAllianceView([home]), true);
+    const busy = alliancesPageHtml(donateAllianceView([home]), true, null, "research");
     assert.match(busy, /data-testid="alliance-donate-max-metal" disabled/);
-    const empty = alliancesPageHtml(donateAllianceView([]), false);
+    const empty = alliancesPageHtml(donateAllianceView([]), false, null, "research");
     assert.match(empty, /data-testid="alliance-donate-max-deuterium" disabled/);
   });
 
@@ -690,5 +904,116 @@ describe("B7-144 alliance donate Max buttons", () => {
     host.querySelector = previous;
     session.view = null;
     session.busy = false;
+  });
+});
+
+describe("alliance sub-tabs", () => {
+  function memberView(role: "founder" | "officer" | "member" = "founder"): PlayerView {
+    return baseView({
+      alliance: {
+        id: "ally_1",
+        name: "Solar Guard",
+        tag: "SOL",
+        joinMode: "request",
+        createdAt: 1,
+        founderPlayerId: "p1",
+        myRole: role,
+        members: [
+          {
+            playerId: "p1",
+            name: "Alpha",
+            role,
+            joinedAt: 1,
+            pointsHint: 100,
+          },
+        ],
+        pendingInvites: [],
+        pendingRequests: [{ playerId: "p3", name: "Cara", requestedAt: 3 }],
+        memberCount: 1,
+        maxMembers: 16,
+        chat: [
+          {
+            id: "chat_1",
+            playerId: "p1",
+            displayName: "Alpha",
+            body: "Hold <lane>",
+            createdAt: 1,
+          },
+        ],
+        intel: [],
+        markers: [],
+      },
+      allianceDirectory: [
+        {
+          id: "ally_1",
+          name: "Solar Guard",
+          tag: "SOL",
+          joinMode: "request",
+          memberCount: 1,
+          maxMembers: 16,
+        },
+        {
+          id: "ally_foe",
+          name: "Foes",
+          tag: "FOE",
+          joinMode: "open",
+          memberCount: 2,
+          maxMembers: 16,
+        },
+      ],
+    });
+  }
+
+  it("puts each section on its tab and keeps non-members untabbed", () => {
+    const overview = alliancesPageHtml(memberView(), false, null, "overview");
+    assert.match(overview, /role="tablist"/);
+    assert.match(overview, /data-testid="alliance-panel-overview"/);
+    assert.match(overview, /data-testid="alliance-roster"/);
+    assert.doesNotMatch(overview, /data-testid="alliance-research"/);
+    assert.doesNotMatch(overview, /data-testid="alliance-chat"/);
+
+    const applications = alliancesPageHtml(memberView(), false, null, "applications");
+    assert.match(applications, /data-testid="alliance-panel-applications"/);
+    assert.match(applications, /data-testid="alliance-approve-p3"/);
+    assert.match(applications, /data-testid="alliance-tab-applications-count"/);
+    assert.match(applications, />1</);
+
+    const research = alliancesPageHtml(memberView(), false, null, "research");
+    assert.match(research, /data-testid="alliance-panel-research"/);
+    assert.match(research, /data-testid="alliance-research"/);
+    assert.match(research, /data-testid="alliance-treasury"/);
+
+    const command = alliancesPageHtml(memberView(), false, null, "command");
+    assert.match(command, /Class · War · Goals/);
+    assert.match(command, /data-testid="alliance-class"/);
+    assert.match(command, /data-testid="alliance-past-wars"/);
+
+    const messaging = alliancesPageHtml(memberView(), false, null, "messaging", "internal");
+    assert.match(messaging, /data-testid="alliance-chat"/);
+    assert.match(messaging, /Hold &lt;lane&gt;/);
+    assert.doesNotMatch(messaging, /Hold <lane>/);
+
+    const settings = alliancesPageHtml(memberView(), false, null, "settings");
+    assert.match(settings, /data-testid="alliance-join-mode-select"/);
+    assert.match(settings, /data-testid="alliance-leave-btn"/);
+
+    const open = alliancesPageHtml(baseView(), false);
+    assert.doesNotMatch(open, /data-testid="alliance-tabs"/);
+    assert.match(open, /data-testid="alliance-create-form"/);
+  });
+
+  it("hides the pending badge from members and keeps External read-only for them", () => {
+    const memberApps = alliancesPageHtml(memberView("member"), false, null, "applications");
+    assert.doesNotMatch(memberApps, /alliance-tab-applications-count/);
+    assert.doesNotMatch(memberApps, /alliance-approve-p3/);
+
+    const memberMail = alliancesPageHtml(memberView("member"), false, null, "messaging", "external");
+    assert.match(memberMail, /data-testid="alliance-mail-readonly"/);
+    assert.doesNotMatch(memberMail, /data-testid="alliance-mail-form"/);
+
+    const officerMail = alliancesPageHtml(memberView("officer"), false, null, "messaging", "external");
+    assert.match(officerMail, /data-testid="alliance-mail-form"/);
+    assert.match(officerMail, /data-testid="alliance-mail-to"/);
+    assert.match(officerMail, /value="FOE"/);
   });
 });

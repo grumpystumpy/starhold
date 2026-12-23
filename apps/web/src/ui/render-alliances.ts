@@ -2,6 +2,7 @@ import {
   ALLIANCE_APPLICATION_NOTE_MAX,
   ALLIANCE_CLASS_BONUSES,
   ALLIANCE_CLASS_ORDER,
+  ALLIANCE_MAIL_MAX_CHARS,
   ALLIANCE_RECRUITMENT_BLURB_MAX,
   ALLIANCE_RESEARCH,
   ALLIANCE_RESEARCH_ORDER,
@@ -21,6 +22,15 @@ import {
 } from "@starhold/game";
 import { fmt, fmtCompact, fmtCoords, fmtCoordsLink } from "./format";
 import { registerLazy } from "./lazy-slots";
+import {
+  ALLIANCE_TAB_LABELS,
+  ALLIANCE_TABS,
+  allianceMsgFromUrl,
+  allianceTabFromUrl,
+  type AllianceMsgView,
+  type AllianceTab,
+} from "./nav";
+import { allianceMailRowsForView } from "./alliance-mail-panel";
 import { escapeAttr, escapeHtml } from "./render-escape";
 
 function canModerate(role: AllianceRole): boolean {
@@ -854,10 +864,258 @@ function challengeSection(view: PlayerView, busy: boolean): string {
   </section>`;
 }
 
+function resolvedAllianceTab(tab?: AllianceTab): AllianceTab {
+  if (tab) return tab;
+  if (typeof window === "undefined" || !window.location) {
+    return allianceTabFromUrl("/alliances", "");
+  }
+  return allianceTabFromUrl(window.location.pathname, window.location.search);
+}
+
+function resolvedAllianceMsg(view?: AllianceMsgView): AllianceMsgView {
+  if (view) return view;
+  if (typeof window === "undefined" || !window.location) {
+    return allianceMsgFromUrl("");
+  }
+  return allianceMsgFromUrl(window.location.search);
+}
+
+function inviteBlock(
+  alliance: NonNullable<PlayerView["alliance"]>,
+  busy: boolean,
+): string {
+  if (!canModerate(alliance.myRole) || alliance.joinMode !== "invite") return "";
+  return `<form id="alliance-invite-form" class="alliance-form" data-testid="alliance-invite-form">
+      <label>Invite player id
+        <input type="text" name="alliance-invite-id" data-testid="alliance-invite-id" required ${busy ? "disabled" : ""} />
+      </label>
+      <button type="submit" data-testid="alliance-invite-btn" ${busy ? "disabled" : ""}>Invite</button>
+    </form>
+    ${
+      alliance.pendingInvites.length
+        ? `<p class="hint" data-testid="alliance-pending">Pending: ${alliance.pendingInvites
+            .map((p) => escapeHtml(p.name))
+            .join(", ")}</p>`
+        : ""
+    }`;
+}
+
+function applicationsPanel(view: PlayerView, busy: boolean): string {
+  const alliance = view.alliance;
+  if (!alliance) return "";
+  const requests = requestsHtml(view, busy);
+  const invites = inviteBlock(alliance, busy);
+  const empty =
+    !requests && !invites
+      ? `<p class="hint" data-testid="alliance-applications-empty">No applications or invites to review.</p>`
+      : "";
+  return `${requests}${invites}${empty}`;
+}
+
+function otherAllianceId(
+  row: { fromAllianceId: string; toAllianceId: string },
+  mine: string,
+): string {
+  return row.fromAllianceId === mine ? row.toAllianceId : row.fromAllianceId;
+}
+
+function otherAllianceLabel(
+  row: {
+    fromAllianceId: string;
+    fromTag: string;
+    fromName: string;
+    toTag: string;
+    toName: string;
+  },
+  mine: string,
+): string {
+  if (row.fromAllianceId === mine) return `[${row.toTag}] ${row.toName}`;
+  return `[${row.fromTag}] ${row.fromName}`;
+}
+
+function externalMailPanel(view: PlayerView, busy: boolean): string {
+  const alliance = view.alliance;
+  if (!alliance) return "";
+  const rows = [...allianceMailRowsForView()].sort(
+    (a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id),
+  );
+  const threads = new Map<string, typeof rows>();
+  for (const row of rows) {
+    const other = otherAllianceId(row, alliance.id);
+    const list = threads.get(other) ?? [];
+    list.push(row);
+    threads.set(other, list);
+  }
+  const threadHtml =
+    threads.size === 0
+      ? `<p class="hint" data-testid="alliance-mail-empty">No alliance messages yet.</p>`
+      : [...threads.entries()]
+          .map(([otherId, messages]) => {
+            const head = messages[0]!;
+            const lines = messages
+              .map(
+                (message) =>
+                  `<p class="alliance-chat-line" data-testid="alliance-mail-${escapeAttr(message.id)}"><strong>${escapeHtml(message.fromPlayerName)}</strong> [${escapeHtml(message.fromTag)}] ${escapeHtml(message.body)}</p>`,
+              )
+              .join("");
+            return `<article class="alliance-mail-thread" data-testid="alliance-mail-thread-${escapeAttr(otherId)}">
+              <h4>${escapeHtml(otherAllianceLabel(head, alliance.id))}</h4>
+              ${lines}
+            </article>`;
+          })
+          .join("");
+  const others = (view.allianceDirectory ?? []).filter((entry) => entry.id !== alliance.id);
+  const compose = canModerate(alliance.myRole)
+    ? others.length === 0
+      ? `<p class="hint" data-testid="alliance-mail-none">No other alliance to message.</p>`
+      : `<form id="alliance-mail-form" class="alliance-form" data-testid="alliance-mail-form">
+          <label>Alliance
+            <select name="alliance-mail-to" data-testid="alliance-mail-to" ${busy ? "disabled" : ""}>
+              ${others
+                .map(
+                  (entry) =>
+                    `<option value="${escapeAttr(entry.tag)}">[${escapeHtml(entry.tag)}] ${escapeHtml(entry.name)}</option>`,
+                )
+                .join("")}
+            </select>
+          </label>
+          <label>Message
+            <textarea name="alliance-mail-body" data-testid="alliance-mail-body" maxlength="${ALLIANCE_MAIL_MAX_CHARS}" required ${busy ? "disabled" : ""}></textarea>
+          </label>
+          <button type="submit" data-testid="alliance-mail-send" ${busy ? "disabled" : ""}>Send</button>
+        </form>`
+    : `<p class="hint" data-testid="alliance-mail-readonly">Members can read alliance messages. Only the Leader or an Officer can send.</p>`;
+  return `<section class="alliance-section" data-testid="alliance-mail">
+    <h3>External</h3>
+    ${compose}
+    ${threadHtml}
+  </section>`;
+}
+
+function messagingPanel(
+  view: PlayerView,
+  busy: boolean,
+  msgView: AllianceMsgView,
+): string {
+  const inner = (["internal", "external"] as const)
+    .map((id) => {
+      const selected = id === msgView;
+      const label = id === "internal" ? "Internal" : "External";
+      return `<button type="button" role="tab" aria-selected="${selected}" aria-controls="alliance-msg-panel" tabindex="${selected ? "0" : "-1"}" class="alliance-tab${selected ? " is-active" : ""}" data-alliance-msg="${id}" data-testid="alliance-msg-${id}">${label}</button>`;
+    })
+    .join("");
+  const body = msgView === "external" ? externalMailPanel(view, busy) : chatSection(view, busy);
+  return `<div class="alliance-tabs alliance-msg-tabs" data-testid="alliance-msg-tabs" role="tablist" aria-label="Alliance messaging">
+      ${inner}
+    </div>
+    <div id="alliance-msg-panel" data-testid="alliance-msg-panel-${msgView}" role="tabpanel">
+      ${body}
+    </div>`;
+}
+
+function settingsPanel(
+  view: PlayerView,
+  busy: boolean,
+  page?: AlliancePageExtras | null,
+): string {
+  const alliance = view.alliance;
+  if (!alliance) return "";
+  const founder = alliance.myRole === "founder";
+  const mode = founder
+    ? `<div class="alliance-founder-controls" data-testid="alliance-founder-controls">
+        <label>Join mode
+          <select data-alliance-join-mode-select data-testid="alliance-join-mode-select" ${busy ? "disabled" : ""}>
+            <option value="open" ${alliance.joinMode === "open" ? "selected" : ""}>Open</option>
+            <option value="invite" ${alliance.joinMode === "invite" ? "selected" : ""}>Invite only</option>
+            <option value="request" ${alliance.joinMode === "request" ? "selected" : ""}>Request</option>
+          </select>
+        </label>
+        <button type="button" data-alliance-disband data-testid="alliance-disband-btn" ${busy ? "disabled" : ""}>Disband</button>
+      </div>
+      ${recruitingForm(alliance.id, page, busy)}`
+    : `<p class="hint" data-testid="alliance-settings-readonly">Join mode: ${escapeHtml(joinModeLabel(alliance.joinMode))}. Only the Leader can change settings.</p>`;
+  return `${mode}
+    <div class="alliance-leave-row">
+      <button type="button" data-alliance-leave data-testid="alliance-leave-btn" ${busy ? "disabled" : ""}>Leave alliance</button>
+    </div>`;
+}
+
+function overviewPanel(
+  view: PlayerView,
+  busy: boolean,
+  page?: AlliancePageExtras | null,
+): string {
+  const alliance = view.alliance;
+  if (!alliance) return "";
+  return `${noticesHtml(view, busy, page)}
+    ${recruitmentSummary(alliance.id, page)}
+    ${rosterHtml(view, busy)}
+    ${intelSection(view, busy)}
+    ${markersSection(view, busy)}
+    <h3>Directory</h3>
+    ${directoryHtml(view, busy, page)}`;
+}
+
+function commandPanel(view: PlayerView, busy: boolean): string {
+  const alliance = view.alliance;
+  if (!alliance) return "";
+  return `${allianceClassSection(alliance, busy)}
+    ${warCapitalHtml(view, busy)}
+    ${relationsHtml(view, busy)}
+    ${warCardsHtml(view, busy)}
+    ${warAftermathHtml(view)}
+    ${pastWarsHtml(view)}
+    ${challengeSection(view, busy)}`;
+}
+
+function alliancePanelHtml(
+  view: PlayerView,
+  busy: boolean,
+  tab: AllianceTab,
+  msgView: AllianceMsgView,
+  page?: AlliancePageExtras | null,
+): string {
+  switch (tab) {
+    case "overview":
+      return overviewPanel(view, busy, page);
+    case "applications":
+      return applicationsPanel(view, busy);
+    case "research":
+      return `${researchSection(view, busy)}${treasurySection(view, busy)}`;
+    case "command":
+      return commandPanel(view, busy);
+    case "messaging":
+      return messagingPanel(view, busy, msgView);
+    case "settings":
+      return settingsPanel(view, busy, page);
+    default: {
+      const neverTab: never = tab;
+      return neverTab;
+    }
+  }
+}
+
+function allianceTabsHtml(
+  alliance: NonNullable<PlayerView["alliance"]>,
+  tab: AllianceTab,
+): string {
+  const pending = canModerate(alliance.myRole) ? (alliance.pendingRequests ?? []).length : 0;
+  return ALLIANCE_TABS.map((id) => {
+    const selected = id === tab;
+    const badge =
+      id === "applications" && pending > 0
+        ? ` <span class="alliance-tab-badge" data-testid="alliance-tab-applications-count">${fmt(pending)}</span>`
+        : "";
+    return `<button type="button" role="tab" id="alliance-tab-${id}" aria-selected="${selected}" aria-controls="alliance-panel-${id}" tabindex="${selected ? "0" : "-1"}" class="alliance-tab${selected ? " is-active" : ""}" data-alliance-tab="${id}" data-testid="alliance-tab-${id}">${escapeHtml(ALLIANCE_TAB_LABELS[id])}${badge}</button>`;
+  }).join("");
+}
+
 export function alliancesPageHtml(
   view: PlayerView,
   busy: boolean,
   page?: AlliancePageExtras | null,
+  tab?: AllianceTab,
+  msgView?: AllianceMsgView,
 ): string {
   const alliance = view.alliance;
   if (!alliance) {
@@ -872,39 +1130,8 @@ export function alliancesPageHtml(
       </section>`;
   }
 
-  const founderControls =
-    alliance.myRole === "founder"
-      ? `
-        <div class="alliance-founder-controls" data-testid="alliance-founder-controls">
-          <label>Join mode
-            <select data-alliance-join-mode-select data-testid="alliance-join-mode-select" ${busy ? "disabled" : ""}>
-              <option value="open" ${alliance.joinMode === "open" ? "selected" : ""}>Open</option>
-              <option value="invite" ${alliance.joinMode === "invite" ? "selected" : ""}>Invite only</option>
-              <option value="request" ${alliance.joinMode === "request" ? "selected" : ""}>Request</option>
-            </select>
-          </label>
-          <button type="button" data-alliance-disband data-testid="alliance-disband-btn" ${busy ? "disabled" : ""}>Disband</button>
-        </div>
-        ${recruitingForm(alliance.id, page, busy)}
-        ${
-          alliance.joinMode === "invite"
-            ? `<form id="alliance-invite-form" class="alliance-form" data-testid="alliance-invite-form">
-                <label>Invite player id
-                  <input type="text" name="alliance-invite-id" data-testid="alliance-invite-id" required ${busy ? "disabled" : ""} />
-                </label>
-                <button type="submit" data-testid="alliance-invite-btn" ${busy ? "disabled" : ""}>Invite</button>
-              </form>
-              ${
-                alliance.pendingInvites.length
-                  ? `<p class="hint" data-testid="alliance-pending">Pending: ${alliance.pendingInvites
-                      .map((p) => escapeHtml(p.name))
-                      .join(", ")}</p>`
-                  : ""
-              }`
-            : ""
-        }`
-      : "";
-
+  const activeTab = resolvedAllianceTab(tab);
+  const activeMsg = resolvedAllianceMsg(msgView);
   return `
     <section class="panel" data-testid="alliances-panel">
       <h2>Alliances</h2>
@@ -913,28 +1140,12 @@ export function alliancesPageHtml(
         ${escapeHtml(alliance.name)} · ${escapeHtml(joinModeLabel(alliance.joinMode))} ·
         ${fmt(alliance.memberCount)}/${fmt(alliance.maxMembers)} · you are ${escapeHtml(roleLabel(alliance.myRole))}
       </p>
-      ${noticesHtml(view, busy, page)}
-      ${challengeSection(view, busy)}
-      ${recruitmentSummary(alliance.id, page)}
-      ${rosterHtml(view, busy)}
-      ${requestsHtml(view, busy)}
-      ${relationsHtml(view, busy)}
-      ${warCardsHtml(view, busy)}
-      ${warAftermathHtml(view)}
-      ${warCapitalHtml(view, busy)}
-      ${pastWarsHtml(view)}
-      ${allianceClassSection(alliance, busy)}
-      ${treasurySection(view, busy)}
-      ${researchSection(view, busy)}
-      ${chatSection(view, busy)}
-      ${intelSection(view, busy)}
-      ${markersSection(view, busy)}
-      ${founderControls}
-      <div class="alliance-leave-row">
-        <button type="button" data-alliance-leave data-testid="alliance-leave-btn" ${busy ? "disabled" : ""}>Leave alliance</button>
+      <div class="alliance-tabs" data-testid="alliance-tabs" role="tablist" aria-label="Alliance">
+        ${allianceTabsHtml(alliance, activeTab)}
       </div>
-      <h3>Directory</h3>
-      ${directoryHtml(view, busy, page)}
+      <div id="alliance-panel-${activeTab}" data-testid="alliance-panel-${activeTab}" role="tabpanel" aria-labelledby="alliance-tab-${activeTab}">
+        ${alliancePanelHtml(view, busy, activeTab, activeMsg, page)}
+      </div>
     </section>`;
 }
 

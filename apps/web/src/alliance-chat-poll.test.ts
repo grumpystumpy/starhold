@@ -1,0 +1,74 @@
+import "./test-dom";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import type { PlayerView } from "@starhold/game";
+
+const { refreshAllianceChatIfOpen, refreshAllianceMailIfOpen } = await import(
+  "./main-actions-session"
+);
+const { session, setPaintImpl } = await import("./session");
+
+function memberView(): PlayerView {
+  return {
+    now: 1_700_000_000_000,
+    player: { id: "p1", name: "Alpha" },
+    planet: { id: "pl1" },
+    alliance: {
+      id: "a1",
+      name: "Alpha",
+      tag: "ALP",
+      joinMode: "open",
+      createdAt: 1,
+      founderPlayerId: "p1",
+      myRole: "founder",
+      members: [],
+      pendingInvites: [],
+      memberCount: 1,
+      maxMembers: 10,
+      chat: [],
+      intel: [],
+      markers: [],
+    },
+  } as unknown as PlayerView;
+}
+
+describe("alliance chat and mail fetch gating", () => {
+  it("polls chat only on Messaging Internal and mail only on External", async () => {
+    setPaintImpl(() => {});
+    session.view = memberView();
+    session.activePage = "alliances";
+    const calls: string[] = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input) => {
+      calls.push(String(input));
+      return new Response(JSON.stringify({ messages: [] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    };
+    const location = { pathname: "/alliances", search: "?allianceTab=overview" };
+    Object.assign(globalThis.window, { location });
+    try {
+      await refreshAllianceChatIfOpen();
+      await refreshAllianceMailIfOpen();
+      assert.deepEqual(calls, []);
+
+      location.search = "?allianceTab=messaging&allianceMsg=internal";
+      await refreshAllianceChatIfOpen();
+      await refreshAllianceMailIfOpen();
+      assert.equal(calls.some((url) => url.includes("/api/alliance/chat")), true);
+      assert.equal(calls.some((url) => url.includes("/api/alliance/mail")), false);
+
+      calls.length = 0;
+      location.search = "?allianceTab=messaging&allianceMsg=external";
+      await refreshAllianceChatIfOpen();
+      await refreshAllianceMailIfOpen();
+      assert.equal(calls.some((url) => url.includes("/api/alliance/chat")), false);
+      assert.equal(calls.some((url) => url.includes("/api/alliance/mail")), true);
+    } finally {
+      globalThis.fetch = originalFetch;
+      session.view = null;
+      session.activePage = "overview";
+    }
+  });
+});

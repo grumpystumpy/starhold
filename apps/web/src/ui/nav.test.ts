@@ -7,7 +7,12 @@ import {
   PHONE_BAR_PAGES,
   PHONE_MORE_PAGES,
   SHOP_TABS,
+  ALLIANCE_TABS,
   accountMenuFromPath,
+  allianceChatPollOpen,
+  allianceMailFetchOpen,
+  allianceMsgFromUrl,
+  allianceTabFromUrl,
   navShortcutFor,
   pageFromPath,
   pathForPage,
@@ -56,6 +61,40 @@ describe("nav routes", () => {
     assert.equal(shopTabFromUrl("/officers", ""), "officers");
     assert.equal(shopTabFromUrl("/skills", ""), "skills");
     assert.equal(shopTabFromUrl("/shop", ""), "items");
+  });
+
+  it("reads alliance sub-tabs from the URL", () => {
+    assert.deepEqual(ALLIANCE_TABS, [
+      "overview",
+      "applications",
+      "research",
+      "command",
+      "messaging",
+      "settings",
+    ]);
+    assert.equal(allianceTabFromUrl("/alliances", "?allianceTab=research"), "research");
+    assert.equal(allianceTabFromUrl("/alliances", "?allianceTab=command"), "command");
+    assert.equal(allianceTabFromUrl("/alliances", "?allianceTab=nope"), "overview");
+    assert.equal(allianceTabFromUrl("/alliances", ""), "overview");
+    assert.equal(allianceMsgFromUrl("?allianceMsg=external"), "external");
+    assert.equal(allianceMsgFromUrl(""), "internal");
+    assert.equal(
+      allianceChatPollOpen("alliances", "?allianceTab=messaging&allianceMsg=internal"),
+      true,
+    );
+    assert.equal(
+      allianceChatPollOpen("alliances", "?allianceTab=overview"),
+      false,
+    );
+    assert.equal(
+      allianceChatPollOpen("alliances", "?allianceTab=messaging&allianceMsg=external"),
+      false,
+    );
+    assert.equal(
+      allianceMailFetchOpen("alliances", "?allianceTab=messaging&allianceMsg=external"),
+      true,
+    );
+    assert.equal(allianceMailFetchOpen("overview", "?allianceTab=messaging&allianceMsg=external"), false);
   });
 
   it("renders the existing Officers and Skills panels as Shop sub-tabs", () => {

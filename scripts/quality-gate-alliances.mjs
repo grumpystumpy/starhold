@@ -99,6 +99,7 @@ async function runRequestScenario(browser, logs) {
     logs.push("request_sent");
 
     await leader.page.evaluate(() => window.starhold.poll());
+    await leader.page.getByTestId("alliance-tab-applications").click();
     const approve = leader.page.getByTestId(`alliance-approve-${recruit.playerId}`);
     await approve.waitFor({ timeout: 10_000 });
     await Promise.all([
@@ -108,6 +109,7 @@ async function runRequestScenario(browser, logs) {
       ),
       approve.click(),
     ]);
+    await leader.page.getByTestId("alliance-tab-overview").click();
     await leader.page.getByTestId(`alliance-member-${recruit.playerId}`).waitFor({ timeout: 10_000 });
     logs.push("request_approved");
 
@@ -138,7 +140,9 @@ async function runRequestScenario(browser, logs) {
     }
 
     await recruit.page.getByTestId("nav-alliances").click();
+    await recruit.page.getByTestId("alliance-tab-messaging").click();
     await recruit.page.getByTestId("alliance-chat-form").waitFor({ timeout: 10_000 });
+    await leader.page.getByTestId("alliance-tab-messaging").click();
     await leader.page.getByTestId("alliance-chat-body").fill(chatBody);
     await Promise.all([
       leader.page.waitForResponse(
@@ -230,6 +234,7 @@ async function runRequestScenario(browser, logs) {
       (r) => r.url().includes("/api/alliance/kick"),
       { timeout: 15_000 },
     );
+    await leader.page.getByTestId("alliance-tab-overview").click();
     await leader.page.getByTestId(`alliance-kick-${recruit.playerId}`).click();
     const kickRes = await kickWait;
     const kickBody = await kickRes.json();
@@ -390,6 +395,7 @@ async function main() {
       (r) => r.url().includes("/api/alliance/leave") && r.ok(),
       { timeout: 15_000 },
     ),
+    loginPage.getByTestId("alliance-tab-settings").click(),
     loginPage.getByTestId("alliance-leave-btn").click(),
   ]);
   await loginPage.getByTestId("alliance-create-form").waitFor({ timeout: 10_000 });

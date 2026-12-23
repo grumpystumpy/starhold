@@ -1673,6 +1673,43 @@ export async function postCommanderMail(
   return parse(res);
 }
 
+export interface AllianceMailMessage {
+  id: string;
+  fromAllianceId: string;
+  fromTag: string;
+  fromName: string;
+  fromPlayerId: string;
+  fromPlayerName: string;
+  toAllianceId: string;
+  toTag: string;
+  toName: string;
+  body: string;
+  createdAt: number;
+}
+
+export async function fetchAllianceMail(
+  since?: number,
+): Promise<{ messages: AllianceMailMessage[] }> {
+  const query =
+    since != null && Number.isFinite(since)
+      ? `?since=${encodeURIComponent(String(since))}`
+      : "";
+  const res = await credFetch(`/api/alliance/mail${query}`);
+  return parse(res);
+}
+
+export async function postAllianceMail(
+  to: string,
+  body: string,
+): Promise<{ message: AllianceMailMessage }> {
+  const res = await credFetch("/api/alliance/mail", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ to, body }),
+  });
+  return parse(res);
+}
+
 export async function deleteCommanderMailRequest(mailId: string): Promise<{ ok: true }> {
   const res = await credFetch(`/api/mail/${encodeURIComponent(mailId)}`, {
     method: "DELETE",

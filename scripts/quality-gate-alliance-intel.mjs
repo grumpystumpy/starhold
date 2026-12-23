@@ -194,6 +194,7 @@ async function main() {
     ),
     pageA.getByTestId("alliance-create-btn").click(),
   ]);
+  await pageA.getByTestId("alliance-tab-messaging").click();
   await pageA.getByTestId("alliance-chat-form").waitFor({ timeout: 10_000 });
   logs.push("alliance_created");
 
@@ -218,6 +219,7 @@ async function main() {
     ),
     joinBtn.click(),
   ]);
+  await pageB.getByTestId("alliance-tab-messaging").click();
   await pageB.getByTestId("alliance-chat-form").waitFor({ timeout: 10_000 });
   logs.push("joined_b");
 
