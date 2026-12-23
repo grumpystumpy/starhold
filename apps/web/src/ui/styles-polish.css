@@ -190,6 +190,7 @@
 }
 
 #app button.shop-tab[aria-selected="true"],
+#app button.alliance-tab[aria-selected="true"],
 #app button.inbox-filter[aria-pressed="true"],
 #app button.battle-round-tab.is-active,
 #app .battle-replay-controls button[aria-pressed="true"] {

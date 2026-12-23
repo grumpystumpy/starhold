@@ -16,6 +16,7 @@ import {
   claimAnonymousPlayer,
   fetchAuthMe,
   fetchAllianceChat,
+  fetchAllianceMail,
   fetchCommanderMail,
   fetchSecurity,
   fetchAgentKeys,
@@ -59,6 +60,11 @@ import {
 } from "./session";
 import { fleetDraftForFleetSave } from "./ui/render-fleets-draft";
 import { navigateTo, setOnPageChange, syncSessionUrl } from "./ui/router";
+import { allianceChatPollOpen, allianceMailFetchOpen } from "./ui/nav";
+import {
+  allianceMailRowsForView,
+  setAllianceMail,
+} from "./ui/alliance-mail-panel";
 import {
   commanderMailRowsForView,
   setCommanderMail,
@@ -353,6 +359,7 @@ function pollNow(): Promise<void> {
       if (!playerId || pollPlayerId !== playerId || !pollsAllowed()) return;
       await silentRefresh(playerId);
       await refreshAllianceChatIfOpen();
+      await refreshAllianceMailIfOpen();
       await refreshMarketIfOpen();
       await refreshCommanderMailIfOpen();
     } finally {
@@ -363,9 +370,43 @@ function pollNow(): Promise<void> {
   return pollChain;
 }
 
-/** Incremental alliance chat. Only while the Alliances page is open. */
+let allianceChatArmed = false;
+let allianceMailArmed = false;
+
+function allianceMessagingLocation(): { pathname: string; search: string } {
+  return {
+    pathname:
+      typeof window === "undefined" ? "/alliances" : window.location?.pathname ?? "/alliances",
+    search: typeof window === "undefined" ? "" : window.location?.search ?? "",
+  };
+}
+
+/** Fetch chat or mail once when Internal or External becomes active. */
+export function ensureAllianceMessagingIfOpen(): void {
+  const { pathname, search } = allianceMessagingLocation();
+  if (allianceChatPollOpen(session.activePage, search, pathname)) {
+    if (!allianceChatArmed && session.view?.alliance) {
+      allianceChatArmed = true;
+      void refreshAllianceChatIfOpen();
+    }
+  } else {
+    allianceChatArmed = false;
+  }
+  if (allianceMailFetchOpen(session.activePage, search, pathname)) {
+    if (!allianceMailArmed && session.view?.alliance) {
+      allianceMailArmed = true;
+      void refreshAllianceMailIfOpen();
+    }
+  } else {
+    allianceMailArmed = false;
+  }
+}
+
+/** Incremental alliance chat. Only while Messaging → Internal is open. */
 export async function refreshAllianceChatIfOpen(): Promise<void> {
-  if (session.activePage !== "alliances") return;
+  const search = typeof window === "undefined" ? "" : window.location?.search ?? "";
+  const pathname = typeof window === "undefined" ? "/alliances" : window.location?.pathname ?? "/alliances";
+  if (!allianceChatPollOpen(session.activePage, search, pathname)) return;
   const view = session.view;
   if (!view?.alliance) return;
   const since = (view.alliance.chat ?? []).reduce(
@@ -396,6 +437,36 @@ export async function refreshAllianceChatIfOpen(): Promise<void> {
   } catch {
     /* a chat poll must not fail the state refresh */
   }
+}
+
+/** Alliance-to-alliance mail. Only while Messaging → External is open. */
+export async function refreshAllianceMailIfOpen(): Promise<void> {
+  const search = typeof window === "undefined" ? "" : window.location?.search ?? "";
+  const pathname = typeof window === "undefined" ? "/alliances" : window.location?.pathname ?? "/alliances";
+  if (!allianceMailFetchOpen(session.activePage, search, pathname)) return;
+  if (!session.view?.alliance) return;
+  const since = allianceMailRowsForView().reduce(
+    (max, message) => Math.max(max, message.createdAt),
+    0,
+  );
+  try {
+    const payload = await fetchAllianceMail(since > 0 ? since : undefined);
+    const incoming = payload.messages ?? [];
+    if (since > 0 && incoming.length === 0) return;
+    const byId = new Map(allianceMailRowsForView().map((message) => [message.id, message]));
+    for (const message of incoming) byId.set(message.id, message);
+    setAllianceMail(
+      [...byId.values()].sort((a, b) => a.createdAt - b.createdAt).slice(-100),
+    );
+    schedulePaint();
+  } catch {
+    /* a mail poll must not fail the state refresh */
+  }
+}
+
+export async function reloadAllianceMail(): Promise<void> {
+  const payload = await fetchAllianceMail();
+  setAllianceMail(payload.messages ?? []);
 }
 
 /** Private commander mail. Only while the Messages page is open. */

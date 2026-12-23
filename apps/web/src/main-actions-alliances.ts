@@ -23,6 +23,7 @@ import {
   leaveAllianceRequest,
   fetchAllianceRecruitingDirectory,
   postAllianceChatRequest,
+  postAllianceMail,
   proposeAllianceStrikeRequest,
   rejectAllianceRequest,
   setAllianceJoinModeRequest,
@@ -44,8 +45,10 @@ import {
 } from "./api";
 import { clearFlash, root, schedulePaint, session, setFlash } from "./session";
 import { fmtCoords } from "./ui/format";
+import { allianceMailFetchOpen } from "./ui/nav";
 import { navigateTo } from "./ui/router";
 import { settleMutation } from "./recover-action";
+import { reloadAllianceMail } from "./main-actions-session";
 
 /** Fill Joint Strike controls when that fleet UI is on the page. */
 export function wireJointStrikeForm(prefill: AcsPrefill): boolean {
@@ -116,6 +119,35 @@ export function reloadAllianceRecruitingDirectory(): void {
   allianceListLoadedFor = null;
   allianceListGeneration += 1;
   ensureAllianceRecruitingDirectory();
+}
+
+const ALLIANCE_EXTERNAL_DIRECTORY_MS = 30_000;
+let externalDirectoryArmed = false;
+let externalDirectoryFetchedAt = 0;
+
+/** Refetch the alliance list when External becomes active, at most once per 30s. */
+export function refreshAllianceDirectoryIfExternalOpen(): void {
+  const pathname =
+    typeof window === "undefined" ? "/alliances" : window.location?.pathname ?? "/alliances";
+  const search = typeof window === "undefined" ? "" : window.location?.search ?? "";
+  if (
+    !allianceMailFetchOpen(session.activePage, search, pathname) ||
+    !session.view?.player.id
+  ) {
+    externalDirectoryArmed = false;
+    return;
+  }
+  if (externalDirectoryArmed) return;
+  externalDirectoryArmed = true;
+  const now = Date.now();
+  if (
+    externalDirectoryFetchedAt > 0 &&
+    now - externalDirectoryFetchedAt < ALLIANCE_EXTERNAL_DIRECTORY_MS
+  ) {
+    return;
+  }
+  externalDirectoryFetchedAt = now;
+  reloadAllianceRecruitingDirectory();
 }
 
 function releaseActionFocus(): void {
@@ -1266,6 +1298,28 @@ export async function doSetWarCapital(planetId: string): Promise<void> {
       failureFallback: "War capital failed.",
       applied: (view) => view.alliance?.warCapital?.planetId === planetId,
       successNotice: () => "War capital set.",
+    });
+  } finally {
+    session.busy = false;
+    schedulePaint();
+  }
+}
+
+export async function doSendAllianceMail(to: string, body: string): Promise<void> {
+  if (!session.view || session.busy) return;
+  session.busy = true;
+  clearFlash();
+  schedulePaint();
+  try {
+    await postAllianceMail(to, body);
+    await reloadAllianceMail();
+    setFlash("notice", "Alliance message sent.");
+  } catch (err) {
+    await settleMutation({
+      err,
+      failureFallback: "Alliance message failed.",
+      applied: () => false,
+      successNotice: () => "Alliance message sent.",
     });
   } finally {
     session.busy = false;

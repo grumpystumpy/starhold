@@ -140,6 +140,7 @@ import {
 } from "./accounts.js";
 import { readSessionId } from "./cookies.js";
 import { mountAllianceIntelRoutes } from "./alliance-intel-routes.js";
+import { mountAllianceMailRoutes } from "./alliance-mail-routes.js";
 import { mountCommanderMailRoutes } from "./commander-mail-routes.js";
 import { mountSocialRoutes } from "./social-routes.js";
 import { mountPushRoutes } from "./push-routes.js";
@@ -1969,6 +1970,7 @@ export function createApp(): Hono {
   });
 
   mountAllianceIntelRoutes(app);
+  mountAllianceMailRoutes(app);
   mountCommanderMailRoutes(app);
   mountSocialRoutes(app);
   mountPushRoutes(app);

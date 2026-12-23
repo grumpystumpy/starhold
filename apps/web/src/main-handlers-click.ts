@@ -109,6 +109,9 @@ import {
   doRecallFleet,
   doLeaveAlliance,
   doPostAllianceChat,
+  doSendAllianceMail,
+  refreshAllianceChatIfOpen,
+  refreshAllianceMailIfOpen,
   doProposeJointStrike,
   doRaiseOfficer,
   doAbandonColony,
@@ -248,8 +251,21 @@ import {
   rememberFleetDraft,
   salvageFleetForm,
 } from "./ui/render-fleets-draft";
-import { resolveNavPage } from "./ui/nav";
-import { closeAccountMenu, navigateShopTab, navigateTo, openCredits, openSecurity, setBeforeNavigate } from "./ui/router";
+import {
+  isAllianceMsgView,
+  isAllianceTab,
+  resolveNavPage,
+} from "./ui/nav";
+import {
+  closeAccountMenu,
+  navigateAllianceMsg,
+  navigateAllianceTab,
+  navigateShopTab,
+  navigateTo,
+  openCredits,
+  openSecurity,
+  setBeforeNavigate,
+} from "./ui/router";
 import { battleShareClipboard } from "./ui/shared-report";
 import { onResearchPayFromChange } from "./ui/research-pay";
 import {
@@ -405,6 +421,51 @@ export function togglePhoneMore(): void {
   syncPhoneMore(root);
 }
 
+function handleAllianceTabKey(ev: KeyboardEvent): boolean {
+  if (
+    ev.key !== "ArrowRight" &&
+    ev.key !== "ArrowLeft" &&
+    ev.key !== "Home" &&
+    ev.key !== "End"
+  ) {
+    return false;
+  }
+  const target = ev.target;
+  if (!(target instanceof Element)) return false;
+  const tab = target.closest<HTMLElement>("[data-alliance-tab], [data-alliance-msg]");
+  if (!tab) return false;
+  const list = tab.closest("[role='tablist']");
+  if (!list) return false;
+  const tabs = [...list.querySelectorAll<HTMLElement>("[role='tab']")];
+  const index = tabs.indexOf(tab);
+  if (index < 0) return false;
+  let next = index;
+  if (ev.key === "ArrowRight") next = (index + 1) % tabs.length;
+  else if (ev.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+  else if (ev.key === "Home") next = 0;
+  else next = tabs.length - 1;
+  const chosen = tabs[next];
+  if (!chosen) return false;
+  ev.preventDefault();
+  chosen.focus();
+  const allianceTab = chosen.getAttribute("data-alliance-tab");
+  if (isAllianceTab(allianceTab)) {
+    navigateAllianceTab(allianceTab);
+    if (allianceTab === "messaging") {
+      void refreshAllianceChatIfOpen();
+      void refreshAllianceMailIfOpen();
+    }
+    return true;
+  }
+  const msg = chosen.getAttribute("data-alliance-msg");
+  if (isAllianceMsgView(msg)) {
+    navigateAllianceMsg(msg);
+    if (msg === "internal") void refreshAllianceChatIfOpen();
+    if (msg === "external") void refreshAllianceMailIfOpen();
+  }
+  return true;
+}
+
 const ALLIANCE_DONATE_RESOURCES = ["metal", "crystal", "deuterium"] as const;
 export type AllianceDonateResource = (typeof ALLIANCE_DONATE_RESOURCES)[number];
 
@@ -500,6 +561,7 @@ export function bindClickHandlers(): void {
     }
     if (handleQuickJumpKey(ev)) return;
     if (trapGalaxySheetTab(ev)) return;
+    if (handleAllianceTabKey(ev)) return;
     onShellKeydown(ev);
   });
 
@@ -764,6 +826,32 @@ export function bindClickHandlers(): void {
         if (tab === "resources" || tab === "officers" || tab === "skills" || tab === "market") {
           navigateShopTab(tab);
           if (tab === "market") void refreshMarketIfOpen();
+        }
+        return;
+      }
+
+      const allianceTab = closestActionEl(target, "[data-alliance-tab]");
+      if (allianceTab) {
+        ev.preventDefault();
+        const tab = allianceTab.getAttribute("data-alliance-tab");
+        if (isAllianceTab(tab)) {
+          navigateAllianceTab(tab);
+          if (tab === "messaging") {
+            void refreshAllianceChatIfOpen();
+            void refreshAllianceMailIfOpen();
+          }
+        }
+        return;
+      }
+
+      const allianceMsg = closestActionEl(target, "[data-alliance-msg]");
+      if (allianceMsg) {
+        ev.preventDefault();
+        const view = allianceMsg.getAttribute("data-alliance-msg");
+        if (isAllianceMsgView(view)) {
+          navigateAllianceMsg(view);
+          if (view === "internal") void refreshAllianceChatIfOpen();
+          if (view === "external") void refreshAllianceMailIfOpen();
         }
         return;
       }
@@ -3033,6 +3121,18 @@ export function bindClickHandlers(): void {
         '[name="alliance-chat-body"]',
       );
       void doPostAllianceChat(input?.value ?? "");
+      return;
+    }
+
+    if (form.id === "alliance-mail-form") {
+      ev.preventDefault();
+      const to =
+        form.querySelector<HTMLSelectElement>('[name="alliance-mail-to"]')
+          ?.value ?? "";
+      const body =
+        form.querySelector<HTMLTextAreaElement>('[name="alliance-mail-body"]')
+          ?.value ?? "";
+      void doSendAllianceMail(to, body);
       return;
     }
 

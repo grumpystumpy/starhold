@@ -156,8 +156,9 @@ describe("social pack UI", () => {
       ],
     });
     const boardAt = html.indexOf('data-testid="alliance-notice-board"');
-    const chatAt = html.indexOf('data-testid="alliance-chat"');
-    assert.ok(boardAt >= 0 && chatAt > boardAt);
+    const rosterAt = html.indexOf('data-testid="alliance-roster"');
+    assert.ok(boardAt >= 0 && rosterAt > boardAt);
+    assert.doesNotMatch(html, /data-testid="alliance-chat"/);
     assert.match(html, /data-testid="alliance-notice-n1"/);
     assert.match(html, /Hold the &lt;lane&gt;/);
     assert.match(html, /data-testid="alliance-notice-pin"/);

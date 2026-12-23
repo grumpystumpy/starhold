@@ -53,6 +53,7 @@ async function shotFlow(browser, viewport, dir) {
     page.waitForResponse((r) => r.url().includes("/api/alliance/create") && r.ok()),
     page.getByTestId("alliance-create-btn").click(),
   ]);
+  await page.getByTestId("alliance-tab-messaging").click();
   await page.getByTestId("alliance-chat-form").waitFor({ timeout: 10_000 });
   const chatLine = `Screen chat ${stamp.slice(-4)}`;
   await Promise.all([
@@ -72,6 +73,7 @@ async function shotFlow(browser, viewport, dir) {
     }, chatLine),
   ]);
   await page.getByText(chatLine).waitFor();
+  await page.getByTestId("alliance-tab-overview").click();
   await page.getByTestId("alliance-intel").scrollIntoViewIfNeeded();
   await page.screenshot({
     path: path.join(dir, "01-alliances-chat-intel.png"),

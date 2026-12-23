@@ -54,6 +54,119 @@ export function shopTabFromUrl(pathname: string, search: string): ShopTab {
   return "items";
 }
 
+export type AllianceTab =
+  | "overview"
+  | "applications"
+  | "research"
+  | "command"
+  | "messaging"
+  | "settings";
+
+export const ALLIANCE_TABS: readonly AllianceTab[] = [
+  "overview",
+  "applications",
+  "research",
+  "command",
+  "messaging",
+  "settings",
+];
+
+export const ALLIANCE_TAB_LABELS: Record<AllianceTab, string> = {
+  overview: "Overview",
+  applications: "Applications",
+  research: "Research",
+  command: "Class · War · Goals",
+  messaging: "Messaging",
+  settings: "Settings",
+};
+
+export type AllianceMsgView = "internal" | "external";
+
+export const ALLIANCE_MSG_VIEWS: readonly AllianceMsgView[] = [
+  "internal",
+  "external",
+];
+
+const ALLIANCE_TAB_SESSION_KEY = "starhold-alliance-tab";
+const ALLIANCE_MSG_SESSION_KEY = "starhold-alliance-msg";
+
+export function isAllianceTab(value: string | null | undefined): value is AllianceTab {
+  return typeof value === "string" && ALLIANCE_TABS.some((tab) => tab === value);
+}
+
+export function isAllianceMsgView(
+  value: string | null | undefined,
+): value is AllianceMsgView {
+  return typeof value === "string" && ALLIANCE_MSG_VIEWS.some((view) => view === value);
+}
+
+function readSessionValue(key: string): string | null {
+  try {
+    if (typeof sessionStorage === "undefined") return null;
+    return sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeSessionValue(key: string, value: string): void {
+  try {
+    if (typeof sessionStorage === "undefined") return;
+    sessionStorage.setItem(key, value);
+  } catch {
+    /* session storage may be blocked */
+  }
+}
+
+export function rememberAllianceTab(tab: AllianceTab): void {
+  writeSessionValue(ALLIANCE_TAB_SESSION_KEY, tab);
+}
+
+export function rememberAllianceMsgView(view: AllianceMsgView): void {
+  writeSessionValue(ALLIANCE_MSG_SESSION_KEY, view);
+}
+
+export function allianceTabFromUrl(pathname: string, search: string): AllianceTab {
+  const queryTab = new URLSearchParams(search).get("allianceTab");
+  if (queryTab != null) return isAllianceTab(queryTab) ? queryTab : "overview";
+  const remembered = readSessionValue(ALLIANCE_TAB_SESSION_KEY);
+  if (isAllianceTab(remembered)) return remembered;
+  void pathname;
+  return "overview";
+}
+
+export function allianceMsgFromUrl(search: string): AllianceMsgView {
+  const queryView = new URLSearchParams(search).get("allianceMsg");
+  if (isAllianceMsgView(queryView)) return queryView;
+  const remembered = readSessionValue(ALLIANCE_MSG_SESSION_KEY);
+  if (isAllianceMsgView(remembered)) return remembered;
+  return "internal";
+}
+
+export function allianceChatPollOpen(
+  page: string,
+  search: string,
+  pathname = "/alliances",
+): boolean {
+  return (
+    page === "alliances" &&
+    allianceTabFromUrl(pathname, search) === "messaging" &&
+    allianceMsgFromUrl(search) === "internal"
+  );
+}
+
+export function allianceMailFetchOpen(
+  page: string,
+  search: string,
+  pathname = "/alliances",
+): boolean {
+  return (
+    page === "alliances" &&
+    allianceTabFromUrl(pathname, search) === "messaging" &&
+    allianceMsgFromUrl(search) === "external"
+  );
+}
+
 export const NAV_LABELS: Record<NavPage, string> = {
   overview: "Overview",
   goals: "Goals",

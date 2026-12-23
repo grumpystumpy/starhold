@@ -2,10 +2,16 @@ import {
   ACCOUNT_MENU_PATHS,
   NAV_PAGES,
   accountMenuFromPath,
+  allianceMsgFromUrl,
+  allianceTabFromUrl,
   pageFromPath,
   pathForPage,
+  rememberAllianceMsgView,
+  rememberAllianceTab,
   shopTabFromUrl,
   type AccountMenuPage,
+  type AllianceMsgView,
+  type AllianceTab,
   type ShopTab,
   type NavPage,
 } from "./nav";
@@ -71,12 +77,27 @@ export function syncSessionUrl(opts: SessionUrlOpts = {}): void {
     url.pathname.replace(/\/+$/, "") === "/officers" ||
     url.pathname.replace(/\/+$/, "") === "/skills";
   const shopTab = shopTabFromUrl(url.pathname, url.search);
+  const allianceTab = allianceTabFromUrl(url.pathname, url.search);
+  const allianceMsg = allianceMsgFromUrl(url.search);
   url.pathname = session.accountMenu
     ? ACCOUNT_MENU_PATHS[session.accountMenu]
     : pathForPage(page);
   url.searchParams.delete("commander");
   if (page === "shop" && (legacyShopPath || url.searchParams.has("shopTab"))) {
     url.searchParams.set("shopTab", shopTab);
+  }
+  if (page === "alliances") {
+    url.searchParams.set("allianceTab", allianceTab);
+    rememberAllianceTab(allianceTab);
+    if (allianceTab === "messaging") {
+      url.searchParams.set("allianceMsg", allianceMsg);
+      rememberAllianceMsgView(allianceMsg);
+    } else {
+      url.searchParams.delete("allianceMsg");
+    }
+  } else {
+    url.searchParams.delete("allianceTab");
+    url.searchParams.delete("allianceMsg");
   }
 
   const playerId =
@@ -178,6 +199,43 @@ export function navigateShopTab(tab: ShopTab): void {
   url.searchParams.delete("commander");
   url.searchParams.set("shopTab", tab);
   window.history.pushState({ page: "shop", shopTab: tab }, "", url);
+  schedulePaint();
+}
+
+export function navigateAllianceTab(tab: AllianceTab): void {
+  if (typeof window === "undefined") return;
+  session.activePage = "alliances";
+  session.accountMenu = null;
+  session.recoveryCodes = null;
+  rememberAllianceTab(tab);
+  const url = new URL(window.location.href);
+  url.pathname = pathForPage("alliances");
+  url.searchParams.delete("commander");
+  url.searchParams.set("allianceTab", tab);
+  if (tab === "messaging") {
+    const msg = allianceMsgFromUrl(url.search);
+    url.searchParams.set("allianceMsg", msg);
+    rememberAllianceMsgView(msg);
+  } else {
+    url.searchParams.delete("allianceMsg");
+  }
+  window.history.pushState({ page: "alliances", allianceTab: tab }, "", url);
+  schedulePaint();
+}
+
+export function navigateAllianceMsg(view: AllianceMsgView): void {
+  if (typeof window === "undefined") return;
+  session.activePage = "alliances";
+  session.accountMenu = null;
+  session.recoveryCodes = null;
+  rememberAllianceTab("messaging");
+  rememberAllianceMsgView(view);
+  const url = new URL(window.location.href);
+  url.pathname = pathForPage("alliances");
+  url.searchParams.delete("commander");
+  url.searchParams.set("allianceTab", "messaging");
+  url.searchParams.set("allianceMsg", view);
+  window.history.pushState({ page: "alliances", allianceTab: "messaging", allianceMsg: view }, "", url);
   schedulePaint();
 }
 

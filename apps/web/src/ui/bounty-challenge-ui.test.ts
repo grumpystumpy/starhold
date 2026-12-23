@@ -127,7 +127,7 @@ function galaxyView(): PlayerView {
 
 describe("alliance challenge and bounty board UI", () => {
   it("renders the weekly challenge with progress, contributions, and a claim control", () => {
-    const html = alliancesPageHtml(allianceView(), false);
+    const html = alliancesPageHtml(allianceView(), false, null, "command");
     assert.match(html, /data-testid="alliance-challenge"/);
     assert.match(html, /Destroy 10 pirate bases together/);
     assert.match(html, /data-testid="alliance-challenge-bar"/);
@@ -140,7 +140,7 @@ describe("alliance challenge and bounty board UI", () => {
       /data-testid="alliance-challenge-claim"(?! disabled)/,
     );
     assert.match(html, /data-claim-alliance-challenge/);
-    const busy = alliancesPageHtml(allianceView(), true);
+    const busy = alliancesPageHtml(allianceView(), true, null, "command");
     assert.match(busy, /data-testid="alliance-challenge-claim"[^>]*disabled/);
   });
 

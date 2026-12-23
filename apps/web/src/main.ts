@@ -46,7 +46,10 @@ import {
   POLL_INTERVAL_MS,
   silentRefresh,
   refreshAllianceChatIfOpen,
+  refreshAllianceMailIfOpen,
   ensureAllianceRecruitingDirectory,
+  ensureAllianceMessagingIfOpen,
+  refreshAllianceDirectoryIfExternalOpen,
   refreshMarketIfOpen,
   refreshCommanderMailIfOpen,
   startPolling,
@@ -115,6 +118,8 @@ function paint(): void {
   );
   ensureDelegatedHandlers();
   ensureAllianceRecruitingDirectory();
+  ensureAllianceMessagingIfOpen();
+  refreshAllianceDirectoryIfExternalOpen();
   if (session.pendingAcsPrefill && session.activePage === "fleet") {
     const formUp = Boolean(root.querySelector("#fleet-form"));
     if (wireJointStrikeForm(session.pendingAcsPrefill) || formUp) {
@@ -372,6 +377,7 @@ window.starhold = {
     if (!session.view) return;
     await silentRefresh(session.view.player.id);
     await refreshAllianceChatIfOpen();
+    await refreshAllianceMailIfOpen();
     await refreshMarketIfOpen();
     await refreshCommanderMailIfOpen();
   },
