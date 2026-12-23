@@ -18,6 +18,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { armWhatsNewDismiss, dismissWhatsNew } from "./lib/dismiss-whats-new.mjs";
 import { fleetToStep2 } from "./lib/fleet-two-step.mjs";
+import { collectResourceLabelIssues } from "./resource-label-layout.mjs";
 
 const WEB = process.env.STARHOLD_WEB ?? "http://127.0.0.1:3001";
 const API = process.env.STARHOLD_API ?? WEB;
@@ -508,6 +509,12 @@ async function main() {
           await page.waitForSelector('[data-testid="galaxy-jump-go"]', { timeout: 10_000 });
         }
         let issues = await collectLayoutIssues(page);
+        if (vp.width <= 430) {
+          const labelIssues = await collectResourceLabelIssues(page);
+          issues = issues.concat(
+            labelIssues.map((detail) => ({ kind: "resource-label", detail })),
+          );
+        }
         if (route === "fleet") {
           await fleetToStep2(page, { scout: 1 });
           await page.waitForSelector('[data-testid="fleet-target-coords"]', { timeout: 10_000 });
@@ -585,7 +592,11 @@ async function main() {
         }
 
         for (const iss of deduped) {
-          if (FAIL_ON.has(iss.kind) || (iss.kind === "overlap-img-text" && FAIL_ON.has("overlap"))) {
+          if (
+            iss.kind === "resource-label" ||
+            FAIL_ON.has(iss.kind) ||
+            (iss.kind === "overlap-img-text" && FAIL_ON.has("overlap"))
+          ) {
             report.failures.push({ viewport: vp.name, route, ...iss });
           }
         }
@@ -600,6 +611,34 @@ async function main() {
           error: String(err?.message ?? err),
         };
       }
+    }
+    await page.close();
+  }
+
+  for (const width of [320, 360, 430]) {
+    const page = await armWhatsNewDismiss(await browser.newPage({
+      viewport: { width, height: 844 },
+      deviceScaleFactor: 1,
+    }));
+    try {
+      await goRoute(page, "overview", playerId);
+      const labelIssues = await collectResourceLabelIssues(page);
+      report.viewports[`phone-${width}`] = { resourceLabels: labelIssues };
+      for (const detail of labelIssues) {
+        report.failures.push({
+          viewport: `phone-${width}`,
+          route: "overview",
+          kind: "resource-label",
+          detail,
+        });
+      }
+    } catch (err) {
+      report.failures.push({
+        viewport: `phone-${width}`,
+        route: "overview",
+        kind: "nav-error",
+        detail: String(err?.message ?? err),
+      });
     }
     await page.close();
   }

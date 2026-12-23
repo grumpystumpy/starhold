@@ -1414,10 +1414,10 @@ button.planet-rename-pencil:focus-visible {
   }
 
   .flash {
-    margin: 0;
-    padding: 0.28rem 0.45rem;
-    font-size: 0.8rem;
-    line-height: 1.25;
+    margin: 0.2rem 0;
+    padding: 0.65rem 0.75rem;
+    font-size: 0.95rem;
+    line-height: 1.35;
   }
 
   #page-main:has([data-testid="onboarding-panel"]) {
@@ -1638,10 +1638,117 @@ button.planet-rename-pencil:focus-visible {
     margin-top: 0.04rem;
   }
   .flash {
-    padding: 0.2rem 0.35rem;
-    font-size: 0.75rem;
+    padding: 0.7rem 0.8rem;
+    font-size: 0.95rem;
+    line-height: 1.35;
   }
   .game-shell {
     gap: 0.2rem;
+  }
+
+  /* Slim sticky resource row: five chips stay reachable while the page scrolls. */
+  .shell-top.topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 44px;
+    align-items: center;
+    gap: 0.15rem 0.3rem;
+  }
+  .nav-dropdown-wrap {
+    grid-column: 1;
+    min-width: 0;
+  }
+  .topbar-brand {
+    grid-column: 2;
+  }
+  .quick-jump {
+    grid-column: 3;
+    grid-row: 1;
+    min-width: 44px;
+    max-width: 44px;
+    margin-left: 0;
+  }
+  .topbar-newbie-badge {
+    grid-column: 1 / -1;
+  }
+  .topbar-progress {
+    grid-column: 1 / -1;
+    max-width: none;
+  }
+  .nav-dropdown,
+  .quick-jump-toggle,
+  .topbar-progress .tip-trigger,
+  .claim-daily {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .resource-bar,
+  #app:has([data-testid="galaxy-panel"]) .resource-bar {
+    position: sticky;
+    top: 0;
+    z-index: 22;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.12rem;
+    padding: 0.12rem 0;
+    background: var(--bg0);
+  }
+  .resource-bar .res,
+  #app:has([data-testid="galaxy-panel"]) .resource-bar .res,
+  #app:has([data-testid="galaxy-panel"]) .resource-bar .res.energy,
+  #app:has([data-testid="galaxy-panel"]) .resource-bar .res.starshards {
+    grid-column: auto;
+    display: block;
+    padding: 0.2rem 0.12rem;
+    min-width: 0;
+    min-height: 44px;
+  }
+  .resource-bar .icon {
+    width: 14px;
+    height: 14px;
+  }
+  .resource-bar .res .label {
+    display: block;
+    max-width: 100%;
+    font-size: var(--fs-min);
+    letter-spacing: 0;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: keep-all;
+  }
+  .resource-bar .res-name-full {
+    display: none;
+  }
+  .resource-bar .res-name-short {
+    display: inline;
+    white-space: nowrap;
+  }
+  .resource-bar .res-head {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .resource-bar .res-sub-fill {
+    display: none;
+  }
+  .resource-bar .res .value {
+    font-size: 0.82rem;
+  }
+  .resource-bar .res .sub {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.12rem;
+    font-size: var(--fs-min);
+    line-height: 1.2;
+  }
+  .resource-bar .tip-trigger {
+    width: 1.5rem;
+    height: 1.5rem;
+    min-width: 1.5rem;
+    min-height: 1.5rem;
+  }
+  .resource-bar .res.starshards .claim-daily {
+    min-height: 44px;
+    width: 100%;
+    font-size: var(--fs-min);
+    white-space: nowrap;
+    padding: 0.15rem 0.2rem;
   }
 }

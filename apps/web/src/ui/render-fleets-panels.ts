@@ -1087,7 +1087,7 @@ export function galaxyPanel(
       const disc = planetDiscHtml({
         src: s.artThumbUrl,
         artId: s.artId,
-        size: 40,
+        size: 56,
         className: s.planetId ? undefined : "planet-disc-empty",
         testId: `galaxy-art-${s.coords.slot}`,
       });
@@ -1095,7 +1095,7 @@ export function galaxyPanel(
         ? planetDiscHtml({
             src: s.artThumbUrl,
             artId: s.artId,
-            size: 26,
+            size: 36,
             className: "planet-disc-moon",
             testId: `galaxy-moon-art-${s.coords.slot}`,
           })
@@ -1429,7 +1429,7 @@ export function galaxyPanel(
             body: `${miniStar}${miniActions}`,
           });
           const miniOpen = `<button type="button" class="galaxy-slot-open" data-galaxy-open-mini="${escapeAttr(mini.planetId)}" data-testid="galaxy-mini-open-${escapeAttr(mini.planetId)}" aria-haspopup="dialog" aria-expanded="${miniSheetOpen ? "true" : "false"}" aria-controls="${escapeAttr(miniSheetId)}" aria-label="Open actions for ${escapeAttr(mini.name)}">Actions</button>`;
-          const miniThumb = `<span class="galaxy-thumb">${planetDiscHtml({ src: mini.artThumbUrl, artId: mini.artId, size: 40, testId: `galaxy-mini-art-${mini.planetId}` })}</span>`;
+          const miniThumb = `<span class="galaxy-thumb">${planetDiscHtml({ src: mini.artThumbUrl, artId: mini.artId, size: 56, testId: `galaxy-mini-art-${mini.planetId}` })}</span>`;
           return `<li class="${miniClass}" data-testid="galaxy-mini-${escapeAttr(mini.planetId)}" data-galaxy-open-mini="${escapeAttr(mini.planetId)}" tabindex="-1" data-art-id="${escapeAttr(mini.artId)}"><span class="galaxy-slot-main">${slotNum}${miniThumb}<span class="galaxy-slot-copy"><span class="galaxy-slot-label">Mini ${who}${debris}</span>${miniStatus}</span></span><span class="galaxy-slot-side">${miniOpen}</span>${miniSheet}</li>`;
         })
         .join("")}</ul>`

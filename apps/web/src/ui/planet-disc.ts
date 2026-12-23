@@ -160,7 +160,7 @@ function starDots(points: ReadonlyArray<readonly [number, number]>, radius: numb
 
 /** Two-layer original starfield. Depth is CSS motion, not a copied sky image. */
 function livingPlanetStarfield(): string {
-  return `<svg class="living-planet-starfield" data-testid="living-planet-starfield" viewBox="0 0 100 100" aria-hidden="true"><g class="living-planet-stars living-planet-stars-far" data-testid="living-planet-stars-far">${starDots(STARFIELD_FAR, 0.55)}</g><g class="living-planet-stars living-planet-stars-near" data-testid="living-planet-stars-near">${starDots(STARFIELD_NEAR, 0.95)}</g></svg>`;
+  return `<svg class="living-planet-starfield" data-testid="living-planet-starfield" viewBox="0 0 100 100" aria-hidden="true"><g class="living-planet-stars living-planet-stars-far" data-star-layer="far">${starDots(STARFIELD_FAR, 0.55)}</g><g class="living-planet-stars living-planet-stars-near" data-star-layer="near">${starDots(STARFIELD_NEAR, 0.95)}</g></svg>`;
 }
 
 /** Atmosphere, city lights, construction, energy, moon, and debris around the overview disc. */

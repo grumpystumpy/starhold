@@ -142,6 +142,9 @@ These files were drawn for this project. They are not from the packs above. Capi
 - `/assets/resources/deuterium.svg` — Deuterium — author Starhold — Original vector plate drawn for Starhold.
 - `/assets/resources/energy.svg` — Energy — author Starhold — Original vector plate drawn for Starhold.
 - `/assets/ui/empty-hangar.svg` — Empty hangar — author Starhold — Original vector plate drawn for Starhold.
+- `/assets/ui/empty-messages.svg` — Empty messages — author Starhold — Original vector plate drawn for Starhold.
+- `/assets/ui/empty-alliances.svg` — Empty alliances — author Starhold — Original vector plate drawn for Starhold.
+- `/assets/ui/empty-orbit.svg` — Empty orbit — author Starhold — Original vector plate drawn for Starhold.
 
 ## Gaps left on the original plates
 

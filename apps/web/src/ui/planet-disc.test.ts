@@ -64,8 +64,9 @@ describe("living planet state", () => {
     assert.match(html, /data-testid="living-planet-debris"/);
     assert.match(html, /living-planet-atmosphere/);
     assert.match(html, /data-testid="living-planet-starfield"/);
-    assert.match(html, /data-testid="living-planet-stars-far"/);
-    assert.match(html, /data-testid="living-planet-stars-near"/);
+    assert.match(html, /data-star-layer="far"/);
+    assert.match(html, /data-star-layer="near"/);
+    assert.match(html, /living-planet-stars-near/);
     assert.match(html, /data-testid="living-planet-rim"/);
     assert.match(html, /living-planet-orbit-moon/);
     assert.match(html, /living-planet-orbit-debris/);

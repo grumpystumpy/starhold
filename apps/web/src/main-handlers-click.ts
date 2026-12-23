@@ -194,6 +194,7 @@ import {
   saveCommanderNote,
 } from "./commander-notes";
 import { saveGalaxyView } from "./galaxy-view";
+import { saveResearchView } from "./research-view";
 import {
   closeGalaxyActionSheet,
   galaxyActionSheet,
@@ -996,6 +997,10 @@ export function bindClickHandlers(): void {
         const raw = filterBtn.getAttribute("data-inbox-filter");
         if (isInboxFilter(raw)) {
           setInboxFilter(raw);
+          if (raw === "all") setReportCategory("all");
+          else if (raw === "combat") setReportCategory("combat");
+          else if (raw === "spy") setReportCategory("espionage");
+          else if (raw === "alerts") setReportCategory("all");
           schedulePaint();
         }
         return;
@@ -1007,6 +1012,21 @@ export function bindClickHandlers(): void {
         const raw = reportTab.getAttribute("data-report-category");
         if (isReportCategory(raw)) {
           setReportCategory(raw);
+          if (raw === "all") setInboxFilter("all");
+          else if (raw === "combat") setInboxFilter("combat");
+          else if (raw === "espionage") setInboxFilter("spy");
+          else setInboxFilter("all");
+          schedulePaint();
+        }
+        return;
+      }
+
+      const researchViewBtn = closestActionEl(target, "[data-research-view]");
+      if (researchViewBtn) {
+        ev.preventDefault();
+        const mode = researchViewBtn.getAttribute("data-research-view");
+        if (mode === "list" || mode === "tree") {
+          saveResearchView(browserFavoriteStorage(), mode);
           schedulePaint();
         }
         return;

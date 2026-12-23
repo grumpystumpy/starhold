@@ -452,6 +452,16 @@ export function flashHtml(
 
 const EXACT_RESOURCES = new Set(["metal", "crystal", "deuterium"]);
 
+const RESOURCE_SHORT_NAMES: Record<string, string> = {
+  metal: "Metal",
+  crystal: "Crys",
+  deuterium: "Deut",
+};
+
+export function resourceNameHtml(full: string, short: string): string {
+  return `<span class="res-name res-name-full">${escapeHtml(full)}</span><span class="res-name res-name-short" aria-hidden="true">${escapeHtml(short)}</span>`;
+}
+
 export function resBlock(
   cls: string,
   label: string,
@@ -473,9 +483,15 @@ export function resBlock(
   const tileClass = storageTileClasses(`res ${cls}`, state);
   const sub = storageSubHtml(cls, perHour, cap, state);
   const fill = storageFillBarHtml(cls, amount, cap);
+  const short = RESOURCE_SHORT_NAMES[cls] ?? exactName;
+  const nameAt = label.indexOf(exactName);
+  const nameHtml = label.includes("res-name")
+    ? label
+    : resourceNameHtml(exactName, short);
+  const tipHtml = nameAt >= 0 ? label.slice(nameAt + exactName.length).trim() : "";
   return `
-    <div class="${tileClass}" data-testid="res-${cls}"${exactAttrs}>
-      <span class="res-head"><img class="icon" src="${icon}" alt="" width="28" height="28" /><span class="label">${label}</span></span>
+    <div class="${tileClass}" data-testid="res-${cls}" aria-label="${escapeAttr(exactName)}"${exactAttrs}>
+      <span class="res-head"><img class="icon" src="${icon}" alt="" width="28" height="28" /><span class="label" title="${escapeAttr(exactName)}" data-testid="res-label-${cls}">${nameHtml}</span>${tipHtml}</span>
       <span class="value">${fmt(amount)}</span>
       <span class="sub">${sub}</span>
       ${fill}
@@ -694,11 +710,10 @@ export function buildingRow(
         BUILDING_ART[id],
         `<div class="item-detail-copy">
         <h3>${escapeHtml(def.name)} <span class="meta">L${fmt(level)}</span> ${tip.html}</h3>
-        <p>${escapeHtml(def.description)}</p>
+        ${flavorLine("building", id, def.description)}
         <div class="meta">Next: ${costIconHtml(cost)} ${fmtCost(cost)} · ${fmtEta(secs)}${energyHtml}${storageLine ? `<span class="catalog-phone-extra"> · ${escapeHtml(storageLine)}</span>` : ""}</div>
         ${prereqList("building", id, buildingPrereqRows(id, planet))}
         ${outputDelta("building", id, buildingOutputDelta(id, level, def.produces, def.energyUsePerLevel))}
-        ${flavorLine("building", id, def.description)}
         ${wreckHtml}
       </div>`,
       )}

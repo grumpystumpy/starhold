@@ -59,7 +59,7 @@ function view(): PlayerView {
 
 function descriptionParagraph(row: string, description: string): string {
   const escaped = description.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const match = row.match(new RegExp(`<p>${escaped}</p>`));
+  const match = row.match(new RegExp(`<em>${escaped}</em>`));
   assert.ok(match, `description paragraph missing: ${description}`);
   return match[0];
 }
@@ -118,7 +118,7 @@ describe("compact catalog rows", () => {
 
     const vault = buildingRow("metalStorage", planet(), player(), 1, 1_700_000_000_000, false);
     assert.match(vault, /class="catalog-phone-extra"[^>]*> · Capacity /);
-    assert.match(vault, /<p>[^<]*storage cap/);
+    assert.match(vault, /<em>[^<]*storage cap/);
 
     const locked = shipRow("cruiser", planet({ buildings: { shipyard: 1 } }), false);
     assert.match(locked, /data-testid="blocked-build-cruiser"/);
@@ -153,7 +153,7 @@ describe("compact catalog rows", () => {
     assert.ok(start >= 0, "phone catalog comment missing");
     const block = css.slice(start);
     assert.match(block, /@media \(max-width: 639px\)/);
-    assert.match(block, /\.catalog-row\.item-thumb > div:not\(\.actions\) > p \{\s*display: none;/);
+    assert.match(block, /\.catalog-row\.item-thumb > div:not\(\.actions\) > p,\s*\.catalog-row\.item-thumb:not\(\[data-selected="1"\]\) \.item-flavor \{\s*display: none;/);
     assert.match(block, /\.catalog-row \.catalog-phone-extra \{\s*display: none;/);
     assert.match(block, /min-height: 44px/);
     assert.doesNotMatch(block, /\.blocked-reason[^{]*\{[^}]*display:\s*none/);
