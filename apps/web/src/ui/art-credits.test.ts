@@ -20,7 +20,7 @@ import {
 import { accountMenuFromPath } from "./nav";
 import { creditsPageHtml } from "./render-credits-page";
 import { helpPageHtml } from "./render-help";
-import { renderApp } from "./render-app";
+import { renderApp, syncBackdrop } from "./render-app";
 import { researchRow, shipRow } from "./render-chrome-rows";
 import { dashboardHtml } from "./render-dashboard";
 import { session } from "../session";
@@ -60,6 +60,67 @@ describe("art credits", () => {
     }
     assert.equal(css.includes(BACKGROUND_ART.galaxy), true);
     assert.equal(css.includes(BACKGROUND_ART.join), true);
+  });
+
+  it("keeps every catalog plate on disk and off the old placeholder files", () => {
+    const maps = [
+      ["building", BUILDING_ART],
+      ["ship", SHIP_ART],
+      ["defense", DEFENSE_ART],
+    ] as const;
+    for (const [kind, map] of maps) {
+      for (const [id, assetPath] of Object.entries(map)) {
+        const disk = path.join(publicRoot, assetPath.replace(/^\//, ""));
+        assert.equal(existsSync(disk), true, `missing ${kind} ${id} -> ${assetPath}`);
+      }
+    }
+    const retired: Record<string, string> = {
+      foundationArk: "/assets/ships/foundation-ark.svg",
+      frontierBeacon: "/assets/ships/frontier-beacon.svg",
+      gridStake: "/assets/ships/grid-stake.svg",
+      lineDrummer: "/assets/ships/line-drummer.svg",
+      veinAnchor: "/assets/ships/vein-anchor.svg",
+      swarmDrone: "/assets/ships/swarm-drone.svg",
+      swarmHarvester: "/assets/ships/swarm-harvester.svg",
+      swarmMothership: "/assets/ships/swarm-mothership.svg",
+      probe: "/assets/ships/probe.webp",
+      crownAegis: "/assets/defenses/crown-aegis.svg",
+      haloProjector: "/assets/defenses/halo-projector.svg",
+      ionSheath: "/assets/defenses/ion-sheath.svg",
+      voidWard: "/assets/defenses/void-ward.svg",
+      mantleLoom: "/assets/buildings/mantle-loom.svg",
+      rigFoundry: "/assets/buildings/rig-foundry.svg",
+    };
+    for (const [id, oldPath] of Object.entries(retired)) {
+      const current =
+        id in SHIP_ART
+          ? SHIP_ART[id as keyof typeof SHIP_ART]
+          : id in DEFENSE_ART
+            ? DEFENSE_ART[id as keyof typeof DEFENSE_ART]
+            : BUILDING_ART[id as keyof typeof BUILDING_ART];
+      assert.notEqual(current, oldPath, `${id} still points at ${oldPath}`);
+    }
+  });
+
+  it("sets the space backdrop on signed-in pages and join when signed out", () => {
+    const doc = document as Document & {
+      body: { dataset: Record<string, string> };
+    };
+    const previousBody = doc.body;
+    const source = readFileSync(path.join(here, "render-app.ts"), "utf8");
+    doc.body = { dataset: {} };
+    try {
+      syncBackdrop(false, "overview");
+      assert.equal(doc.body.dataset.starholdBg, "join");
+      for (const page of ["overview", "buildings", "shipyard", "defenses", "research", "galaxy"] as const) {
+        syncBackdrop(true, page);
+        assert.equal(doc.body.dataset.starholdBg, "space", page);
+      }
+      assert.match(source, /syncBackdrop\(false, state\.activePage\)/);
+      assert.match(source, /syncBackdrop\(true, state\.activePage\)/);
+    } finally {
+      doc.body = previousBody;
+    }
   });
 
   it("prints the game-icons.net CC BY credit on the Credits page", () => {

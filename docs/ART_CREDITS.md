@@ -4,25 +4,23 @@ Every plate the game references is listed here. Files live under `apps/web/publi
 
 Licenses were read on the official pages on 2026-11-09 before download.
 
-## Kenney — ships, planets, sky (CC0)
+## Kenney — ships and planets (CC0)
 
 Pack pages:
 
 - Space Shooter Redux: https://kenney.nl/assets/space-shooter-redux
 - Space Shooter Extension: https://kenney.nl/assets/space-shooter-extension
 - Planets: https://kenney.nl/assets/planets
-- Skyboxes Space: https://kenney.nl/assets/skyboxes-space
 - CC0 deed: https://creativecommons.org/publicdomain/zero/1.0/
 
 The asset pages label the packs Creative Commons CC0. Each zip includes a License file naming CC0 and linking http://creativecommons.org/publicdomain/zero/1.0/. Kenney's support page (https://kenney.nl/support) says: "Yes, all game assets on the asset pages are public domain licensed (CC0). You’re free to use them, even in commercial projects." and "Attribution is not required, but if you choose to give credit you can do so by mentioning \"Kenney\". Do not use our logo, as it is reserved for official projects by our studio."
 
-Courtesy credit: ship, planet, and sky art from Kenney (https://kenney.nl) — CC0.
+Courtesy credit: ship and planet art from Kenney (https://kenney.nl) — CC0.
 
 - `/assets/ships/scout.webp` — source file `PNG/playerShip1_blue.png` — https://kenney.nl/assets/space-shooter-redux — author Kenney — license CC0 1.0 — Credit "Kenney" or "www.kenney.nl". Attribution is not required. Do not use the Kenney logo. Modified: Recolored to the Starhold steel and amber palette, outlined, and cropped to a square plate.
 - `/assets/ships/interceptor.webp` — source file `PNG/playerShip3_blue.png` — https://kenney.nl/assets/space-shooter-redux — author Kenney — license CC0 1.0 — Credit "Kenney" or "www.kenney.nl". Attribution is not required. Do not use the Kenney logo. Modified: Recolored to the Starhold steel and amber palette, outlined, and cropped to a square plate.
 - `/assets/ships/cruiser.webp` — source file `PNG/Enemies/enemyBlack1.png` — https://kenney.nl/assets/space-shooter-redux — author Kenney — license CC0 1.0 — Credit "Kenney" or "www.kenney.nl". Attribution is not required. Do not use the Kenney logo. Modified: Recolored to the Starhold steel and amber palette, outlined, and cropped to a square plate.
 - `/assets/ships/bomber.webp` — source file `PNG/Enemies/enemyBlack2.png` — https://kenney.nl/assets/space-shooter-redux — author Kenney — license CC0 1.0 — Credit "Kenney" or "www.kenney.nl". Attribution is not required. Do not use the Kenney logo. Modified: Recolored to the Starhold steel and amber palette, outlined, and cropped to a square plate.
-- `/assets/ships/probe.webp` — source file `PNG/ufoBlue.png` — https://kenney.nl/assets/space-shooter-redux — author Kenney — license CC0 1.0 — Credit "Kenney" or "www.kenney.nl". Attribution is not required. Do not use the Kenney logo. Modified: Recolored to the Starhold steel and amber palette, outlined, and cropped to a square plate.
 - `/assets/ships/keel-sovereign.webp` — source file `PNG/Enemies/enemyBlack3.png` — https://kenney.nl/assets/space-shooter-redux — author Kenney — license CC0 1.0 — Credit "Kenney" or "www.kenney.nl". Attribution is not required. Do not use the Kenney logo. Modified: Recolored to the Starhold steel and amber palette, outlined, and cropped to a square plate.
 - `/assets/ships/rake-corsair.webp` — source file `PNG/Enemies/enemyBlack4.png` — https://kenney.nl/assets/space-shooter-redux — author Kenney — license CC0 1.0 — Credit "Kenney" or "www.kenney.nl". Attribution is not required. Do not use the Kenney logo. Modified: Recolored to the Starhold steel and amber palette, outlined, and cropped to a square plate.
 - `/assets/ships/anvil-dread.webp` — source file `PNG/Enemies/enemyBlack5.png` — https://kenney.nl/assets/space-shooter-redux — author Kenney — license CC0 1.0 — Credit "Kenney" or "www.kenney.nl". Attribution is not required. Do not use the Kenney logo. Modified: Recolored to the Starhold steel and amber palette, outlined, and cropped to a square plate.
@@ -40,7 +38,6 @@ Courtesy credit: ship, planet, and sky art from Kenney (https://kenney.nl) — C
 - `/assets/planets/outpost.webp` — source file `Planets/planet03.png` — https://kenney.nl/assets/planets — author Kenney — license CC0 1.0 — Credit "Kenney" or "www.kenney.nl". Attribution is not required. Do not use the Kenney logo. Modified: Recolored to the Starhold steel and amber palette and cropped to a square disc.
 - `/assets/planets/moon.webp` — source file `Planets/planet06.png` — https://kenney.nl/assets/planets — author Kenney — license CC0 1.0 — Credit "Kenney" or "www.kenney.nl". Attribution is not required. Do not use the Kenney logo. Modified: Recolored to the Starhold steel and amber palette and cropped to a square disc.
 - `/assets/planets/mini.webp` — source file `Planets/planet09.png` — https://kenney.nl/assets/planets — author Kenney — license CC0 1.0 — Credit "Kenney" or "www.kenney.nl". Attribution is not required. Do not use the Kenney logo. Modified: Recolored to the Starhold steel and amber palette and cropped to a square disc.
-- `/assets/backgrounds/kenney-sky-galaxy.webp` — source file `Skyboxes/skybox-space-galaxy.png` — https://kenney.nl/assets/skyboxes-space — author Kenney — license CC0 1.0 — Credit "Kenney" or "www.kenney.nl". Attribution is not required. Do not use the Kenney logo. Modified: Cropped to a horizontal band and darkened for the galaxy backdrop.
 
 ## Wenrexa — buildings and turrets (CC0)
 
@@ -111,32 +108,34 @@ Image: Apollo 11 photograph AS11-44-6552, "View of Earth rising over Moon's hori
 
 ## Original Starhold plates still in use
 
-These files were drawn for this project. They are not from the packs above. Capital hulls, several late ships, shield-style defenses, Jump Gate, Chrono Lathe, Mantle Loom, Rig Foundry, the deuterium chip, and the empty-hangar mark stay on these plates. Officer portraits were not part of this pass. Galaxy slot discs stay on the existing `/planet-art/` catalog.
+These files were drawn for this project. They are not from the packs above. Painted plates use the Starhold steel and amber palette on a transparent square. The signed-in space backdrop is an original SVG starfield. Officer portraits were not part of this pass. Galaxy slot discs stay on the existing `/planet-art/` catalog.
 
-- `/assets/ships/line-drummer.svg` — Line Drummer — author Starhold — Original vector plate drawn for Starhold.
-- `/assets/ships/vein-anchor.svg` — Vein Anchor — author Starhold — Original vector plate drawn for Starhold.
-- `/assets/ships/grid-stake.svg` — Grid Stake — author Starhold — Original vector plate drawn for Starhold.
-- `/assets/ships/foundation-ark.svg` — Foundation Ark — author Starhold — Original vector plate drawn for Starhold.
-- `/assets/ships/frontier-beacon.svg` — Frontier Beacon — author Starhold — Original vector plate drawn for Starhold.
-- `/assets/ships/voidforge-titan.svg` — Voidforge Titan — author Starhold — Original vector plate drawn for Starhold.
-- `/assets/ships/world-eater.svg` — World Eater — author Starhold — Original vector plate drawn for Starhold.
-- `/assets/ships/swarm-drone.svg` — Swarm Drone — author Starhold — Original vector plate drawn for Starhold.
-- `/assets/ships/swarm-harvester.svg` — Swarm Harvester — author Starhold — Original vector plate drawn for Starhold.
-- `/assets/ships/swarm-mothership.svg` — Swarm Mothership — author Starhold — Original vector plate drawn for Starhold.
-- `/assets/buildings/jump-gate.svg` — Jump Gate — author Starhold — Original vector plate drawn for Starhold.
-- `/assets/buildings/chrono-lathe.svg` — Chrono Lathe — author Starhold — Original vector plate drawn for Starhold.
-- `/assets/buildings/mantle-loom.svg` — Mantle Loom — author Starhold — Original vector plate drawn for Starhold.
-- `/assets/buildings/rig-foundry.svg` — Rig Foundry — author Starhold — Original vector plate drawn for Starhold.
-- `/assets/buildings/rift-siphon.svg` — Rift Siphon — author Starhold — Original vector plate drawn for Starhold.
-- `/assets/buildings/echo-vault.svg` — Data Archive — author Starhold — Original vector plate drawn for Starhold.
-- `/assets/buildings/anomaly-forge.svg` — Anomaly Lab — author Starhold — Original vector plate drawn for Starhold.
-- `/assets/buildings/drift-beacon.svg` — Fleet Command Post — author Starhold — Original vector plate drawn for Starhold.
-- `/assets/buildings/salvage-yard.svg` — Salvage Yard — author Starhold — Original vector plate drawn for Starhold.
-- `/assets/defenses/shield-dome.svg` — Shield Dome — author Starhold — Original vector plate drawn for Starhold.
-- `/assets/defenses/ion-sheath.svg` — Ion Sheath — author Starhold — Original vector plate drawn for Starhold.
-- `/assets/defenses/halo-projector.svg` — Halo Projector — author Starhold — Original vector plate drawn for Starhold.
-- `/assets/defenses/crown-aegis.svg` — Crown Aegis — author Starhold — Original vector plate drawn for Starhold.
-- `/assets/defenses/void-ward.svg` — Void Ward — author Starhold — Original vector plate drawn for Starhold.
+- `/assets/ships/spy-satellite.webp` — Spy Satellite — author Starhold — Original Starhold art.
+- `/assets/ships/line-drummer.webp` — Escort Destroyer — author Starhold — Original Starhold art.
+- `/assets/ships/vein-anchor.webp` — Mining Platform — author Starhold — Original Starhold art.
+- `/assets/ships/grid-stake.webp` — Power Relay Platform — author Starhold — Original Starhold art.
+- `/assets/ships/foundation-ark.webp` — Outpost Carrier — author Starhold — Original Starhold art.
+- `/assets/ships/frontier-beacon.webp` — Forward Operating Beacon — author Starhold — Original Starhold art.
+- `/assets/ships/voidforge-titan.webp` — Dreadnought — author Starhold — Original Starhold art.
+- `/assets/ships/world-eater.webp` — World Eater — author Starhold — Original Starhold art.
+- `/assets/ships/swarm-drone.webp` — Swarm Drone — author Starhold — Original Starhold art.
+- `/assets/ships/swarm-harvester.webp` — Swarm Harvester — author Starhold — Original Starhold art.
+- `/assets/ships/swarm-mothership.webp` — Mothership — author Starhold — Original Starhold art.
+- `/assets/buildings/jump-gate.webp` — Moon Bridge — author Starhold — Original Starhold art.
+- `/assets/buildings/chrono-lathe.webp` — Nano Production — author Starhold — Original Starhold art.
+- `/assets/buildings/mantle-loom.webp` — Land Reclamation — author Starhold — Original Starhold art.
+- `/assets/buildings/rig-foundry.webp` — Manufacture Line — author Starhold — Original Starhold art.
+- `/assets/buildings/rift-siphon.webp` — Rift Siphon — author Starhold — Original Starhold art.
+- `/assets/buildings/echo-vault.webp` — Data Archive — author Starhold — Original Starhold art.
+- `/assets/buildings/anomaly-forge.webp` — Anomaly Lab — author Starhold — Original Starhold art.
+- `/assets/buildings/drift-beacon.webp` — Fleet Command Post — author Starhold — Original Starhold art.
+- `/assets/buildings/salvage-yard.webp` — Salvage Yard — author Starhold — Original Starhold art.
+- `/assets/defenses/shield-dome.webp` — Small Shield Generator — author Starhold — Original Starhold art.
+- `/assets/defenses/ion-sheath.webp` — Ion Cannon — author Starhold — Original Starhold art.
+- `/assets/defenses/halo-projector.webp` — Planetary Shield Projector — author Starhold — Original Starhold art.
+- `/assets/defenses/crown-aegis.webp` — Large Shield Generator — author Starhold — Original Starhold art.
+- `/assets/defenses/void-ward.webp` — Graviton Barrier — author Starhold — Original Starhold art.
+- `/assets/backgrounds/starhold-space.svg` — Space backdrop — author Starhold — Original Starhold art.
 - `/assets/resources/metal.svg` — Metal — author Starhold — Original vector plate drawn for Starhold.
 - `/assets/resources/crystal.svg` — Crystal — author Starhold — Original vector plate drawn for Starhold.
 - `/assets/resources/deuterium.svg` — Deuterium — author Starhold — Original vector plate drawn for Starhold.
@@ -145,10 +144,6 @@ These files were drawn for this project. They are not from the packs above. Capi
 
 ## Gaps left on the original plates
 
-- Capital and mothership drama: Voidforge Titan, World Eater, Swarm Mothership.
-- Late hulls without a distinct free silhouette: Line Drummer, Vein Anchor, Grid Stake, Foundation Ark, Frontier Beacon, Swarm Drone, Swarm Harvester.
-- Shield and dome defenses: Shield Dome, Ion Sheath, Halo Projector, Crown Aegis, Void Ward. The Wenrexa pack's turret count does not cover a full unique 18-defense ladder.
-- Starhold-specific buildings: Jump Gate, Chrono Lathe, Mantle Loom, Rig Foundry, Rift Siphon, Data Archive, Anomaly Lab, Fleet Command Post, and Salvage Yard each have their own plate.
 - Deuterium resource icon: no stock deuterium glyph was adopted. The chip stays the original SVG.
 - Officer portraits: unchanged.
 - Galaxy system slots: still the procedural `/planet-art/` discs, not the Kenney roster plates.

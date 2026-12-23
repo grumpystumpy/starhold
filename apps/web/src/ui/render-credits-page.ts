@@ -61,13 +61,13 @@ export function creditsPageHtml(): string {
       <p>Icons made by Delapouite. Available on https://game-icons.net</p>
       <p>Licensed under <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> (https://creativecommons.org/licenses/by/3.0/). Modified: recolored and the full-canvas background path removed for the Starhold UI.</p>
       <h3>Kenney</h3>
-      <p>Ship, planet, and sky art from Kenney (https://kenney.nl) — CC0. Attribution is not required. The Kenney logo is not used.</p>
+      <p>Ship and planet art from Kenney (https://kenney.nl) — CC0. Attribution is not required. The Kenney logo is not used.</p>
       <h3>Wenrexa</h3>
       <p>Building and turret sprites from Wenrexa — CC0. Attribution is not required. Downloaded from the OpenGameArt page that lists CC0. The itch.io page states Creative Commons Zero.</p>
       <h3>NASA</h3>
       <p>Space photograph courtesy NASA (https://images.nasa.gov/) — Apollo 11 image AS11-44-6552, used under the NASA Media Usage Guidelines (https://www.nasa.gov/nasa-brand-center/images-and-media/). NASA does not endorse Starhold. No NASA logo is used.</p>
       <h3>Still on original plates</h3>
-      <p>Capital hulls, the World Eater, swarm mothership art, shield-style defenses, Jump Gate, Chrono Lathe, Mantle Loom, Rig Foundry, the deuterium chip, and officer portraits stay on Starhold's own art or are unchanged. Galaxy slots keep the existing planet discs.</p>
+      <p>Late hulls, swarm ships, shield defenses, Starhold buildings, the signed-in space backdrop, the deuterium chip, and officer portraits stay on Starhold's own art or are unchanged. Galaxy slots keep the existing planet discs.</p>
       ${sections}
     </section>`;
 }
