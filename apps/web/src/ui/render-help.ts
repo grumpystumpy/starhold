@@ -1,3 +1,4 @@
+import { keyboardShortcutsHelpHtml } from "../keyboard-shortcut-map";
 import { session } from "../session";
 import { ACCOUNT_MENU_LABELS, ACCOUNT_MENU_PATHS } from "./nav";
 import { escapeAttr, escapeHtml } from "./render-escape";
@@ -21,6 +22,7 @@ export function helpPageHtml(): string {
       <h3>Saving your progress</h3>
       <p>As a guest, this commander stays in this browser. Save your progress signs you up and keeps this same commander.</p>
       <p>Signed in, log in again on this account to come back to the same worlds. Logging out does not delete them.</p>
+      ${keyboardShortcutsHelpHtml()}
     </section>`;
 }
 

@@ -163,6 +163,17 @@ button.event-recall {
   min-width: 12rem;
 }
 
+.galaxy-shortcut-hint {
+  display: none;
+  margin: 0 0 0.65rem;
+}
+
+@media (min-width: 640px) {
+  .galaxy-shortcut-hint {
+    display: block;
+  }
+}
+
 .galaxy-system-bar {
   display: flex;
   flex-direction: column;
