@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { MAP_SLOTS } from "./catalog.js";
 import type { Coordinates, UniverseState } from "./types.js";
 import { migrateOrResetUniverse } from "./world-migrate.js";
-import { createUniverse, joinUniverse, playerView } from "./world.js";
+import {
+  createUniverse,
+  joinUniverse,
+  playerView,
+  setHomePlacementRandomForTests,
+} from "./world.js";
 import {
   INVITE_MAX,
   INVITE_MINT_INTERVAL_MS,
@@ -17,6 +22,14 @@ import {
 
 const NOW = 1_700_000_000_000;
 const ZERO = () => 0;
+
+beforeEach(() => {
+  setHomePlacementRandomForTests(ZERO);
+});
+
+afterEach(() => {
+  setHomePlacementRandomForTests(null);
+});
 
 function universe() {
   return createUniverse("Invite", 1, 1, { lazySeed: true });

@@ -3,8 +3,10 @@ export {
   ensureUniverseShape,
   isLazyPirateRoster,
   joinUniverse,
+  nextCoords,
   noteLazyPirateRoster,
   planetAtCoords,
+  setHomePlacementRandomForTests,
 } from "./world-bootstrap.js";
 export { createInvite, resolveInviteCoords } from "./world-invite.js";
 export type { InviteMintResult } from "./world-invite.js";

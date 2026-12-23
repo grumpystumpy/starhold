@@ -45,6 +45,14 @@ export const RESOURCE_MERCHANT_FEE_PERCENT = 10;
 /** Daily commander-rank points kept on the highscore board. Older days drop. */
 export const HIGHSCORE_RANK_HISTORY_DAYS = 7;
 
+/**
+ * New commanders join the lowest galaxy whose colonized-planet count is
+ * still below this. Colonized = owned non-moon, non-mini planet.
+ */
+export const HOME_GALAXY_FILL_TARGET = 500;
+/** Rejection-sampling tries before a deterministic scan of the chosen galaxy. */
+export const HOME_PLACEMENT_RANDOM_TRIES = 32;
+
 export const SHIPS: Record<ShipId, ShipDef> = {
   scout: {
     id: "scout",

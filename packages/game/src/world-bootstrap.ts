@@ -1,15 +1,10 @@
 import {
-  HOME_SLOT_PREFERENCE,
-  MAP_GALAXIES,
-  MAP_SLOTS,
-  MAP_SYSTEMS,
   DEFENSE_ORDER,
   SHIP_ORDER,
   STARTING_RESOURCES,
   UNIVERSE_SCHEMA_VERSION,
 } from "./catalog.js";
 import {
-  coordsKey,
   emptyDefenses,
   emptyFleetShips,
   emptyResearch,
@@ -34,6 +29,9 @@ import {
 } from "./world-pirates.js";
 import { rollSeasons } from "./world-seasons.js";
 import { inviteSlotOpen } from "./world-invite.js";
+import { nextCoords } from "./world-home-placement.js";
+
+export { nextCoords, setHomePlacementRandomForTests } from "./world-home-placement.js";
 
 export function emptyBuildings(): PlanetState["buildings"] {
   return {
@@ -119,26 +117,6 @@ export function createUniverse(
     seedUniverseMinis(universe, now);
   }
   return universe;
-}
-
-export function nextCoords(universe: UniverseState): Coordinates {
-  const used = new Set(
-    Object.values(universe.planets)
-      .filter((p) => p.kind !== "moon")
-      .map((p) => coordsKey(p.coords)),
-  );
-  for (let galaxy = 1; galaxy <= MAP_GALAXIES; galaxy++) {
-    for (let system = 1; system <= MAP_SYSTEMS; system++) {
-      for (const slot of HOME_SLOT_PREFERENCE) {
-        if (slot < 1 || slot > MAP_SLOTS) continue;
-        const key = `${galaxy}:${system}:${slot}`;
-        if (!used.has(key)) {
-          return { galaxy, system, slot };
-        }
-      }
-    }
-  }
-  throw new Error("Universe planet slots are full.");
 }
 
 export {
@@ -321,6 +299,7 @@ export function joinUniverse(
   playerName: string,
   now = Date.now(),
   preferred?: Coordinates | null,
+  random?: () => number,
 ): { player: PlayerState; planet: PlanetState } {
   ensureUniverseShape(universe);
   const trimmed = playerName.trim().slice(0, 24);
@@ -342,7 +321,7 @@ export function joinUniverse(
   const planetId = `plnt_${now.toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
   const coords = inviteSlotOpen(universe, preferred)
     ? preferred
-    : nextCoords(universe);
+    : nextCoords(universe, random);
   const seed = universe.seed ?? universe.id;
   const fieldsCap = rollPlanetFields(
     coords.slot,
