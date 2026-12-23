@@ -25,6 +25,7 @@ import {
 } from "./social-client";
 import { battleReplayRound, combatBattleExtrasHtml } from "./render-fleets-panels";
 import { rivalsLedgerHtml } from "./render-events";
+import { expeditionSummaryHtml } from "./expedition-summary";
 
 export type OpenReportState = {
   kind: "combat" | "spy" | "expedition";
@@ -1434,7 +1435,8 @@ function reportIndexHtml(view: PlayerView, busy: boolean): string {
             .join("")}
         </tbody>
       </table></div>`;
-  return body;
+  const summary = reportCategory === "expeditions" ? expeditionSummaryHtml(view) : "";
+  return `${summary}${body}`;
 }
 
 export function messagesPageHtml(
