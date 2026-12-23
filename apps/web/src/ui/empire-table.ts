@@ -1,11 +1,27 @@
 import type { PlayerView } from "@starhold/game";
-import { BUILDINGS, DEFENSES, SHIPS } from "@starhold/game";
+import { BUILDINGS, DEFENSE_ORDER, DEFENSES, SHIPS } from "@starhold/game";
 import { compactExactHtml, fmt, fmtCoords, fmtEta, remainingSeconds } from "./format";
 import { colonyQueueClocks, queueProgressHtml, researchQueueClock, type QueueClock } from "./queue-progress";
 import { escapeAttr, escapeHtml } from "./render-escape";
-import { idleMarkerHtml, isBuildIdle } from "./idle-marker";
+import { idleMarkerHtml } from "./idle-marker";
+import { infoTooltip } from "./render-tooltips";
+import { hrefForPage } from "./router";
 
 type Body = PlayerView["ownedPlanets"][number];
+
+let expandedColonyId: string | null = null;
+
+export function empireExpandedColonyId(): string | null {
+  return expandedColonyId;
+}
+
+export function setEmpireExpandedColonyId(id: string | null): void {
+  expandedColonyId = id;
+}
+
+export function toggleEmpireColonyDetail(id: string): void {
+  expandedColonyId = expandedColonyId === id ? null : id;
+}
 
 function etaSpan(
   completesAt: number | undefined,
@@ -29,6 +45,28 @@ function storageCell(amount: number, cap: number): string {
   return `<span class="emp-storage${full}" title="${fmt(amount)} / ${fmt(cap)}">${pct}%${pct >= 100 ? " full" : ""}</span>`;
 }
 
+function defenseBreakdownHtml(body: Body): string {
+  const stock = body.defenseStock;
+  if (!stock) return `<p class="hint">No defense breakdown on this view.</p>`;
+  const rows = DEFENSE_ORDER.filter((id) => (stock[id] ?? 0) > 0).map((id) => {
+    const name = DEFENSES[id]?.name ?? id;
+    return `<li>${escapeHtml(name)} × ${fmt(stock[id] ?? 0)}</li>`;
+  });
+  if (rows.length < 1) return `<p class="hint">No defenses on this colony.</p>`;
+  return `<ul class="empire-defense-list">${rows.join("")}</ul>`;
+}
+
+function colonyDetailHtml(body: Body): string {
+  const open = expandedColonyId === body.id;
+  const defenses = body.defenseTotal != null ? fmt(body.defenseTotal) : "—";
+  const strength = body.defenseStrength != null ? fmt(body.defenseStrength) : "—";
+  const cargo = body.cargoShips != null ? fmt(body.cargoShips) : "—";
+  return `<details class="empire-colony-detail" data-empire-detail="${escapeAttr(body.id)}" data-testid="empire-detail-${escapeAttr(body.id)}"${open ? " open" : ""}>
+    <summary data-empire-detail-toggle="${escapeAttr(body.id)}" data-testid="empire-detail-toggle-${escapeAttr(body.id)}">Defenses ${defenses} · strength ${strength} · cargo ${cargo}</summary>
+    ${defenseBreakdownHtml(body)}
+  </details>`;
+}
+
 export function empireTableHtml(view: PlayerView, busy: boolean): string {
   const bodies = view.ownedPlanets ?? [];
   if (bodies.length < 2) return "";
@@ -40,6 +78,19 @@ export function empireTableHtml(view: PlayerView, busy: boolean): string {
   const researchLabel = research
     ? `Research ${BUILDINGS[research.researchId as keyof typeof BUILDINGS]?.name ?? research.researchId} → L${fmt(research.targetLevel)} ${researchEta}`
     : "";
+  const strengthTip = infoTooltip({
+    title: "Defense strength",
+    lines: [
+      "This score is the colony's own combat measure for its defenses.",
+      "Each gun adds its attack, half its shield, and 0.3 of its armor and hull.",
+      "Weapons, shielding, and armour research raise those parts by 8% per level, including commander level bonuses.",
+    ],
+    testId: "empire-defense-strength-tip",
+  });
+  const fleetHref = hrefForPage("fleet", {
+    playerId: view.player.id,
+    planetId: view.planet.id,
+  });
 
   const header = `
     <thead>
@@ -52,6 +103,9 @@ export function empireTableHtml(view: PlayerView, busy: boolean): string {
         <th>Energy</th>
         <th>Mines</th>
         <th>Ships</th>
+        <th>Defenses</th>
+        <th>Strength ${strengthTip.html}</th>
+        <th>Cargo</th>
         <th>Queues</th>
       </tr>
     </thead>`;
@@ -68,6 +122,9 @@ export function empireTableHtml(view: PlayerView, busy: boolean): string {
         ? `M${body.mines.metal} C${body.mines.crystal} D${body.mines.deuterium} S${body.mines.solar}`
         : "—";
       const ships = body.shipTotal != null ? fmt(body.shipTotal) : "—";
+      const defenses = body.defenseTotal != null ? fmt(body.defenseTotal) : "—";
+      const strength = body.defenseStrength != null ? fmt(body.defenseStrength) : "—";
+      const cargo = body.cargoShips != null ? fmt(body.cargoShips) : "—";
       const queues: string[] = [];
       if (body.buildQueueHead) {
         const name = BUILDINGS[body.buildQueueHead.buildingId]?.name ?? body.buildQueueHead.buildingId;
@@ -92,6 +149,7 @@ export function empireTableHtml(view: PlayerView, busy: boolean): string {
             <small>${fmtCoords(body.coords)}</small>
             ${idle}
           </button>
+          ${colonyDetailHtml(body)}
         </td>
         <td>${compactExactHtml(body.resources.metal)}<br>${metalFill}</td>
         <td>${compactExactHtml(body.resources.crystal)}<br>${cryFill}</td>
@@ -100,6 +158,9 @@ export function empireTableHtml(view: PlayerView, busy: boolean): string {
         <td>${energyPct}</td>
         <td>${mines}</td>
         <td>${ships}</td>
+        <td data-testid="empire-defense-${escapeAttr(body.id)}">${defenses}</td>
+        <td data-testid="empire-strength-${escapeAttr(body.id)}">${strength}</td>
+        <td data-testid="empire-cargo-${escapeAttr(body.id)}">${cargo}</td>
         <td>${queueHtml}</td>
       </tr>`;
     })
@@ -121,6 +182,7 @@ export function empireTableHtml(view: PlayerView, busy: boolean): string {
       <span><small>Deuterium</small><strong data-testid="empire-deuterium-total">${compactExactHtml(totals.deuterium)}</strong></span>
     </div>
     ${researchLabel ? `<p class="hint">${researchLabel}</p>` : ""}
+    <p class="hint"><a href="${escapeAttr(fleetHref)}" data-nav="fleet" data-testid="empire-open-logistics">Gather or spread resources</a> from the Fleet page.</p>
     <div class="empire-table-wrap">
       <table class="empire-table" data-testid="empire-table">
         ${header}

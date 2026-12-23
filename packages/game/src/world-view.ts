@@ -2,6 +2,7 @@ import { combatHallOfFame, combatHallOfShame } from "./combat-share.js";
 import { greatestWarsHall } from "./world-alliance-war.js";
 import {
   DEEP_SPACE_SLOT,
+  DEFENSE_ORDER,
   MAP_GALAXIES,
   MAP_SLOTS,
   HIGHSCORE_CATEGORY_CAP,
@@ -18,6 +19,8 @@ import {
   categoryPointTotals,
   classBonuses,
   allianceBonusesForPlayer,
+  defenseCombatPower,
+  effectiveCombatResearch,
   empireExpeditionCap,
   economySnapshot,
   empirePoints,
@@ -30,6 +33,7 @@ import {
   planetPoints,
   playerProgressView,
 } from "./formulas.js";
+import { CARGO_SHIP_IDS } from "./world-fleet-logistics.js";
 import {
   artForBody,
   createPlanetArtContext,
@@ -48,6 +52,7 @@ import type {
   HighscoreCategoryId,
   HighscoreEntry,
   HighscoreRankPoint,
+  DefenseId,
   PlanetArtFields,
   PlayerState,
   PlayerView,
@@ -778,7 +783,9 @@ export function playerView(
     planet: planetWithoutExpiredWreck(planet, now),
     ...(orbitalDebris ? { orbitalDebris } : {}),
     planetArt,
-    ownedPlanets: player.planetIds
+    ownedPlanets: (() => {
+      const combatResearch = effectiveCombatResearch(player);
+      return player.planetIds
       .map((id) => {
         const p = universe.planets[id];
         if (!p) return null;
@@ -799,6 +806,20 @@ export function playerView(
         };
         let shipTotal = 0;
         for (const n of Object.values(p.ships ?? {})) shipTotal += n ?? 0;
+        let cargoShips = 0;
+        for (const id of CARGO_SHIP_IDS) cargoShips += p.ships?.[id] ?? 0;
+        let defenseTotal = 0;
+        const defenseStock: Partial<Record<DefenseId, number>> = {};
+        for (const id of DEFENSE_ORDER) {
+          const n = p.defenses?.[id] ?? 0;
+          if (n > 0) {
+            defenseTotal += n;
+            defenseStock[id] = n;
+          }
+        }
+        const defenseStrength = Math.round(
+          defenseCombatPower(p.defenses ?? {}, combatResearch),
+        );
         return {
           id: p.id,
           name: p.name,
@@ -837,11 +858,15 @@ export function playerView(
           energyUsed: used,
           mines,
           shipTotal,
+          ...(defenseTotal > 0 ? { defenseTotal, defenseStock } : {}),
+          ...(defenseStrength > 0 ? { defenseStrength } : {}),
+          ...(cargoShips > 0 ? { cargoShips } : {}),
           ...(sensorArrayLevel > 0 ? { sensorArrayLevel } : {}),
           ...art,
         };
       })
-      .filter((x): x is NonNullable<typeof x> => x !== null),
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+    })(),
     economy: {
       ...economySnapshot(
       planet,

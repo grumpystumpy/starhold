@@ -214,9 +214,34 @@ export function resolveFleetArrival(
         delete universe.fleets[fleet.id];
         return;
       }
+      const delivered = {
+        metal: Math.max(0, Math.floor(fleet.cargo.metal ?? 0)),
+        crystal: Math.max(0, Math.floor(fleet.cargo.crystal ?? 0)),
+        deuterium: Math.max(0, Math.floor(fleet.cargo.deuterium ?? 0)),
+      };
       addCargoToPlanet(universe, target, fleet.cargo, now);
       fleet.cargo = emptyCargo();
       addShipsToPlanet(target, fleet.ships);
+      if (owner) {
+        const from = origin?.name ?? "another colony";
+        const coords = `${target.coords.galaxy}:${target.coords.system}:${target.coords.slot}`;
+        pushEventLog(owner, {
+          kind: "delivery",
+          createdAt: now,
+          title: `Delivery arrived at ${target.name} [${coords}]`,
+          body: `${formatEventCount(delivered.metal)} metal, ${formatEventCount(delivered.crystal)} crystal, ${formatEventCount(delivered.deuterium)} deuterium from ${from}`,
+          href: "#messages",
+          meta: {
+            planetId: target.id,
+            originPlanetId: fleet.originPlanetId,
+            fleetId: fleet.id,
+            metal: delivered.metal,
+            crystal: delivered.crystal,
+            deuterium: delivered.deuterium,
+          },
+        });
+        universe.players[owner.id] = owner;
+      }
       delete universe.fleets[fleet.id];
       return;
     } else if (fleet.mission === "deploy") {

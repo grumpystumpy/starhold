@@ -73,6 +73,7 @@ export {
   doScanSystem,
   GALAXY_SPY_PROBES,
 } from "./main-actions-fleet.js";
+export { doConfirmLogistics, doPreviewLogistics } from "./main-actions-logistics.js";
 export {
   doClaimAllRewards,
   doClaimDaily,

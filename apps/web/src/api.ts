@@ -9,6 +9,7 @@ import type {
   Coordinates,
   DefenseId,
   FleetShips,
+  LogisticsPlan,
   MissionType,
   OfficerId,
   PlayerView,
@@ -965,6 +966,36 @@ export async function launchMaxExpeditionsRequest(
     body: JSON.stringify({ playerId, ...opts }),
   });
   return parse<PlayerView>(res);
+}
+
+export async function fleetLogisticsRequest(
+  playerId: string,
+  opts: {
+    mode: "gather" | "spread";
+    preview?: boolean;
+    planKey?: string;
+    sourcePlanetIds?: string[];
+    destPlanetId?: string;
+    sourcePlanetId?: string;
+    destinations?: Array<{
+      planetId: string;
+      metal?: number;
+      crystal?: number;
+      deuterium?: number;
+    }>;
+    splitEvenly?: boolean;
+  },
+): Promise<
+  | { preview: true; plan: LogisticsPlan }
+  | { stale: true; error: string; plan: LogisticsPlan }
+  | (PlayerView & { logistics?: { launched: number; plan: LogisticsPlan } })
+> {
+  const res = await credFetch("/api/fleet/logistics", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ playerId, ...opts }),
+  });
+  return parse(res);
 }
 
 export async function scanSystemRequest(

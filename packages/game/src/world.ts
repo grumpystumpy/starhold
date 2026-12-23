@@ -235,6 +235,21 @@ export {
   launchMaxExpeditions,
 } from "./world-fleet-batch.js";
 export {
+  CARGO_SHIP_IDS,
+  cargoShipsOnPlanet,
+  launchFleetLogistics,
+  planFleetLogistics,
+} from "./world-fleet-logistics.js";
+export type {
+  LogisticsLaunchResult,
+  LogisticsLine,
+  LogisticsMode,
+  LogisticsPlan,
+  LogisticsPlanOpts,
+  LogisticsPlanResult,
+  LogisticsSpreadDest,
+} from "./world-fleet-logistics.js";
+export {
   empirePoints,
   galaxyViewFor,
   highscoresBoard,

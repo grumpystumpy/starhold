@@ -50,6 +50,7 @@ import {
 import { escapeAttr, escapeHtml } from "./render-escape";
 import { horizonBiome, RESEARCH_GROUPS } from "./item-catalog";
 import { empireTableHtml } from "./empire-table";
+import { logisticsPanelHtml } from "./logistics-panel";
 import { commanderNameButton } from "./commander-dossier";
 import {
   fleetComposer,
@@ -556,7 +557,8 @@ function fleetPage(
       ${hostileInboundHtml(view.hostileInbound ?? [], view.roster, view.now)}
       ${sensorContactsHtml(view.sensorContacts ?? [], view.roster, view.now)}
       <p class="hint" data-testid="fleet-messages-link">Reports and alerts (${fmt(mailCount)}) live in <a href="${escapeAttr(mailHref)}" data-nav="messages" data-testid="fleet-open-messages">Messages</a>.</p>
-    </section>`;
+    </section>
+    ${logisticsPanelHtml(view, busy)}`;
 }
 
 export type HighscoreTab =

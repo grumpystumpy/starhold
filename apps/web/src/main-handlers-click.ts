@@ -1,4 +1,10 @@
 import { setBossBannerExpanded } from "./ui/render-events";
+import { toggleEmpireColonyDetail } from "./ui/empire-table";
+import {
+  clearLogisticsPreview,
+  readLogisticsForm,
+  setLogisticsMode,
+} from "./ui/logistics-panel";
 import {
   fortressRelocateDeutCost,
   fortressRelocateLandingWindow,
@@ -105,6 +111,8 @@ import {
   doKickAllianceMember,
   doLaunchFleet,
   doLaunchMaxExpeditions,
+  doPreviewLogistics,
+  doConfirmLogistics,
   doLaunchQuickExpeditions,
   doRecallFleet,
   doLeaveAlliance,
@@ -1479,6 +1487,36 @@ export function bindClickHandlers(): void {
       if (closestActionEl(target, "[data-galaxy-scan-system]")) {
         ev.preventDefault();
         void doScanSystem();
+        return;
+      }
+
+      const empireDetail = closestActionEl(target, "[data-empire-detail-toggle]");
+      if (empireDetail) {
+        ev.preventDefault();
+        const id = empireDetail.getAttribute("data-empire-detail-toggle");
+        if (id) toggleEmpireColonyDetail(id);
+        schedulePaint();
+        return;
+      }
+
+      const logisticsMode = closestActionEl(target, "[data-logistics-mode]");
+      if (logisticsMode) {
+        ev.preventDefault();
+        const mode = logisticsMode.getAttribute("data-logistics-mode");
+        if (mode === "gather" || mode === "spread") setLogisticsMode(mode);
+        schedulePaint();
+        return;
+      }
+
+      if (closestActionEl(target, "[data-logistics-preview]")) {
+        ev.preventDefault();
+        void doPreviewLogistics();
+        return;
+      }
+
+      if (closestActionEl(target, "[data-logistics-confirm]")) {
+        ev.preventDefault();
+        void doConfirmLogistics();
         return;
       }
 
@@ -3195,6 +3233,13 @@ export function bindClickHandlers(): void {
       session.passwordDraft = el.value;
     }
     if (
+      el instanceof HTMLElement &&
+      el.closest("[data-testid='logistics-panel']")
+    ) {
+      readLogisticsForm(root);
+      clearLogisticsPreview();
+    }
+    if (
       el instanceof HTMLInputElement &&
       (el.id === "fortress-aim-galaxy" || el.id === "fortress-aim-system")
     ) {
@@ -3219,5 +3264,11 @@ export function bindClickHandlers(): void {
 
   root.addEventListener("change", (ev) => {
     onResearchPayFromChange(ev.target);
+    const el = ev.target;
+    if (el instanceof HTMLElement && el.closest("[data-testid='logistics-panel']")) {
+      readLogisticsForm(root);
+      clearLogisticsPreview();
+      schedulePaint();
+    }
   });
 }

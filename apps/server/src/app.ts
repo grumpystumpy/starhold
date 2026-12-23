@@ -81,7 +81,9 @@ import {
   resolveInviteCoords,
   kickFromAlliance,
   launchFleet,
+  launchFleetLogistics,
   launchMaxExpeditions,
+  planFleetLogistics,
   recallFleet,
   leaveAlliance,
   markEventsRead,
@@ -1045,6 +1047,74 @@ export function createApp(): Hono {
       if (!result.ok) return c.json({ error: result.error }, 400);
       return c.json(playerView(universe, body.playerId!));
     }, { playerIds: [body.playerId], galaxy: body.galaxy, system: body.system });
+  });
+
+  app.post("/api/fleet/logistics", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      playerId?: string;
+      mode?: "gather" | "spread";
+      preview?: boolean;
+      planKey?: string;
+      sourcePlanetIds?: unknown;
+      destPlanetId?: string;
+      sourcePlanetId?: string;
+      destinations?: unknown;
+      splitEvenly?: boolean;
+    };
+    if (!body.playerId || (body.mode !== "gather" && body.mode !== "spread")) {
+      return c.json({ error: "playerId and mode required." }, 400);
+    }
+    if (
+      body.sourcePlanetIds !== undefined &&
+      (!Array.isArray(body.sourcePlanetIds) ||
+        body.sourcePlanetIds.some((id) => typeof id !== "string"))
+    ) {
+      return c.json({ error: "sourcePlanetIds must be an array of planet ids." }, 400);
+    }
+    if (
+      body.destinations !== undefined &&
+      (!Array.isArray(body.destinations) ||
+        body.destinations.some(
+          (row) => !row || typeof row !== "object" || typeof (row as { planetId?: unknown }).planetId !== "string",
+        ))
+    ) {
+      return c.json({ error: "destinations must be an array of colony amounts." }, 400);
+    }
+    const opts = {
+      playerId: body.playerId,
+      mode: body.mode,
+      sourcePlanetIds: body.sourcePlanetIds as string[] | undefined,
+      destPlanetId: body.destPlanetId,
+      sourcePlanetId: body.sourcePlanetId,
+      destinations: body.destinations as
+        | Array<{ planetId: string; metal?: number; crystal?: number; deuterium?: number }>
+        | undefined,
+      splitEvenly: body.splitEvenly,
+    };
+    const work = { playerIds: [body.playerId] };
+    if (body.preview) {
+      return withUniverseRead((universe) => {
+        const planned = planFleetLogistics(universe, opts);
+        if (!planned.ok) return c.json({ error: planned.error }, 400);
+        return c.json({ preview: true, plan: planned.plan });
+      }, work);
+    }
+    return withUniverse((universe) => {
+      const result = launchFleetLogistics(universe, {
+        ...opts,
+        planKey: body.planKey,
+      });
+      if (!result.ok) {
+        if (result.stale && result.plan) {
+          return c.json({ stale: true, error: result.error, plan: result.plan });
+        }
+        return c.json({ error: result.error, plan: result.plan }, 400);
+      }
+      return c.json({
+        ...playerView(universe, body.playerId!),
+        logistics: { launched: result.launched, plan: result.plan },
+      });
+    }, work);
   });
 
   app.post("/api/scan-system", async (c) => {

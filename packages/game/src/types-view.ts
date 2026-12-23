@@ -839,7 +839,8 @@ export type EventLogKind =
   | "fleetReturn"
   | "raidAlert"
   | "miniNearby"
-  | "warEnded";
+  | "warEnded"
+  | "delivery";
 
 export interface EventLogEntry {
   id: string;
@@ -1765,6 +1766,21 @@ export interface PlayerView {
       mines?: { metal: number; crystal: number; deuterium: number; solar: number };
       /** Total docked ships. */
       shipTotal?: number;
+      /** Docked defense units. Omitted at 0 so a quiet poll stays small. */
+      defenseTotal?: number;
+      /**
+       * Colony defense strength from `defenseCombatPower` and the commander's
+       * effective combat research. Omitted at 0.
+       */
+      defenseStrength?: number;
+      /** Docked cargo hulls (`hauler`, `fastCargo`, `bulkCargo`). Omitted at 0. */
+      cargoShips?: number;
+      /**
+       * Per-type defense counts, zeros omitted. Present only when the colony
+       * has at least one defense, so the empire table can expand a breakdown
+       * without a second request.
+       */
+      defenseStock?: Partial<Record<DefenseId, number>>;
     }
   >;
   economy: EconomySnapshot;

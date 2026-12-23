@@ -6,6 +6,7 @@ import { describe, it } from "node:test";
 import type { PlayerView } from "@starhold/game";
 import { OVERLOAD_MESSAGE } from "./api";
 import { QUICK_EXPEDITION_SHIP_TYPES_KEY } from "./quick-expedition-ships";
+import { setLogisticsPreview } from "./ui/logistics-panel";
 
 const sourceDir = fileURLToPath(new URL(".", import.meta.url));
 
@@ -70,6 +71,9 @@ function argsFor(name: string): unknown[] {
   if (name === "doRenamePlanet") return ["New Home"];
   if (name === "doClaimGoal" || name === "doChooseClass" || name === "doChangeClass" || name === "doActivateOfficer" || name === "doRaiseOfficer" || name === "doUnlockSkill" || name === "doUpgrade" || name === "doBuild" || name === "doBuildDefense" || name === "doResearch" || name === "doCancelQueue") return ["test", 1];
   if (name === "doReorderQueue") return ["building", "q1", "down"];
+  if (name === "doConfirmLogistics") {
+    return [];
+  }
   return ["test", "test", 1];
 }
 
@@ -130,6 +134,14 @@ describe("settleMutation coverage for exported POST actions", () => {
           session.busy = false;
           session.error = null;
           session.notice = null;
+          if (name === "doConfirmLogistics") {
+            setLogisticsPreview({
+              mode: "gather",
+              planKey: "coverage",
+              lines: [],
+              totals: { flights: 1, skipped: 0, ships: 1, metal: 1, crystal: 0, deuterium: 0, fuel: 1 },
+            });
+          }
           globalThis.fetch = async (input, init) => {
             const method = init?.method ?? "GET";
             if (method === "GET") {
