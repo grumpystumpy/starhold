@@ -27,7 +27,7 @@ async function waitHealthy(ms = 60_000) {
   throw new Error("API health timeout");
 }
 
-async function signupAndJoin(browser, stamp, label) {
+async function signupAndJoin(browser, stamp, label, invite = "") {
   const context = await browser.newContext();
   const page = await armWhatsNewDismiss(await context.newPage());
   const errors = [];
@@ -38,7 +38,10 @@ async function signupAndJoin(browser, stamp, label) {
   const email = `gate_req_${label}_${stamp}@example.com`;
   const password = `GateTest1!${stamp}`;
   const commander = `${label}${stamp.slice(-4)}`;
-  await page.goto(WEB, { waitUntil: "networkidle" });
+  const start = invite
+    ? `${WEB}/?invite=${encodeURIComponent(invite)}`
+    : WEB;
+  await page.goto(start, { waitUntil: "networkidle" });
   await page.getByTestId("auth-email").fill(email);
   await page.getByTestId("auth-password").fill(password);
   await Promise.all([
@@ -61,8 +64,16 @@ async function runRequestScenario(browser, logs) {
   const tag = `R${stamp.slice(-3)}`.toUpperCase().slice(0, 4);
   const chatBody = `Hold ${stamp}`;
   const leader = await signupAndJoin(browser, stamp, "ReqA");
-  const recruit = await signupAndJoin(browser, stamp, "ReqB");
-  const target = await signupAndJoin(browser, stamp, "ReqC");
+  const invite = await leader.page.evaluate(async () => {
+    const minted = await fetch("/api/invite", { method: "POST", credentials: "include" });
+    const body = await minted.json();
+    if (!minted.ok || !body.code) {
+      throw new Error(`alliance invite: ${JSON.stringify(body)}`);
+    }
+    return body.code;
+  });
+  const recruit = await signupAndJoin(browser, stamp, "ReqB", invite);
+  const target = await signupAndJoin(browser, stamp, "ReqC", invite);
   try {
     await leader.page.getByTestId("nav-alliances").click();
     await leader.page.getByTestId("alliance-create-form").waitFor({ timeout: 10_000 });

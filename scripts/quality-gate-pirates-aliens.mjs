@@ -259,37 +259,22 @@ async function runViewport(browser, vp, email, password, commander) {
   );
 
   const targetLabel = `${pirateHit.coords.galaxy}:${pirateHit.coords.system}`;
+  // Home systems are random now, and galaxy-next does not walk backward.
+  // Jump straight to the pirate system instead of stepping from home.
   let foundPirate =
-    pirateInHome &&
-    (await loginPage.locator('[data-testid="galaxy-pirate"]').count()) > 0;
-  for (let i = 0; i < 450 && pirateInHome && !foundPirate; i++) {
-    const before =
-      (await loginPage.textContent('[data-testid="galaxy-label"]')) ?? "";
-    if (before.startsWith(targetLabel)) {
-      foundPirate =
-        (await loginPage.locator('[data-testid="galaxy-pirate"]').count()) > 0;
-      break;
-    }
-    await loginPage.click('[data-testid="galaxy-next"]');
-    await loginPage.waitForFunction(
-      (prev) =>
-        (document.querySelector('[data-testid="galaxy-label"]')?.textContent ??
-          "") !== prev,
-      before,
-      { timeout: 8_000 },
+    (await loginPage.locator('[data-testid="galaxy-pirate"]').count()) > 0 &&
+    ((await loginPage.textContent('[data-testid="galaxy-label"]')) ?? "").startsWith(
+      targetLabel,
     );
-    foundPirate =
-      (await loginPage.locator('[data-testid="galaxy-pirate"]').count()) > 0;
-  }
-  if (!pirateInHome) {
+  if (!foundPirate) {
     const jump = loginPage.locator('[data-testid="galaxy-jump"]');
-    await jump.fill(`${pirateHit.coords.galaxy}:${pirateHit.coords.system}`);
+    await jump.fill(targetLabel);
     await jump.press("Enter");
     await loginPage.waitForFunction(
       (target) =>
         (document.querySelector('[data-testid="galaxy-label"]')?.textContent ??
           "").startsWith(target),
-      `${pirateHit.coords.galaxy}:${pirateHit.coords.system}`,
+      targetLabel,
       { timeout: 10_000 },
     );
     foundPirate =

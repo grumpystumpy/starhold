@@ -109,8 +109,11 @@ async function submitChat(page, body) {
   throw new Error("chat post failed");
 }
 
-async function signupAndJoin(page, email, password, commander) {
-  await page.goto(WEB, { waitUntil: "networkidle" });
+async function signupAndJoin(page, email, password, commander, invite = "") {
+  const start = invite
+    ? `${WEB}/?invite=${encodeURIComponent(invite)}`
+    : WEB;
+  await page.goto(start, { waitUntil: "networkidle" });
   await page.getByTestId("auth-email").fill(email);
   await page.getByTestId("auth-password").fill(password);
   await Promise.all([
@@ -200,11 +203,20 @@ async function main() {
   const contextB = await browser.newContext();
   const pageB = await armWhatsNewDismiss(await contextB.newPage());
   const commanderB = `Cb${stamp.slice(-4)}`;
+  const invite = await pageA.evaluate(async () => {
+    const minted = await fetch("/api/invite", { method: "POST", credentials: "include" });
+    const body = await minted.json();
+    if (!minted.ok || !body.code) {
+      throw new Error(`intel invite: ${JSON.stringify(body)}`);
+    }
+    return body.code;
+  });
   await signupAndJoin(
     pageB,
     `gate_chat_b_${stamp}@example.com`,
     `GateTest1!${stamp}b`,
     commanderB,
+    invite,
   );
   await pageB.getByTestId("nav-alliances").click();
   const joinBtn = pageB
@@ -298,12 +310,22 @@ async function main() {
 
   await pageA.getByTestId("nav-galaxy").click();
   await pageA.getByTestId("galaxy-slot-1").waitFor({ timeout: 10_000 });
-  await pageA.evaluate(async (note) => {
+  const home = await pageA.evaluate(() => {
+    const galaxy = window.starhold.getState().galaxy;
+    const own = document.querySelector(".galaxy-slot-own");
+    const slot = Number((own?.getAttribute("data-testid") ?? "").replace("galaxy-slot-", ""));
+    return { galaxy: galaxy?.galaxy, system: galaxy?.system, slot };
+  });
+  if (!home?.galaxy || !home?.system || !home?.slot) {
+    throw new Error(`missing home coords for marker: ${JSON.stringify(home)}`);
+  }
+  await pageA.evaluate(async ({ coords, note }) => {
     if (window.starhold?.upsertMarker) {
-      await window.starhold.upsertMarker({ galaxy: 1, system: 1, slot: 1 }, note);
+      await window.starhold.upsertMarker(coords, note);
     }
-  }, markerNote);
-  const pin = pageA.getByTestId("galaxy-marker-1");
+  }, { coords: home, note: markerNote });
+  const markerSel = `[data-testid="galaxy-marker-${home.slot}"]`;
+  const pin = pageA.locator(markerSel);
   await pin.waitFor({ timeout: 10_000 });
   const tip = await pin.getAttribute("title");
   if (!tip || !tip.includes(markerNote) || !tip.includes(commanderA)) {
@@ -313,14 +335,14 @@ async function main() {
 
   await pageB.getByTestId("nav-galaxy").click();
   // Quiet commanders poll every 90s, and shared markers ride that poll.
-  await pageB.getByTestId("galaxy-marker-1").waitFor({ timeout: 120_000 });
+  await pageB.locator(markerSel).waitFor({ timeout: 120_000 });
   logs.push("marker_visible_ally");
 
   await pageA.reload({ waitUntil: "networkidle" });
   await pageA.getByTestId("nav-alliances").click();
   await pageA.getByText(chatBody).waitFor({ timeout: 20_000 });
   await pageA.getByTestId("nav-galaxy").click();
-  await pageA.getByTestId("galaxy-marker-1").waitFor({ timeout: 15_000 });
+  await pageA.locator(markerSel).waitFor({ timeout: 15_000 });
   logs.push("persist_reload");
 
   const playerAId = await pageA.evaluate(() => window.starhold.getState().playerId);
