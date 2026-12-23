@@ -26,7 +26,7 @@ export function classifyRequest(rawUrl, origin) {
   }
   if (url.origin !== origin) return "bypass";
   const path = url.pathname;
-  if (path === "/api" || path.startsWith("/api/")) return "bypass";
+  if (path === "/api" || path.startsWith("/api/") || path === "/mcp") return "bypass";
   if (path === "/" || path === "/index.html" || path === "/manifest.webmanifest") {
     return "network-first";
   }

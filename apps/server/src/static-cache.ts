@@ -6,7 +6,7 @@
  */
 export function staticCacheControl(pathname: string): string | null {
   const path = pathname.split("?")[0] ?? pathname;
-  if (path.startsWith("/api")) return "private, no-store";
+  if (path.startsWith("/api") || path === "/mcp") return "private, no-store";
   if (/^\/assets\/[^/]+\.(js|css)$/.test(path)) {
     return "public, max-age=31536000, immutable";
   }

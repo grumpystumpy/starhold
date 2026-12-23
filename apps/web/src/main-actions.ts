@@ -30,6 +30,8 @@ export {
   resumeParkedGuest,
   doClaimAnonymous,
   loadSecurity,
+  doCreateAgentKey,
+  doRevokeAgentKey,
   doChangePassword,
   doRevokeOtherSessions,
   doGenerateRecoveryCodes,

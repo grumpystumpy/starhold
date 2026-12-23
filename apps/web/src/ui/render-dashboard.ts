@@ -35,6 +35,9 @@ export function mainColumnHtml(
         session.recoveryCodes,
         busy,
         isVacationMode(view.player),
+        undefined,
+        session.agentKeys,
+        session.newAgentKey,
       );
     case "credits":
       return creditsColumnHtml();

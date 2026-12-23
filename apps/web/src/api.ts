@@ -479,6 +479,38 @@ export async function fetchSecurity(): Promise<SecurityStatus> {
   return parse<SecurityStatus>(res);
 }
 
+export interface AgentKeyRow {
+  id: string;
+  prefix: string;
+  label: string;
+  createdAt: number;
+  lastUsedAt: number | null;
+  revokedAt: number | null;
+}
+
+export async function fetchAgentKeys(): Promise<{ keys: AgentKeyRow[]; cap: number }> {
+  const res = await credFetch("/api/account/agent-keys");
+  return parse<{ keys: AgentKeyRow[]; cap: number }>(res);
+}
+
+export async function createAgentKey(label: string): Promise<{ key: string; record: AgentKeyRow }> {
+  const res = await credFetch("/api/account/agent-keys", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ label }),
+  });
+  return parse<{ key: string; record: AgentKeyRow }>(res);
+}
+
+export async function revokeAgentKey(id: string): Promise<{ ok: true }> {
+  const res = await credFetch("/api/account/agent-keys/revoke", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id }),
+  });
+  return parse<{ ok: true }>(res);
+}
+
 export async function changeAccountPassword(
   current: string,
   next: string,

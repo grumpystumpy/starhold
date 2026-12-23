@@ -775,3 +775,16 @@ The left nav and the phone More sheet add one shortcut beside Fleet, Research, a
 The galaxy list is `galaxy-system-table` (`data-testid="galaxy-slots"`). Each row keeps its planet thumbnail, commander, alliance tag, moon, debris, and activity marks, plus icon buttons for Spy, Message, and Attack on a foreign colony and Recycle where the slot has metal or crystal debris (`galaxy-quick-spy-<slot>`, `galaxy-quick-message-<slot>`, `galaxy-quick-attack-<slot>`, `galaxy-quick-recycle-<slot>`). Those icons call the same galaxy actions as the action sheet. Slot 16 is `data-testid="galaxy-slot-16"` directly under the fifteen slots, with the existing deep-space line (`galaxy-deep-space`) and Launch expedition (`galaxy-launch-expedition`), which prefills the expedition preset and does not launch by itself. `galaxy-flight-summary` shows used fleet slots, expedition slots, Spy Satellites, Recovery Vessels, and the colonized count from the loaded view. Nothing new is stored or polled.
 
 Messages keeps Inbox, Mail, Rivals, Friends, and the All / Combat / Spy / Alerts filters, including delete and the report window. The inbox adds category tabs Espionage, Combat, Expeditions, Transport/Other, and All (`report-tab-<id>`) with an unread badge when that category has unread rows (`report-tab-unread-<id>`). `messages-report-table` sorts by Commander / Target, Age / Time, Resources / Loot, and Coordinates (`report-sort-target`, `report-sort-age`, `report-sort-loot`, `report-sort-coords`). Quick actions open the existing report, and espionage rows reuse Attack and Message. The inbox detail list under the table still holds share cards, compare, and replay. This is client state only.
+
+## Agent connector
+
+A signed-in commander creates, lists, and revokes agent API keys on Security (`/security`, `data-testid="agent-keys"`). Plaintext (`shk_…`) is shown once. D1 stores only a hash in `agent_keys` (`migrations/0005_agent_keys.sql`). A key acts only as that commander. It cannot change password, email, payments, or delete the account. Cookie session routes stay cookie-only.
+
+| Route | Who |
+| --- | --- |
+| `GET /api/account/agent-keys` | session cookie |
+| `POST /api/account/agent-keys` `{ label }` | session cookie; returns plaintext once |
+| `POST /api/account/agent-keys/revoke` `{ id }` | session cookie |
+| `POST /mcp` | `Authorization: Bearer <agent key>` |
+
+`/mcp` is Streamable HTTP JSON-RPC (`initialize`, `tools/list`, `tools/call`) with tools `get_state`, `get_options`, `act`, and `get_reports`. `get_state` accepts `since` (the last `etag`) and returns `{ unchanged: true }` when nothing in the compact snapshot moved. `act` batches up to 10 actions and calls the same `queueBuildingUpgrade`, `queueResearch`, `queueShipBuild`, `queueDefenseBuild`, `launchFleet`, and `cancelQueueItem` functions as the web routes. Each key is limited to 30 calls per minute. Every tool call is written to `agent_action_log`. The Worker runs first for `/mcp` (`wrangler.toml`). Files: `apps/server/src/agent-keys.ts`, `agent-tools.ts`, `agent-mcp.ts`, `agent-routes.ts`. Setup: `docs/AGENT_CONNECTOR.md`. Older saves are unchanged.

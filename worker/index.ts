@@ -101,7 +101,7 @@ const worker = {
     ctx?: { waitUntil(promise: Promise<unknown>): void },
   ): Promise<Response> {
     const url = new URL(request.url);
-    if (!url.pathname.startsWith("/api")) {
+    if (!url.pathname.startsWith("/api") && url.pathname !== "/mcp") {
       const asset = await env.ASSETS.fetch(request);
       return withStaticCache(asset, url.pathname);
     }

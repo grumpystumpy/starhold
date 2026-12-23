@@ -146,6 +146,7 @@ import { mountPushRoutes } from "./push-routes.js";
 import { mountAuthRoutes } from "./auth-routes.js";
 import { mountOAuthRoutes } from "./oauth-routes.js";
 import { mountCpuRoutes } from "./cpu-routes.js";
+import { mountAgentRoutes } from "./agent-routes.js";
 import { readCpuMs, reportServerError, currentScope } from "./request-context.js";
 import { ifNoneMatchHits, respondWithPlayerView } from "./state-response.js";
 import { staticCacheControl } from "./static-cache.js";
@@ -227,7 +228,7 @@ async function simpleCors(c: Context, next: Next): Promise<Response | void> {
       );
       res.headers.set(
         "Access-Control-Allow-Headers",
-        "Content-Type, Cookie, If-None-Match, X-Starhold-Have-Catalogs",
+        "Content-Type, Cookie, Authorization, If-None-Match, X-Starhold-Have-Catalogs, MCP-Protocol-Version, Mcp-Session-Id",
       );
       res.headers.set("Access-Control-Allow-Credentials", "true");
       res.headers.set("Vary", "Origin");
@@ -291,7 +292,7 @@ export function createApp(): Hono {
   app.use("*", simpleCors);
   app.use("*", async (c, next) => {
     await next();
-    if (!c.req.path.startsWith("/api")) return;
+    if (!c.req.path.startsWith("/api") && c.req.path !== "/mcp") return;
     const lobbyCache =
       c.req.path === "/api/lobby" && c.res.status === 200
         ? "public, max-age=60"
@@ -310,6 +311,7 @@ export function createApp(): Hono {
   mountAuthRoutes(app);
   mountOAuthRoutes(app);
   mountCpuRoutes(app);
+  mountAgentRoutes(app);
 
   app.notFound((c) =>
     c.json({ error: "Not found", path: c.req.path }, 404),
