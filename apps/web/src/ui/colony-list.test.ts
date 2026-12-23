@@ -1,5 +1,6 @@
 import "../test-dom";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { createUniverse, joinUniverse, playerView } from "@starhold/game";
 import {
@@ -101,6 +102,13 @@ describe("colony search and sort", () => {
     const html = shellHtml(playerView(universe, player.id, now), { error: null, notice: null, busy: false }, "overview", "");
     assert.doesNotMatch(html, /data-testid="colony-search-rail"/);
     assert.doesNotMatch(html, /data-testid="colony-phone-list"/);
+  });
+
+  it("keeps a hidden colony row from displaying", () => {
+    const css = readFileSync(new URL("./styles.css", import.meta.url), "utf8");
+    assert.match(css, /\.planet-list > li\[hidden\]/);
+    assert.match(css, /\.colony-phone-list > li\[hidden\]/);
+    assert.match(css, /li\[hidden\][\s\S]*display:\s*none/);
   });
 });
 

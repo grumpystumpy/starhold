@@ -880,3 +880,8 @@ button.commander-name {
     min-height: 44px;
   }
 }
+
+.planet-list > li[hidden],
+.colony-phone-list > li[hidden] {
+  display: none;
+}
