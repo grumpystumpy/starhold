@@ -35,7 +35,7 @@ import {
   type GalaxyFavorite,
 } from "../galaxy-favorites";
 import { galaxyFlightLayerHtml } from "../fleet-flight";
-import { galaxyShortcutHintHtml } from "../keyboard-shortcuts";
+import { galaxyShortcutHintHtml } from "../keyboard-shortcut-map";
 import {
   nearbySystemNumbers,
   orbitPoint,

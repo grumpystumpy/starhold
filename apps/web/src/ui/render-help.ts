@@ -1,4 +1,4 @@
-import { keyboardShortcutsHelpHtml } from "../keyboard-shortcuts";
+import { keyboardShortcutsHelpHtml } from "../keyboard-shortcut-map";
 import { session } from "../session";
 import { ACCOUNT_MENU_LABELS, ACCOUNT_MENU_PATHS } from "./nav";
 import { escapeAttr, escapeHtml } from "./render-escape";

@@ -4,10 +4,12 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
-  PAGE_LETTER_SHORTCUTS,
   galaxyShortcutHintHtml,
-  isShortcutEditableTarget,
   keyboardShortcutsHelpHtml,
+  PAGE_LETTER_SHORTCUTS,
+} from "./keyboard-shortcut-map";
+import {
+  isShortcutEditableTarget,
   resolveKeyboardShortcut,
   type ShortcutResolveInput,
 } from "./keyboard-shortcuts";
