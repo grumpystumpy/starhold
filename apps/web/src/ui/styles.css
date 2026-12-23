@@ -733,3 +733,44 @@ button.commander-name {
     align-items: flex-start;
   }
 }
+
+.expedition-summary {
+  max-width: 100%;
+  min-width: 0;
+  margin: 0.35rem 0 0.75rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.expedition-summary-title {
+  margin: 0 0 0.35rem;
+  font-size: 0.82rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.expedition-summary .meta,
+.expedition-summary .hint {
+  margin: 0.35rem 0 0.2rem;
+}
+
+.expedition-summary-list,
+.expedition-summary-kinds {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.7rem;
+  max-width: 100%;
+}
+
+.expedition-summary-list li,
+.expedition-summary-kinds li {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}

@@ -787,6 +787,8 @@ The galaxy list is `galaxy-system-table` (`data-testid="galaxy-slots"`). Each ro
 
 Messages keeps Inbox, Mail, Rivals, Friends, and the All / Combat / Spy / Alerts filters, including delete and the report window. The inbox adds category tabs Espionage, Combat, Expeditions, Transport/Other, and All (`report-tab-<id>`) with an unread badge when that category has unread rows (`report-tab-unread-<id>`). `messages-report-table` sorts by Commander / Target, Age / Time, Resources / Loot, and Coordinates (`report-sort-target`, `report-sort-age`, `report-sort-loot`, `report-sort-coords`). Quick actions open the existing report, and espionage rows reuse Attack and Message. The inbox detail list under the table still holds share cards, compare, and replay. This is client state only.
 
+The Expeditions category shows `data-testid="expedition-summary"` (`expeditionSummaryHtml` in `apps/web/src/ui/expedition-summary.ts`). Lifetime expeditions run and logbook totals come from `player.expeditionLogbook`. Finds by kind (kinds with a count above zero) and cargo totals (metal, crystal, deuterium, ships by type, Starshards) come from `view.expeditionReports`, labeled with how many reports that breakdown covers. An empty logbook shows a short line instead of zeros. No new poll fields.
+
 ## Agent connector
 
 A signed-in commander creates, lists, and revokes agent API keys on Security (`/security`, `data-testid="agent-keys"`). Plaintext (`shk_…`) is shown once. D1 stores only a hash in `agent_keys` (`migrations/0005_agent_keys.sql`). A key acts only as that commander. It cannot change password, email, payments, or delete the account. Cookie session routes stay cookie-only.
