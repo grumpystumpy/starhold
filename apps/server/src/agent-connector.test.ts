@@ -547,7 +547,12 @@ describe("agent connector", () => {
         })
       ).json(),
     ) as {
-      planets: Array<{ id: string; b: Record<string, number>; sh: Record<string, number> }>;
+      planets: Array<{
+        id: string;
+        b: Record<string, number>;
+        sh: Record<string, number>;
+        pr: { m: number; c: number; d: number };
+      }>;
       research: { lv: Record<string, number> };
       highscores: { points: number; rank: number | null };
       galaxy: { slots: unknown[] };
@@ -556,6 +561,27 @@ describe("agent connector", () => {
     assert.equal(typeof detail.highscores.points, "number");
     assert.ok(Array.isArray(detail.galaxy.slots));
     assert.equal(typeof detail.research.lv.energyTech, "number");
+    const homeRow = detail.planets.find((row) => row.id === planet.id);
+    const colonyRow = detail.planets.find((row) => row.id === colonyId);
+    assert.ok(homeRow?.pr);
+    assert.ok(colonyRow?.pr);
+    assert.equal(typeof homeRow?.pr.m, "number");
+    assert.equal(typeof colonyRow?.pr.m, "number");
+    const stateRes = await app.request(
+      `/api/state?playerId=${encodeURIComponent(playerId)}`,
+      { headers: { Cookie: cookie } },
+    );
+    assert.equal(stateRes.status, 200);
+    const playerState = (await stateRes.json()) as {
+      planet: { id: string };
+      economy: { productionPerHour: { metal: number; crystal: number; deuterium: number } };
+    };
+    const activeRow = detail.planets.find((row) => row.id === playerState.planet.id);
+    assert.deepEqual(activeRow?.pr, {
+      m: Math.floor(playerState.economy.productionPerHour.metal),
+      c: Math.floor(playerState.economy.productionPerHour.crystal),
+      d: Math.floor(playerState.economy.productionPerHour.deuterium),
+    });
 
     const switched = toolPayload(
       await (

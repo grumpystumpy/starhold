@@ -1,14 +1,21 @@
 import {
+  allianceBonusesForPlayer,
   allianceRecruitingDirectory,
+  classBonuses,
   classCatalog,
+  economySnapshot,
   empirePoints,
   friendsSnapshot,
   galaxyViewFor,
   highscoresBoard,
+  isNewbieBonusActive,
+  levelBonuses,
   listAllianceChat,
   listAllianceIntel,
   listAllianceMarkers,
   listPlayerTradeOffers,
+  NEWBIE_PRODUCTION_MULT,
+  playerBoosts,
   playerView,
   type UniverseState,
 } from "@starhold/game";
@@ -90,11 +97,33 @@ export function detailSectionsFromView(
   const want = new Set(sections);
   const out: Record<string, unknown> = {};
   if (want.has("planets")) {
+    const boosts = playerBoosts(player, now);
+    const lb = levelBonuses(player.level ?? 1);
+    const cls = classBonuses(player.playerClass?.classId);
+    const ally = allianceBonusesForPlayer(universe, player.id);
+    const mineOutput =
+      lb.production *
+      boosts.mineOutput *
+      cls.mineOutput *
+      ally.mineOutput *
+      (isNewbieBonusActive(universe, player, now) ? NEWBIE_PRODUCTION_MULT : 1);
+    const energyOutput = boosts.energyOutput * cls.energyOutput;
     out.planets = player.planetIds
       .map((id) => universe.planets[id])
       .filter((planet): planet is NonNullable<typeof planet> => planet != null)
       .map((planet) => {
         const owned = view.ownedPlanets.find((row) => row.id === planet.id);
+        const snap = economySnapshot(
+          planet,
+          universe.speed,
+          player.research.energyTech ?? 0,
+          { mineOutput, energyOutput },
+          player.research,
+        );
+        const production =
+          planet.id === view.planet.id
+            ? view.economy.productionPerHour
+            : snap.productionPerHour;
         return {
           id: planet.id,
           n: planet.name,
@@ -103,6 +132,7 @@ export function detailSectionsFromView(
           home: planet.id === player.homePlanetId,
           active: planet.id === player.activePlanetId,
           r: floorRes(planet.resources),
+          pr: floorRes(production),
           e: {
             f: Number((owned?.energyFactor ?? 1).toFixed(3)),
             p: Math.floor(owned?.energyProduced ?? 0),
