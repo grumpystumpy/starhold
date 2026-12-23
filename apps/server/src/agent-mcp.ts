@@ -3,8 +3,9 @@
  */
 import type { Context } from "hono";
 import {
-  authenticateAgentKey,
+  consumeAgentRate,
   logAgentAction,
+  lookupAgentKey,
   type AgentKeyRecord,
 } from "./agent-keys.js";
 import {
@@ -213,12 +214,17 @@ export async function handleMcpRequest(c: Context): Promise<Response> {
   if (c.req.method === "GET") {
     return c.json({ error: "POST JSON-RPC to /mcp." }, 405);
   }
-  const auth = await authenticateAgentKey(readBearer(c));
-  if (!auth.ok) {
-    return c.json({ error: auth.error }, auth.status);
+  const key = await lookupAgentKey(readBearer(c));
+  if (!key) {
+    return c.json({ error: "Agent key required." }, 401);
   }
   const body = (await c.req.json().catch(() => null)) as JsonRpc | JsonRpc[] | null;
   if (!body) return c.json(rpcError(null, -32700, "Parse error"), 400);
+  const calls = Array.isArray(body) ? Math.max(1, body.length) : 1;
+  const auth = await consumeAgentRate(key, calls);
+  if (!auth.ok) {
+    return c.json({ error: auth.error }, auth.status);
+  }
 
   const handleOne = async (msg: JsonRpc) => {
     const method = msg.method ?? "";

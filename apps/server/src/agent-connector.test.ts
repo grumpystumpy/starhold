@@ -7,7 +7,9 @@ import {
   memoryAgentKeyHashesForTests,
   memoryAgentLogsForTests,
   resetAgentStoreForTests,
+  seedAgentLogForTests,
 } from "./agent-keys.js";
+import { MESSAGE_RETENTION_MS } from "@starhold/game";
 import { resetMemoryUniverse, withUniverse } from "./store.js";
 
 async function signupJoin(app: ReturnType<typeof createApp>, email: string, name: string) {
@@ -150,6 +152,47 @@ describe("agent connector", () => {
     assert.equal(last, 429);
   });
 
+  it("counts every call in a JSON-RPC batch against the 30/min limit", async () => {
+    const app = createApp();
+    const { cookie } = await signupJoin(app, "batch@example.com", "BatchPilot");
+    const created = await app.request("/api/account/agent-keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ label: "bot" }),
+    });
+    const { key } = (await created.json()) as { key: string };
+    const batch = Array.from({ length: 31 }, (_, i) => ({
+      jsonrpc: "2.0",
+      id: i + 1,
+      method: "ping",
+      params: {},
+    }));
+    const res = await app.request("/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+      body: JSON.stringify(batch),
+    });
+    assert.equal(res.status, 429);
+  });
+
+  it("rate-limits parallel requests without losing increments", async () => {
+    const app = createApp();
+    const { cookie } = await signupJoin(app, "parallel@example.com", "ParaPilot");
+    const created = await app.request("/api/account/agent-keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ label: "bot" }),
+    });
+    const { key } = (await created.json()) as { key: string };
+    const results = await Promise.all(
+      Array.from({ length: 40 }, (_, i) => mcp(app, key, "ping", {}, i + 1)),
+    );
+    const ok = results.filter((res) => res.status === 200).length;
+    const limited = results.filter((res) => res.status === 429).length;
+    assert.equal(ok, 30);
+    assert.equal(limited, 10);
+  });
+
   it("returns compact state, since/delta, options, reports, and act results", async () => {
     const app = createApp();
     const { cookie, playerId, planet } = await signupJoin(app, "play@example.com", "PlayPilot");
@@ -187,6 +230,9 @@ describe("agent connector", () => {
     const optionsRes = await mcp(app, key, "tools/call", { name: "get_options", arguments: {} });
     const options = toolPayload(await optionsRes.json());
     assert.ok(Array.isArray(options.b));
+    const timed = (options.b as Array<{ id: string; sec: number }>).find((row) => row.sec > 0);
+    assert.ok(timed, "building options include a non-zero upgrade time");
+    assert.equal(typeof state.msg, "number");
 
     const reportsRes = await mcp(app, key, "tools/call", {
       name: "get_reports",
@@ -307,5 +353,90 @@ describe("agent connector", () => {
 
     const logs = memoryAgentLogsForTests();
     assert.ok(logs.some((row) => row.tool === "act" && row.playerId === playerId));
+  });
+
+  it("counts only unread alerts in get_state msg", async () => {
+    const app = createApp();
+    const { cookie, playerId } = await signupJoin(app, "msg@example.com", "MsgPilot");
+    await withUniverse((universe) => {
+      const player = universe.players[playerId]!;
+      player.eventLog = [
+        {
+          id: "evt_unread",
+          kind: "fleetReturn",
+          title: "Fleet returned",
+          body: "Home.",
+          createdAt: Date.now(),
+          readAt: null,
+        },
+        {
+          id: "evt_read",
+          kind: "fleetReturn",
+          title: "Older return",
+          body: "Home.",
+          createdAt: Date.now() - 1000,
+          readAt: Date.now(),
+        },
+      ];
+      const ships = { scout: 0 };
+      universe.reports.rpt_old = {
+        id: "rpt_old",
+        at: Date.now() - 5000,
+        missionId: "m",
+        attackerPlayerId: playerId,
+        defenderPlayerId: playerId,
+        attackerName: player.name,
+        defenderName: player.name,
+        targetCoords: { galaxy: 1, system: 1, slot: 1 },
+        attackerBefore: ships as never,
+        attackerAfter: ships as never,
+        defenderBefore: ships as never,
+        defenderAfter: ships as never,
+        defensesBefore: {} as never,
+        defensesAfter: {} as never,
+        loot: { metal: 0, crystal: 0, deuterium: 0 },
+        debrisCreated: { metal: 0, crystal: 0, deuterium: 0 },
+        outcome: "draw",
+        rounds: 1,
+        summary: "Old report",
+      };
+    }, { playerIds: [playerId] });
+    const created = await app.request("/api/account/agent-keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ label: "bot" }),
+    });
+    const { key } = (await created.json()) as { key: string };
+    const state = toolPayload(
+      await (await mcp(app, key, "tools/call", { name: "get_state", arguments: {} })).json(),
+    );
+    assert.equal(state.msg, 1);
+  });
+
+  it("prunes agent action log rows older than 14 days on write", async () => {
+    const app = createApp();
+    const { cookie, playerId } = await signupJoin(app, "prune@example.com", "PrunePilot");
+    const created = await app.request("/api/account/agent-keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ label: "bot" }),
+    });
+    const { key, record } = (await created.json()) as { key: string; record: { id: string } };
+    const now = Date.now();
+    seedAgentLogForTests({
+      id: "agl_old",
+      keyId: record.id,
+      playerId,
+      tool: "get_state",
+      action: "full",
+      ok: true,
+      error: null,
+      createdAt: now - MESSAGE_RETENTION_MS - 1_000,
+    });
+    const res = await mcp(app, key, "tools/call", { name: "get_state", arguments: {} });
+    assert.equal(res.status, 200);
+    const logs = memoryAgentLogsForTests();
+    assert.equal(logs.some((row) => row.id === "agl_old"), false);
+    assert.ok(logs.some((row) => row.tool === "get_state" && row.createdAt >= now - 5_000));
   });
 });

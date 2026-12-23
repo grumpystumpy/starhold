@@ -17,9 +17,11 @@ import {
   defenseUnitBuildSeconds,
   launchFleet,
   levelBonuses,
+  buildingUpgradeSeconds,
   naniteFactoryLevel,
   playerBoosts,
   playerView,
+  unreadEventCount,
   previewBuildingUpgrade,
   previewResearchUpgrade,
   queueBuildingUpgrade,
@@ -143,11 +145,7 @@ export function compactStateFromView(
         eta: secsLeft(fleet.arrivesAt, now),
         to: `${fleet.targetCoords.galaxy}:${fleet.targetCoords.system}:${fleet.targetCoords.slot}`,
       })),
-    msg:
-      (view.reports?.length ?? 0) +
-      (view.spyReports?.length ?? 0) +
-      (view.expeditionReports?.length ?? 0) +
-      (view.player.eventLog?.filter((row) => !row.readAt).length ?? 0),
+    msg: unreadEventCount(view.player),
     th: (view.hostileInbound ?? []).map((fleet) => ({
       id: fleet.id,
       m: fleet.mission,
@@ -215,8 +213,20 @@ export function getAgentOptions(
     });
     if (!preview.ok && affordableOnly) continue;
     if (!preview.ok && preview.error === "Unknown building.") continue;
+    const naniteLevel =
+      id === "chronoLathe" ? 0 : naniteFactoryLevel(planet);
+    const rigLevel =
+      id === "chronoLathe" || id === "rigFoundry"
+        ? 0
+        : (planet.buildings.rigFoundry ?? 0);
+    const seconds =
+      (buildingUpgradeSeconds(id, preview.current, naniteLevel, rigLevel) *
+        lb.buildTime *
+        cls.buildingBuildTime *
+        ally.buildingTime) /
+      universe.speed;
     buildings.push(
-      optionRow(id, preview.cost, 0, {
+      optionRow(id, preview.cost, seconds, {
         lv: preview.current + 1,
         ok: preview.ok,
         ...(preview.ok ? {} : { err: preview.error }),

@@ -3,6 +3,7 @@
  * Memory maps cover local tests with no D1 binding.
  */
 import { randomBytes } from "node:crypto";
+import { MESSAGE_RETENTION_MS } from "@starhold/game";
 import { hashToken, newToken } from "./accounts.js";
 import type { D1Like } from "./d1-store.js";
 import { currentScope } from "./request-context.js";
@@ -47,6 +48,7 @@ export interface AgentActionLogRow {
 
 const memoryKeys = new Map<string, AgentKeyRecord>();
 const memoryLogs: AgentActionLogRow[] = [];
+const memoryRateLocks = new Map<string, Promise<void>>();
 let tablesReady = false;
 
 const TABLE_SQL = [
@@ -81,7 +83,23 @@ const TABLE_SQL = [
 export function resetAgentStoreForTests(): void {
   memoryKeys.clear();
   memoryLogs.length = 0;
+  memoryRateLocks.clear();
   tablesReady = false;
+}
+
+async function withMemoryRateLock<T>(keyId: string, fn: () => T | Promise<T>): Promise<T> {
+  const prev = memoryRateLocks.get(keyId) ?? Promise.resolve();
+  let release: () => void = () => {};
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  memoryRateLocks.set(keyId, prev.then(() => current));
+  await prev;
+  try {
+    return await fn();
+  } finally {
+    release();
+  }
 }
 
 export function hashAgentKey(plaintext: string): string {
@@ -281,34 +299,107 @@ export async function revokeAgentKey(
   return { ok: true };
 }
 
+export async function lookupAgentKey(
+  plaintext: string,
+): Promise<AgentKeyRecord | null> {
+  if (!plaintext.startsWith(AGENT_KEY_PREFIX) || plaintext.length < 16) {
+    return null;
+  }
+  const row = await loadByHash(hashAgentKey(plaintext));
+  if (!row || row.revokedAt != null) return null;
+  return row;
+}
+
+export async function consumeAgentRate(
+  key: AgentKeyRecord,
+  calls: number,
+  now = Date.now(),
+): Promise<
+  | { ok: true; key: AgentKeyRecord }
+  | { ok: false; error: string; status: 429 }
+> {
+  const n = Math.max(1, Math.floor(calls));
+  const handle = db();
+  if (!handle) {
+    return withMemoryRateLock(key.id, () => {
+      const row = memoryKeys.get(key.id);
+      if (!row || row.revokedAt != null) {
+        return { ok: false as const, error: "Agent rate limit exceeded.", status: 429 as const };
+      }
+      const windowStart = row.rateWindowStart ?? 0;
+      if (now - windowStart >= 60_000) {
+        row.rateWindowStart = now;
+        row.rateCount = n;
+      } else {
+        row.rateCount += n;
+      }
+      row.lastUsedAt = now;
+      memoryKeys.set(row.id, row);
+      if (row.rateCount > AGENT_RATE_PER_MIN) {
+        return { ok: false as const, error: "Agent rate limit exceeded.", status: 429 as const };
+      }
+      return { ok: true as const, key: row };
+    });
+  }
+  await ensureTables(handle);
+  const updated = await handle
+    .prepare(
+      `UPDATE agent_keys
+       SET
+         rate_count = CASE
+           WHEN rate_window_start IS NULL OR (? - rate_window_start) >= 60000 THEN ?
+           ELSE rate_count + ?
+         END,
+         rate_window_start = CASE
+           WHEN rate_window_start IS NULL OR (? - rate_window_start) >= 60000 THEN ?
+           ELSE rate_window_start
+         END,
+         last_used_at = ?
+       WHERE id = ? AND revoked_at IS NULL
+       RETURNING id, account_id, player_id, key_hash, key_prefix, label, created_at,
+                 last_used_at, revoked_at, rate_window_start, rate_count`,
+    )
+    .bind(now, n, n, now, now, now, key.id)
+    .first<Parameters<typeof fromRow>[0]>();
+  if (!updated) {
+    return { ok: false, error: "Agent rate limit exceeded.", status: 429 };
+  }
+  const row = fromRow(updated);
+  if (row.rateCount > AGENT_RATE_PER_MIN) {
+    return { ok: false, error: "Agent rate limit exceeded.", status: 429 };
+  }
+  return { ok: true, key: row };
+}
+
 export async function authenticateAgentKey(
   plaintext: string,
   now = Date.now(),
+  calls = 1,
 ): Promise<
   | { ok: true; key: AgentKeyRecord }
   | { ok: false; error: string; status: 401 | 429 }
 > {
-  if (!plaintext.startsWith(AGENT_KEY_PREFIX) || plaintext.length < 16) {
+  const row = await lookupAgentKey(plaintext);
+  if (!row) {
     return { ok: false, error: "Agent key required.", status: 401 };
   }
-  const row = await loadByHash(hashAgentKey(plaintext));
-  if (!row || row.revokedAt != null) {
-    return { ok: false, error: "Agent key required.", status: 401 };
-  }
-  const windowStart = row.rateWindowStart ?? 0;
-  if (now - windowStart >= 60_000) {
-    row.rateWindowStart = now;
-    row.rateCount = 1;
-  } else {
-    row.rateCount += 1;
-    if (row.rateCount > AGENT_RATE_PER_MIN) {
-      await saveKey(row);
-      return { ok: false, error: "Agent rate limit exceeded.", status: 429 };
+  return consumeAgentRate(row, calls, now);
+}
+
+async function pruneAgentActionLog(now: number): Promise<void> {
+  const cutoff = now - MESSAGE_RETENTION_MS;
+  const handle = db();
+  if (!handle) {
+    for (let i = memoryLogs.length - 1; i >= 0; i--) {
+      if ((memoryLogs[i]?.createdAt ?? 0) < cutoff) memoryLogs.splice(i, 1);
     }
+    return;
   }
-  row.lastUsedAt = now;
-  await saveKey(row);
-  return { ok: true, key: row };
+  await ensureTables(handle);
+  await handle
+    .prepare(`DELETE FROM agent_action_log WHERE created_at < ?`)
+    .bind(cutoff)
+    .run();
 }
 
 export async function logAgentAction(row: Omit<AgentActionLogRow, "id">): Promise<void> {
@@ -319,6 +410,7 @@ export async function logAgentAction(row: Omit<AgentActionLogRow, "id">): Promis
   const handle = db();
   if (!handle) {
     memoryLogs.push(entry);
+    await pruneAgentActionLog(row.createdAt);
     if (memoryLogs.length > 500) memoryLogs.splice(0, memoryLogs.length - 500);
     return;
   }
@@ -339,6 +431,11 @@ export async function logAgentAction(row: Omit<AgentActionLogRow, "id">): Promis
       entry.createdAt,
     )
     .run();
+  await pruneAgentActionLog(row.createdAt);
+}
+
+export function seedAgentLogForTests(row: AgentActionLogRow): void {
+  memoryLogs.push(row);
 }
 
 export function memoryAgentLogsForTests(): AgentActionLogRow[] {
