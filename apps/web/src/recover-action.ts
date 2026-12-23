@@ -8,16 +8,27 @@ import {
 } from "./api";
 import { schedulePaint, session, setFlash } from "./session";
 
-/**
- * A killed Worker may have saved the order. Never resend the POST.
- * One fresh state read tells us whether it landed.
- */
-export async function settleMutation(args: {
+/** Short pause before one safe resend, after a fresh read proved the order missed. */
+export const SAFE_RETRY_BACKOFF_MS = 400;
+
+export type SettleMutationArgs = {
   err: unknown;
   failureFallback: string;
   applied: (view: PlayerView) => boolean;
   successNotice: (view: PlayerView) => string | null;
-}): Promise<void> {
+  /**
+   * Repeatable queue orders only (upgrade, research). Called at most once,
+   * and only after a fresh state read proved the first POST did not land.
+   */
+  retrySafe?: () => Promise<PlayerView>;
+};
+
+/**
+ * A killed Worker may have saved the order. Never resend the POST until a
+ * fresh state read proves it did not land. Safe repeatable orders may then
+ * retry once. Fleet launches, donations, trades, and claims never retry.
+ */
+export async function settleMutation(args: SettleMutationArgs): Promise<void> {
   const err = args.err;
   if (err instanceof ApiError && err.status === 400 && session.view) {
     const playerId = session.view.player.id;
@@ -83,5 +94,26 @@ export async function settleMutation(args: {
     if (notice) setFlash("notice", notice);
     return;
   }
-  setFlash("error", NOT_APPLIED_MESSAGE);
+
+  if (!args.retrySafe) {
+    setFlash("error", NOT_APPLIED_MESSAGE);
+    return;
+  }
+
+  await new Promise((resolve) => setTimeout(resolve, SAFE_RETRY_BACKOFF_MS));
+  try {
+    const retried = await args.retrySafe();
+    session.view = retried;
+    const notice = args.successNotice(retried);
+    if (notice) setFlash("notice", notice);
+    else setFlash("notice", "Order applied.");
+    return;
+  } catch (retryErr) {
+    await settleMutation({
+      err: retryErr,
+      failureFallback: args.failureFallback,
+      applied: args.applied,
+      successNotice: args.successNotice,
+    });
+  }
 }

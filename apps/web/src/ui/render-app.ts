@@ -18,6 +18,7 @@ import {
 } from "./commander-dossier";
 import { syncVacationBanner, syncWhatsNewPopup } from "./render-shell";
 import { applyGalaxySpotlight, closeQuickJump, syncQuickJump } from "./quick-jump";
+import { restoreColonyListChrome } from "./colony-list";
 import { applyPendingNavAnchor } from "./nav-anchor";
 import { applyOnboardingHighlight, resetScrollOnPageChange } from "./onboarding-jump";
 import { renderJoin, reconnectScreenHtml } from "./render-chrome";
@@ -27,7 +28,7 @@ import {
   salvageFleetForm,
   type FleetDraft,
 } from "./render-fleets";
-import { creditsColumnHtml, dashboardHtml, mainColumnHtml } from "./render-dashboard";
+import { creditsColumnHtml, dashboardHtml, livePageColumnHtml } from "./render-dashboard";
 import { captureMerchantDraft } from "./shop-merchant";
 import type { UiHandlers } from "./render-helpers";
 import {
@@ -54,16 +55,10 @@ function finishPwaChrome(): void {
  * Poll refreshes patch the shell and the open page in place so focus,
  * scroll position, and typed field values survive.
  */
-function syncBackdrop(signedInView: boolean, page: NavPage): void {
+export function syncBackdrop(signedInView: boolean, page: NavPage): void {
   if (typeof document === "undefined") return;
-  const bg =
-    !signedInView
-      ? "join"
-      : page === "galaxy" && !session.accountMenu
-        ? "galaxy"
-        : "";
-  if (bg) document.body.dataset.starholdBg = bg;
-  else delete document.body.dataset.starholdBg;
+  document.body.dataset.starholdBg = signedInView ? "space" : "join";
+  void page;
 }
 
 let previousPage: NavPage | null = null;
@@ -176,7 +171,7 @@ export function renderApp(
   const shell = root.querySelector<HTMLElement>('[data-testid="game-shell"]');
   const menu = session.accountMenu ?? "";
   const menuMatches = (shell?.dataset.accountMenu ?? "") === menu;
-  const pageColumn = mainColumnHtml(
+  const pageColumn = livePageColumnHtml(
     state.view,
     state.busy,
     fleetDraft,
@@ -199,6 +194,7 @@ export function renderApp(
       else morphHtml(main, column);
     }
     startCountdownTick();
+    restoreColonyListChrome(root, state.view);
     syncCommanderDossier(root, state.view);
     syncQuickJump(root, state.view);
     applyGalaxySpotlight(root, state.view, state.activePage);
@@ -223,6 +219,7 @@ export function renderApp(
     root.querySelector<HTMLElement>("#page-main")?.insertAdjacentHTML("afterbegin", lead);
   }
   startCountdownTick();
+  restoreColonyListChrome(root, state.view);
   syncCommanderDossier(root, state.view);
   syncQuickJump(root, state.view);
   applyGalaxySpotlight(root, state.view, state.activePage);

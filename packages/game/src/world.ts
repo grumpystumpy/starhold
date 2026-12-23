@@ -39,9 +39,16 @@ export {
   galaxyEventDebrisMult,
   galaxyEventShieldMods,
   galaxyEventView,
+  nextScheduledGalaxyEvent,
   scheduledGalaxyEvent,
   tickGalaxyEvents,
 } from "./world-galaxy-events.js";
+export { comingUpView } from "./world-coming-up.js";
+export {
+  addSeasonAchievementCount,
+  evaluateSeasonAchievements,
+  seasonAchievementsView,
+} from "./world-season-achievements.js";
 export {
   FULL_STATE_POLL_INCLUDE,
   omittedStateSections,
@@ -235,6 +242,21 @@ export {
   launchMaxExpeditions,
 } from "./world-fleet-batch.js";
 export {
+  CARGO_SHIP_IDS,
+  cargoShipsOnPlanet,
+  launchFleetLogistics,
+  planFleetLogistics,
+} from "./world-fleet-logistics.js";
+export type {
+  LogisticsLaunchResult,
+  LogisticsLine,
+  LogisticsMode,
+  LogisticsPlan,
+  LogisticsPlanOpts,
+  LogisticsPlanResult,
+  LogisticsSpreadDest,
+} from "./world-fleet-logistics.js";
+export {
   empirePoints,
   galaxyViewFor,
   highscoresBoard,
@@ -425,6 +447,8 @@ export {
   claimGoal,
   ensureGoalBoard,
   goalsView,
+  nextDailyResetAt,
+  nextWeeklyResetAt,
   noteGoalMetric,
   utcWeekKey,
   type GoalActionResult,
@@ -566,6 +590,8 @@ export {
   rollSeasons,
   pirateBossSeasonFlavor,
   pirateBossSeasonSchedule,
+  grantOwnedCosmetic,
+  seasonEndsAt,
   seasonIdFromTime,
   seasonLeaderboardView,
   seasonPilotTitle,

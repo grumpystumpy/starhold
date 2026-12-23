@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { DatabaseSync } from "node:sqlite";
+import { createUniverse } from "@starhold/game";
 import { createApp } from "./app.js";
-import type { D1Like, D1RunResult, D1Stmt } from "./d1-store.js";
+import { createD1Store, type D1Like, type D1RunResult, type D1Stmt } from "./d1-store.js";
 import { runWithScope } from "./request-context.js";
-import { ensureRowTables, isHiddenFromPublicLobby } from "./row-store.js";
+import { ensureRowTables, isHiddenFromPublicLobby, migrateAll } from "./row-store.js";
+import { resetMemoryUniverse } from "./store.js";
 
 function sqliteD1(): { db: D1Like; raw: DatabaseSync; queries: string[] } {
   const raw = new DatabaseSync(":memory:");
@@ -282,6 +284,85 @@ describe("GET /api/lobby", () => {
       doc: string;
     };
     assert.equal(stored.doc, doc);
+  });
+});
+
+describe("GET /api/lobby commander count", () => {
+  it("reports six visible commanders after six joins", async () => {
+    resetMemoryUniverse();
+    const raw = new DatabaseSync(":memory:");
+    raw.exec("CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT NOT NULL, expires_at INTEGER);");
+    const db: D1Like = {
+      prepare(sql: string): D1Stmt {
+        const bound: { values: unknown[] } = { values: [] };
+        let stmt: ReturnType<DatabaseSync["prepare"]> | null = null;
+        const compiled = () => {
+          if (!stmt) stmt = raw.prepare(sql);
+          return stmt;
+        };
+        const api: D1Stmt = {
+          bind(...values: unknown[]) {
+            bound.values = values;
+            return api;
+          },
+          async first<T>() {
+            const row = compiled().get(...(bound.values as never[])) as T | undefined;
+            return row ?? null;
+          },
+          async all<T>() {
+            const rows = compiled().all(...(bound.values as never[])) as T[];
+            return { results: rows };
+          },
+          async run(): Promise<D1RunResult> {
+            if (/^\s*SELECT\b/i.test(sql)) {
+              return { results: compiled().all(...(bound.values as never[])) as unknown[] };
+            }
+            const result = compiled().run(...(bound.values as never[]));
+            return { meta: { changes: Number(result.changes ?? 0) } };
+          },
+        };
+        return api;
+      },
+      async batch(statements) {
+        raw.exec("BEGIN");
+        const results: D1RunResult[] = [];
+        try {
+          for (const statement of statements) results.push(await statement.run());
+          raw.exec("COMMIT");
+          return results;
+        } catch (err) {
+          raw.exec("ROLLBACK");
+          throw err;
+        }
+      },
+    };
+    const universe = createUniverse("Lobby Six", 8, 8, { lazySeed: true });
+    if (universe.seedCursor) universe.seedCursor.done = true;
+    await migrateAll(db, universe);
+    const store = createD1Store(db);
+    const app = createApp();
+    const names = ["Alpha", "Bravo", "Cleo", "Dax", "Eve", "Faye"];
+    for (const name of names) {
+      const joined = await runWithScope(
+        { kv: store, db, mode: "d1", method: "POST", cpuMs: 0 },
+        () =>
+          app.request("/api/join", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name }),
+          }),
+      );
+      assert.equal(joined.status, 200);
+    }
+    const lobby = await runWithScope(
+      { kv: store, db, mode: "d1", method: "GET", cpuMs: 0 },
+      () => app.request("/api/lobby"),
+    );
+    assert.equal(lobby.status, 200);
+    const body = (await lobby.json()) as { commanders: number; top: Array<{ name: string }> };
+    assert.equal(body.commanders, 6);
+    assert.equal(body.top.length, 5);
+    resetMemoryUniverse();
   });
 });
 

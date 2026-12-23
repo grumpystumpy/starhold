@@ -122,6 +122,7 @@ export async function doUpgrade(buildingId: BuildingId): Promise<void> {
         return currentTotal - beforeTotal >= 1;
       },
       successNotice: upgradeNotice,
+      retrySafe: () => upgradeBuilding(session.view!.player.id, buildingId),
     });
   } finally {
     schedulePaint();
@@ -343,6 +344,8 @@ export async function doResearch(researchId: ResearchId): Promise<void> {
         return currentTotal - beforeTotal >= 1;
       },
       successNotice: researchNotice,
+      retrySafe: () =>
+        researchTech(session.view!.player.id, researchId, planetId),
     });
   } finally {
     session.busy = false;

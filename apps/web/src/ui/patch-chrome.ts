@@ -18,6 +18,7 @@ import { applyStorageFillBar, storageFillState, storageSubHtml } from "./storage
 import { inboxUnreadCount } from "./render-messages";
 import { colonyQueueClocks } from "./queue-progress";
 import { planetChipNameHtml, planetOptionText, planetStatusInnerHtml } from "./planet-status";
+import { applyColonyListToDom } from "./colony-list";
 
 function writeHtmlIfChanged(el: { innerHTML: string }, html: string): void {
   if (el.innerHTML === html) return;
@@ -81,15 +82,15 @@ export function patchLiveChrome(
     select.value = planet.id;
     const options = select.querySelectorAll("option");
     if (options.length === bodies.length) {
-      bodies.forEach((p, i) => {
-        const opt = options[i];
-        if (opt) {
-          if (opt.value !== p.id) opt.value = p.id;
-          const label = planetOptionText(p, view.hostileInbound ?? []);
-          if (opt.textContent !== label) opt.textContent = label;
-          const selected = p.isActive || p.id === planet.id;
-          if (opt.selected !== selected) opt.selected = selected;
-        }
+      const byId = new Map(bodies.map((p) => [p.id, p]));
+      options.forEach((opt) => {
+        const id = opt.value || opt.getAttribute("value") || "";
+        const p = byId.get(id);
+        if (!p) return;
+        const label = planetOptionText(p, view.hostileInbound ?? []);
+        if (opt.textContent !== label) opt.textContent = label;
+        const selected = p.isActive || p.id === planet.id;
+        if (opt.selected !== selected) opt.selected = selected;
       });
     } else {
       writeHtmlIfChanged(
@@ -255,6 +256,7 @@ export function patchLiveChrome(
     chip.toggleAttribute("disabled", state.busy);
   }
 
+  applyColonyListToDom(root, view);
   return true;
 }
 

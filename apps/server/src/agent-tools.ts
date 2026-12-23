@@ -11,11 +11,9 @@ import {
   SHIPS,
   allianceBonusesForPlayer,
   canAfford,
-  cancelQueueItem,
   classBonuses,
   defenseCost,
   defenseUnitBuildSeconds,
-  launchFleet,
   levelBonuses,
   buildingUpgradeSeconds,
   naniteFactoryLevel,
@@ -24,10 +22,6 @@ import {
   unreadEventCount,
   previewBuildingUpgrade,
   previewResearchUpgrade,
-  queueBuildingUpgrade,
-  queueDefenseBuild,
-  queueResearch,
-  queueShipBuild,
   researchUpgradeSeconds,
   scaleResourceCost,
   shipClassAllowed,
@@ -36,12 +30,8 @@ import {
   shipUnitBuildSeconds,
   yardQueueCap,
   type BuildingId,
-  type Coordinates,
   type DefenseId,
-  type FleetShips,
-  type MissionType,
   type PlayerState,
-  type QueueKind,
   type ResearchId,
   type Resources,
   type ShipId,
@@ -174,6 +164,12 @@ export function getAgentState(
   return compact;
 }
 
+export {
+  runAgentActions,
+  type AgentActItem,
+  type AgentActResult,
+} from "./agent-actions.js";
+
 function optionRow(
   id: string,
   cost: Resources,
@@ -186,14 +182,14 @@ function optionRow(
 export function getAgentOptions(
   universe: UniverseState,
   playerId: string,
-  opts?: { planetId?: string; all?: boolean },
+  opts?: { planetId?: string; planet?: string; all?: boolean },
 ): Record<string, unknown> {
   const now = Date.now();
   const view = playerView(universe, playerId, now, undefined, undefined, {
     include: STATE_INCLUDE,
   });
   const player = universe.players[playerId] as PlayerState;
-  const wanted = opts?.planetId || player.activePlanetId || player.homePlanetId;
+  const wanted = opts?.planetId || opts?.planet || player.activePlanetId || player.homePlanetId;
   const planet =
     (player.planetIds.includes(wanted) ? universe.planets[wanted] : undefined) ??
     view.planet;
@@ -333,137 +329,6 @@ export function getAgentOptions(
   };
 }
 
-export interface AgentActItem {
-  a?: string;
-  id?: string;
-  n?: number;
-  planetId?: string;
-  kind?: string;
-  itemId?: string;
-  mission?: string;
-  ships?: Partial<FleetShips>;
-  cargo?: Partial<Resources>;
-  targetPlanetId?: string;
-  targetCoords?: Coordinates;
-  originPlanetId?: string;
-}
-
-export interface AgentActResult {
-  i: number;
-  ok: boolean;
-  err?: string;
-}
-
-function asCount(value: unknown): number {
-  if (typeof value === "number" && Number.isInteger(value) && value >= 1) return value;
-  return 1;
-}
-
-export function runAgentActions(
-  universe: UniverseState,
-  playerId: string,
-  actions: AgentActItem[],
-): AgentActResult[] {
-  const now = Date.now();
-  const out: AgentActResult[] = [];
-  for (let i = 0; i < actions.length; i++) {
-    const item = actions[i] ?? {};
-    const kind = item.a ?? "";
-    let result: { ok: true } | { ok: false; error: string };
-    switch (kind) {
-      case "build": {
-        if (!item.id) {
-          result = { ok: false, error: "building id required." };
-          break;
-        }
-        result = queueBuildingUpgrade(
-          universe,
-          playerId,
-          item.id as BuildingId,
-          now,
-          item.planetId,
-        );
-        break;
-      }
-      case "research": {
-        if (!item.id) {
-          result = { ok: false, error: "research id required." };
-          break;
-        }
-        result = queueResearch(
-          universe,
-          playerId,
-          item.id as ResearchId,
-          now,
-          item.planetId,
-        );
-        break;
-      }
-      case "ship": {
-        if (!item.id) {
-          result = { ok: false, error: "ship id required." };
-          break;
-        }
-        result = queueShipBuild(
-          universe,
-          playerId,
-          item.id as ShipId,
-          asCount(item.n),
-          now,
-          item.planetId,
-        );
-        break;
-      }
-      case "defense": {
-        if (!item.id) {
-          result = { ok: false, error: "defense id required." };
-          break;
-        }
-        result = queueDefenseBuild(
-          universe,
-          playerId,
-          item.id as DefenseId,
-          asCount(item.n),
-          now,
-          item.planetId,
-        );
-        break;
-      }
-      case "fleet": {
-        if (!item.mission) {
-          result = { ok: false, error: "mission required." };
-          break;
-        }
-        result = launchFleet(universe, {
-          playerId,
-          mission: item.mission as MissionType,
-          ships: item.ships ?? {},
-          targetPlanetId: item.targetPlanetId,
-          targetCoords: item.targetCoords,
-          cargo: item.cargo,
-          originPlanetId: item.originPlanetId ?? item.planetId,
-        });
-        break;
-      }
-      case "cancel": {
-        if (!item.kind || !item.itemId) {
-          result = { ok: false, error: "kind and itemId required." };
-          break;
-        }
-        result = cancelQueueItem(universe, playerId, {
-          kind: item.kind as QueueKind,
-          itemId: item.itemId,
-          planetId: item.planetId,
-        });
-        break;
-      }
-      default:
-        result = { ok: false, error: "Unknown action." };
-    }
-    out.push(result.ok ? { i, ok: true } : { i, ok: false, err: result.error });
-  }
-  return out;
-}
 
 export function getAgentReports(
   universe: UniverseState,

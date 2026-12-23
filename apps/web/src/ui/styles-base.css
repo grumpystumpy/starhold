@@ -59,15 +59,17 @@ body {
     env(safe-area-inset-left);
 }
 
+body[data-starhold-bg="space"],
 body[data-starhold-bg="galaxy"] {
   background-color: var(--bg0);
   background-image:
-    linear-gradient(180deg, color-mix(in srgb, var(--bg0) 45%, transparent), color-mix(in srgb, var(--bg0) 72%, transparent)),
-    url("/assets/backgrounds/kenney-sky-galaxy.webp");
+    linear-gradient(180deg, color-mix(in srgb, var(--bg0) 34%, transparent), color-mix(in srgb, var(--bg0) 48%, transparent)),
+    url("/assets/backgrounds/starhold-space.svg");
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
-  background-attachment: fixed;
+  /* scroll — fixed attachment leaves white gutters in full-page screenshots / some mobile browsers */
+  background-attachment: scroll;
 }
 
 body[data-starhold-bg="join"] {

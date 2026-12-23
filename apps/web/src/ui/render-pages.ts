@@ -50,6 +50,7 @@ import {
 import { escapeAttr, escapeHtml } from "./render-escape";
 import { horizonBiome, RESEARCH_GROUPS } from "./item-catalog";
 import { empireTableHtml } from "./empire-table";
+import { logisticsPanelHtml } from "./logistics-panel";
 import { commanderNameButton } from "./commander-dossier";
 import {
   fleetComposer,
@@ -78,6 +79,8 @@ import { hrefForPage } from "./router";
 import { infoTooltip } from "./render-tooltips";
 import { researchTreeMapHtml } from "./render-research-tree";
 import { researchPaySelectHtml } from "./research-pay";
+import { loadResearchView } from "../research-view";
+import { browserFavoriteStorage } from "../galaxy-favorites";
 
 const LOADING_SIMULATOR = `<section class="panel" data-testid="combat-sim-loading" aria-busy="true"><p>Loading simulator…</p></section>`;
 const LOADING_SEASONS = `<section class="panel" data-testid="seasons-loading" aria-busy="true"><p>Loading seasons…</p></section>`;
@@ -157,12 +160,10 @@ function overviewPage(view: PlayerView, busy: boolean): string {
       ? view.planetArt.artThumbUrl || view.planetArt.artUrl
       : view.planetArt.artUrl || view.planetArt.artThumbUrl;
   const biome = horizonBiome(tempK);
-  return `
-    <section class="panel" data-testid="overview-panel">
-      <h2>Overview</h2>
-      ${awayRecapHtml(view)}
+  const briefingOpen = overviewBriefingOpen(view);
+  const briefingBlock = `
       ${onboardingPanelHtml(view, busy)}
-      ${overviewBriefingOpen(view) ? dailyClaimButtonHtml(view, busy) : ""}
+      ${briefingOpen ? dailyClaimButtonHtml(view, busy) : ""}
       ${midgameBriefingHtml(view, busy)}
       <div class="overview-missions">
       <p class="hint" data-testid="overview-daily-missions-ready">
@@ -171,7 +172,16 @@ function overviewPage(view: PlayerView, busy: boolean): string {
       <p class="hint" data-testid="overview-weekly-missions-ready">
         Weekly missions ready to claim: <a href="${escapeAttr(goalsHref)}" data-nav="goals" data-testid="overview-weekly-goals-link"><strong>${fmt(readyWeeklyMissions)}</strong></a>
       </p>
-      </div>
+      </div>`;
+  const briefingAfterPlanet = briefingOpen
+    ? briefingBlock
+    : `<details class="overview-briefing-fold" data-testid="overview-briefing-fold">
+      <summary>Briefing and missions</summary>
+      ${briefingBlock}
+    </details>`;
+  return `
+    <section class="panel" data-testid="overview-panel">
+      <h2>Overview</h2>
       <div class="planet-horizon" data-testid="planet-horizon" style="background-image:url('${escapeAttr(horizonArt)}')">
       <div class="planet-horizon-glass" data-testid="planet-horizon-glass">
       <div class="overview-hero">
@@ -223,6 +233,8 @@ function overviewPage(view: PlayerView, busy: boolean): string {
       </div>
       </div>
       </div>
+      ${awayRecapHtml(view)}
+      ${briefingAfterPlanet}
       ${empireTableHtml(view, busy)}
       <p class="hint" data-testid="position-mult" title="Position production multipliers for this slot">
         Position × metal ${pm.metal.toFixed(2)} · crystal ${pm.crystal.toFixed(2)} · deut ${pm.deuterium.toFixed(2)} · energy ${pm.energy.toFixed(2)}
@@ -336,11 +348,11 @@ function buildingsPage(view: PlayerView, busy: boolean): string {
       }
       <h3 class="subhead">Extraction &amp; storage</h3>
       <div class="item-grid" data-testid="building-tile-grid">
-      ${resourceIds.map((id) => buildingRow(id, planet, view.player, universe.speed, now, busy, buildMods, view.economy.energy, view.economy)).join("")}
+      ${resourceIds.map((id) => buildingRow(id, planet, view.player, universe.speed, now, busy, buildMods, view.economy.energy, view.economy, view)).join("")}
       </div>
       <h3 class="subhead">${isMini ? "Structures &amp; anomaly specials" : "Structures"}</h3>
       <div class="item-grid" data-testid="facility-tile-grid">
-      ${facilityIds.map((id) => buildingRow(id, planet, view.player, universe.speed, now, busy, buildMods, view.economy.energy, view.economy)).join("")}
+      ${facilityIds.map((id) => buildingRow(id, planet, view.player, universe.speed, now, busy, buildMods, view.economy.energy, view.economy, view)).join("")}
       </div>
       ${
         buildQueueHtml(planet, now) ||
@@ -408,22 +420,31 @@ function fortressRelocatePanel(view: PlayerView, busy: boolean): string {
   `;
 }
 
+function researchViewToggleHtml(mode: "list" | "tree"): string {
+  return `<div class="research-view-toggle" data-testid="research-view-toggle" role="group" aria-label="Research view">
+      <button type="button" data-research-view="list" data-testid="research-view-list" aria-pressed="${mode === "list" ? "true" : "false"}">List</button>
+      <button type="button" data-research-view="tree" data-testid="research-view-tree" aria-pressed="${mode === "tree" ? "true" : "false"}">Tree</button>
+    </div>`;
+}
+
 function researchPage(view: PlayerView, busy: boolean): string {
   const { player, now } = view;
-  return `
-    <section class="panel" data-testid="research-panel">
-      <h2>Research</h2>
-      ${researchPaySelectHtml(view)}
-      ${researchTreeMapHtml(view, busy)}
-      ${RESEARCH_GROUPS.map(
-        (group) => `
+  const mode = loadResearchView(browserFavoriteStorage());
+  const listHtml = RESEARCH_GROUPS.map(
+    (group) => `
       <section class="research-group" data-testid="research-group-${group.id}">
         <h3 class="subhead">${escapeHtml(group.label)}</h3>
         <div class="item-grid" data-testid="research-tile-grid-${group.id}">
           ${group.ids.map((id) => researchRow(id, view, busy)).join("")}
         </div>
       </section>`,
-      ).join("")}
+  ).join("");
+  return `
+    <section class="panel" data-testid="research-panel"${mode === "list" ? ' id="research-tree"' : ""}>
+      <h2>Research</h2>
+      ${researchPaySelectHtml(view)}
+      ${researchViewToggleHtml(mode)}
+      ${mode === "tree" ? researchTreeMapHtml(view, busy) : listHtml}
       ${
         researchQueueHtml(player, now) ||
         ((view.planet.buildings.researchLab ?? 0) < 1 &&
@@ -488,7 +509,7 @@ export function shipyardPage(view: PlayerView, busy: boolean): string {
       <h2>Shipyard</h2>
       ${shipyardClassHint(view)}
       <div class="item-grid" data-testid="ship-tile-grid">
-      ${buildable.map((id) => shipRow(id, planet, busy, mods.shipCostMult, mods.shipTimeMult, view.universe.speed, view.player.research, { productionPerHour: view.economy?.productionPerHour, storage: view.economy?.storage, now })).join("")}
+      ${buildable.map((id) => shipRow(id, planet, busy, mods.shipCostMult, mods.shipTimeMult, view.universe.speed, view.player.research, { productionPerHour: view.economy?.productionPerHour, storage: view.economy?.storage, now }, view)).join("")}
       </div>
       ${
         shipQueueHtml(planet, now) ||
@@ -526,7 +547,7 @@ export function defensesPage(view: PlayerView, busy: boolean): string {
     <section class="panel" data-testid="defenses-panel">
       <h2>Defenses</h2>
       <div class="item-grid" data-testid="defense-tile-grid">
-      ${WEAKEST_FIRST_DEFENSES.map((id) => defenseRow(id, planet, busy, mods.defenseTimeMult, view.universe.speed, { productionPerHour: view.economy?.productionPerHour, storage: view.economy?.storage, now })).join("")}
+      ${WEAKEST_FIRST_DEFENSES.map((id) => defenseRow(id, planet, busy, mods.defenseTimeMult, view.universe.speed, { productionPerHour: view.economy?.productionPerHour, storage: view.economy?.storage, now }, view)).join("")}
       </div>
       ${
         defenseQueueHtml(planet, now) ||
@@ -556,7 +577,8 @@ function fleetPage(
       ${hostileInboundHtml(view.hostileInbound ?? [], view.roster, view.now)}
       ${sensorContactsHtml(view.sensorContacts ?? [], view.roster, view.now)}
       <p class="hint" data-testid="fleet-messages-link">Reports and alerts (${fmt(mailCount)}) live in <a href="${escapeAttr(mailHref)}" data-nav="messages" data-testid="fleet-open-messages">Messages</a>.</p>
-    </section>`;
+    </section>
+    ${logisticsPanelHtml(view, busy)}`;
 }
 
 export type HighscoreTab =

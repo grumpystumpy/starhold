@@ -294,8 +294,8 @@ describe("failed actions check state", () => {
     } finally {
       globalThis.fetch = original;
     }
-    assert.equal(posts, 1);
-    assert.equal(states, 1);
+    assert.equal(posts, 2);
+    assert.equal(states, 2);
     assert.equal(session.error, NOT_APPLIED_MESSAGE);
   });
 
@@ -1041,6 +1041,176 @@ describe("failed actions check state", () => {
     assert.equal(states, 1);
     assert.equal(session.error, null);
     assert.match(session.notice ?? "", /Queued 5× Light Laser Turret/);
+  });
+
+  it("retries a safe upgrade once when the fresh read proves it did not land", async () => {
+    setPaintImpl(() => {});
+    session.view = view([]);
+    session.busy = false;
+    session.error = null;
+    session.notice = null;
+    let posts = 0;
+    let states = 0;
+    const original = globalThis.fetch;
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.includes("/api/upgrade")) {
+        posts += 1;
+        if (posts === 1) {
+          return new Response("<html>Error 503</html>", { status: 503 });
+        }
+        return new Response(
+          JSON.stringify(
+            view([{ id: "q1", buildingId: "shipyard", targetLevel: 2 }]),
+          ),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (url.includes("/api/state")) {
+        states += 1;
+        return new Response(JSON.stringify(view([])), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      throw new Error(`unexpected ${url}`);
+    };
+    try {
+      await doUpgrade("shipyard");
+    } finally {
+      globalThis.fetch = original;
+    }
+    assert.equal(posts, 2);
+    assert.equal(states, 1);
+    assert.equal(session.error, null);
+    assert.match(session.notice ?? "", /Queued upgrade/);
+  });
+
+  it("does not retry an upgrade when the fresh read shows it applied", async () => {
+    setPaintImpl(() => {});
+    session.view = view([]);
+    session.busy = false;
+    session.error = null;
+    session.notice = null;
+    let posts = 0;
+    const original = globalThis.fetch;
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.includes("/api/upgrade")) {
+        posts += 1;
+        return new Response("<html>Error 503</html>", { status: 503 });
+      }
+      if (url.includes("/api/state")) {
+        return new Response(
+          JSON.stringify(
+            view([{ id: "q1", buildingId: "shipyard", targetLevel: 2 }]),
+          ),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      throw new Error(`unexpected ${url}`);
+    };
+    try {
+      await doUpgrade("shipyard");
+    } finally {
+      globalThis.fetch = original;
+    }
+    assert.equal(posts, 1);
+    assert.equal(session.error, null);
+  });
+
+  it("does not retry a fleet launch after a not-applied read", async () => {
+    const { doLaunchFleet } = await import("./main-actions-fleet");
+    setPaintImpl(() => {});
+    session.view = {
+      ...view([]),
+      fleets: [],
+      planet: {
+        ...view([]).planet,
+        ships: { scout: 1 },
+      },
+    } as unknown as PlayerView;
+    session.busy = false;
+    session.error = null;
+    session.notice = null;
+    let posts = 0;
+    const original = globalThis.fetch;
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.includes("/api/launch-fleet")) {
+        posts += 1;
+        return new Response("<html>Error 503</html>", { status: 503 });
+      }
+      if (url.includes("/api/state")) {
+        return new Response(JSON.stringify(session.view), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      throw new Error(`unexpected ${url}`);
+    };
+    try {
+      await doLaunchFleet({
+        mission: "deploy",
+        ships: { scout: 1 },
+        targetCoords: { galaxy: 1, system: 4, slot: 4 },
+      });
+    } finally {
+      globalThis.fetch = original;
+    }
+    assert.equal(posts, 1);
+    assert.equal(session.error, NOT_APPLIED_MESSAGE);
+  });
+
+  it("retries a safe research start once when the fresh read proves it missed", async () => {
+    setPaintImpl(() => {});
+    session.view = {
+      ...view([]),
+      player: { id: "p1", research: { energyTech: 0 }, researchQueue: [] },
+      planet: {
+        ...view([]).planet,
+        buildings: { researchLab: 1, shipyard: 1 },
+        resources: { metal: 5000, crystal: 5000, deuterium: 5000 },
+      },
+    } as unknown as PlayerView;
+    session.busy = false;
+    session.error = null;
+    session.notice = null;
+    let posts = 0;
+    const original = globalThis.fetch;
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.includes("/api/research")) {
+        posts += 1;
+        if (posts === 1) {
+          return new Response("<html>Error 503</html>", { status: 503 });
+        }
+        return new Response(
+          JSON.stringify({
+            ...session.view,
+            player: {
+              id: "p1",
+              research: { energyTech: 0 },
+              researchQueue: [{ id: "r1", researchId: "energyTech", targetLevel: 1 }],
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (url.includes("/api/state")) {
+        return new Response(JSON.stringify(session.view), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      throw new Error(`unexpected ${url}`);
+    };
+    try {
+      await doResearch("energyTech");
+    } finally {
+      globalThis.fetch = original;
+    }
+    assert.equal(posts, 2);
   });
 
 });

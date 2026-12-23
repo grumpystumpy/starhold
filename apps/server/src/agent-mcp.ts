@@ -16,6 +16,12 @@ import {
   runAgentActions,
   type AgentActItem,
 } from "./agent-tools.js";
+import { agentActNeedsCatalog } from "./agent-actions.js";
+import {
+  attachStateSections,
+  getAgentView,
+  parseStateSections,
+} from "./agent-reads.js";
 import { withUniverse, withUniverseRead } from "./store.js";
 
 const PROTOCOL = "2025-03-26";
@@ -24,10 +30,32 @@ const TOOLS = [
   {
     name: "get_state",
     description:
-      "Compact commander state: resources, storage, energy, queues, fleets, messages, threats. Pass since=etag to get unchanged.",
+      "Compact commander state: resources, storage, energy, queues, fleets, messages, threats. Pass since=etag to get unchanged. Pass include for detail sections: planets, research, fleets, galaxy, highscores, messages, alliance, market, goals, officers.",
     inputSchema: {
       type: "object",
-      properties: { since: { type: "string" } },
+      properties: {
+        since: { type: "string" },
+        include: { type: "array" },
+        galaxy: { type: "number" },
+        system: { type: "number" },
+        planetId: { type: "string" },
+      },
+    },
+  },
+  {
+    name: "get_view",
+    description:
+      "Player reads that sit outside compact state: universe, galaxy scan results via state include, mail, friends, blocks, market, alliance, highscore categories, class catalog, lobby.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        section: { type: "string" },
+        galaxy: { type: "number" },
+        system: { type: "number" },
+        planetId: { type: "string" },
+        since: { type: "number" },
+      },
+      required: ["section"],
     },
   },
   {
@@ -45,7 +73,7 @@ const TOOLS = [
   {
     name: "act",
     description:
-      "Batch of up to 10 actions: build, research, ship, defense, fleet, cancel. Same rules as the web UI.",
+      "Batch of up to 10 player actions. Optional planet on every action. Includes selectPlanet, rename, reorder, fleet missions, claims, market, alliance, mail, friends. Same rules as the web UI.",
     inputSchema: {
       type: "object",
       properties: {
@@ -104,15 +132,32 @@ async function callTool(
   switch (name) {
     case "get_state": {
       const since = typeof args.since === "string" ? args.since : undefined;
+      const sections = parseStateSections(args.include);
       const payload = await withUniverseRead(
-        (universe) => getAgentState(universe, playerId, since),
-        { playerIds: [playerId] },
+        (universe) => {
+          const compact = getAgentState(universe, playerId, sections.length ? undefined : since);
+          if ("unchanged" in compact) return compact;
+          return attachStateSections(compact, universe, playerId, sections, {
+            galaxy: typeof args.galaxy === "number" ? args.galaxy : undefined,
+            system: typeof args.system === "number" ? args.system : undefined,
+            planetId: typeof args.planetId === "string" ? args.planetId : undefined,
+          });
+        },
+        {
+          playerIds: [playerId],
+          galaxy: typeof args.galaxy === "number" ? args.galaxy : undefined,
+          system: typeof args.system === "number" ? args.system : undefined,
+        },
       );
       await logAgentAction({
         keyId: key.id,
         playerId,
         tool: "get_state",
-        action: since ? `since:${since}` : "full",
+        action: sections.length
+          ? `include:${sections.join(",")}`
+          : since
+            ? `since:${since}`
+            : "full",
         ok: true,
         error: null,
         createdAt: now,
@@ -124,6 +169,7 @@ async function callTool(
         (universe) =>
           getAgentOptions(universe, playerId, {
             planetId: typeof args.planetId === "string" ? args.planetId : undefined,
+            planet: typeof args.planet === "string" ? args.planet : undefined,
             all: args.all === true,
           }),
         { playerIds: [playerId] },
@@ -168,7 +214,9 @@ async function callTool(
       const actions = raw as AgentActItem[];
       const results = await withUniverse(
         (universe) => runAgentActions(universe, playerId, actions),
-        { playerIds: [playerId] },
+        agentActNeedsCatalog(actions)
+          ? { catalog: true }
+          : { playerIds: [playerId] },
       );
       for (let i = 0; i < results.length; i++) {
         const row = results[i]!;
@@ -184,6 +232,29 @@ async function callTool(
         });
       }
       return { results };
+    }
+    case "get_view": {
+      const section = typeof args.section === "string" ? args.section : "";
+      const payload = await withUniverseRead(
+        (universe) =>
+          getAgentView(universe, playerId, section, {
+            galaxy: typeof args.galaxy === "number" ? args.galaxy : undefined,
+            system: typeof args.system === "number" ? args.system : undefined,
+            planetId: typeof args.planetId === "string" ? args.planetId : undefined,
+            since: typeof args.since === "number" ? args.since : undefined,
+          }),
+        { playerIds: [playerId], catalog: section === "universe" || section === "lobby" },
+      );
+      await logAgentAction({
+        keyId: key.id,
+        playerId,
+        tool: "get_view",
+        action: section || "missing",
+        ok: !("error" in payload),
+        error: typeof payload.error === "string" ? payload.error : null,
+        createdAt: now,
+      });
+      return payload;
     }
     case "get_reports": {
       const payload = await withUniverseRead(

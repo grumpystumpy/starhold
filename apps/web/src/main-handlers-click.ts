@@ -1,4 +1,10 @@
 import { setBossBannerExpanded } from "./ui/render-events";
+import { toggleEmpireColonyDetail } from "./ui/empire-table";
+import {
+  clearLogisticsPreview,
+  readLogisticsForm,
+  setLogisticsMode,
+} from "./ui/logistics-panel";
 import {
   fortressRelocateDeutCost,
   fortressRelocateLandingWindow,
@@ -31,6 +37,14 @@ import {
 } from "./ui/market-panel";
 import { syncBuildCountReason } from "./ui/render-chrome-rows";
 import { setSelectedItemKey } from "./ui/item-select";
+import {
+  applyColonyListToDom,
+  moveOwnedColony,
+  setColonySearchQuery,
+  setColonySortChoice,
+  type ColonySort,
+} from "./ui/colony-list";
+import { setLevelTableExpanded } from "./ui/building-level-table";
 import {
   clearFlash,
   closestActionEl,
@@ -105,6 +119,8 @@ import {
   doKickAllianceMember,
   doLaunchFleet,
   doLaunchMaxExpeditions,
+  doPreviewLogistics,
+  doConfirmLogistics,
   doLaunchQuickExpeditions,
   doRecallFleet,
   doLeaveAlliance,
@@ -194,6 +210,7 @@ import {
   saveCommanderNote,
 } from "./commander-notes";
 import { saveGalaxyView } from "./galaxy-view";
+import { saveResearchView } from "./research-view";
 import {
   closeGalaxyActionSheet,
   galaxyActionSheet,
@@ -267,6 +284,7 @@ import {
   setBeforeNavigate,
 } from "./ui/router";
 import { battleShareClipboard } from "./ui/shared-report";
+import { handleAppKeyboardShortcut } from "./keyboard-shortcuts";
 import { onResearchPayFromChange } from "./ui/research-pay";
 import {
   applyGalaxySpotlight,
@@ -545,6 +563,14 @@ export function bindClickHandlers(): void {
 
   document.addEventListener("keydown", (ev) => {
     if (ev.key === "Enter" || ev.key === " ") {
+      const levelMore = ev.target instanceof Element ? ev.target.closest("[data-level-table-more]") : null;
+      if (levelMore && (ev.key === "Enter" || ev.key === " ")) {
+        ev.preventDefault();
+        const id = levelMore.getAttribute("data-level-table-more");
+        if (id) setLevelTableExpanded(id, true);
+        schedulePaint();
+        return;
+      }
       const tile = ev.target instanceof Element ? ev.target.closest("[data-select-item]") : null;
       if (tile && ev.target === tile) {
         ev.preventDefault();
@@ -563,6 +589,7 @@ export function bindClickHandlers(): void {
     if (trapGalaxySheetTab(ev)) return;
     if (handleAllianceTabKey(ev)) return;
     onShellKeydown(ev);
+    handleAppKeyboardShortcut(ev);
   });
 
   if (typeof window.addEventListener === "function") {
@@ -996,6 +1023,10 @@ export function bindClickHandlers(): void {
         const raw = filterBtn.getAttribute("data-inbox-filter");
         if (isInboxFilter(raw)) {
           setInboxFilter(raw);
+          if (raw === "all") setReportCategory("all");
+          else if (raw === "combat") setReportCategory("combat");
+          else if (raw === "spy") setReportCategory("espionage");
+          else if (raw === "alerts") setReportCategory("all");
           schedulePaint();
         }
         return;
@@ -1007,6 +1038,21 @@ export function bindClickHandlers(): void {
         const raw = reportTab.getAttribute("data-report-category");
         if (isReportCategory(raw)) {
           setReportCategory(raw);
+          if (raw === "all") setInboxFilter("all");
+          else if (raw === "combat") setInboxFilter("combat");
+          else if (raw === "espionage") setInboxFilter("spy");
+          else setInboxFilter("all");
+          schedulePaint();
+        }
+        return;
+      }
+
+      const researchViewBtn = closestActionEl(target, "[data-research-view]");
+      if (researchViewBtn) {
+        ev.preventDefault();
+        const mode = researchViewBtn.getAttribute("data-research-view");
+        if (mode === "list" || mode === "tree") {
+          saveResearchView(browserFavoriteStorage(), mode);
           schedulePaint();
         }
         return;
@@ -1482,6 +1528,36 @@ export function bindClickHandlers(): void {
         return;
       }
 
+      const empireDetail = closestActionEl(target, "[data-empire-detail-toggle]");
+      if (empireDetail) {
+        ev.preventDefault();
+        const id = empireDetail.getAttribute("data-empire-detail-toggle");
+        if (id) toggleEmpireColonyDetail(id);
+        schedulePaint();
+        return;
+      }
+
+      const logisticsMode = closestActionEl(target, "[data-logistics-mode]");
+      if (logisticsMode) {
+        ev.preventDefault();
+        const mode = logisticsMode.getAttribute("data-logistics-mode");
+        if (mode === "gather" || mode === "spread") setLogisticsMode(mode);
+        schedulePaint();
+        return;
+      }
+
+      if (closestActionEl(target, "[data-logistics-preview]")) {
+        ev.preventDefault();
+        void doPreviewLogistics();
+        return;
+      }
+
+      if (closestActionEl(target, "[data-logistics-confirm]")) {
+        ev.preventDefault();
+        void doConfirmLogistics();
+        return;
+      }
+
       const pirateAttack = closestActionEl(
         target,
         "[data-galaxy-attack-pirates]",
@@ -1698,6 +1774,27 @@ export function bindClickHandlers(): void {
         if (form) form.setAttribute("data-fleet-step", "1");
         const salvaged = salvageFleetForm(root);
         if (salvaged) rememberFleetDraft(fleetDraftAfterBack(salvaged));
+        schedulePaint();
+        return;
+      }
+
+      const moveBtn = closestActionEl(target, "[data-colony-move]");
+      if (moveBtn) {
+        ev.preventDefault();
+        const id = moveBtn.getAttribute("data-colony-id");
+        const dir = moveBtn.getAttribute("data-colony-move");
+        if (id && (dir === "up" || dir === "down") && session.view) {
+          moveOwnedColony(session.view.ownedPlanets, id, dir);
+          applyColonyListToDom(root, session.view);
+        }
+        return;
+      }
+
+      const levelMoreBtn = closestActionEl(target, "[data-level-table-more]");
+      if (levelMoreBtn) {
+        ev.preventDefault();
+        const id = levelMoreBtn.getAttribute("data-level-table-more");
+        if (id) setLevelTableExpanded(id, true);
         schedulePaint();
         return;
       }
@@ -2773,6 +2870,12 @@ export function bindClickHandlers(): void {
       if (el.value) void doSelectPlanet(el.value);
       return;
     }
+    if (el instanceof HTMLSelectElement && el.matches("[data-colony-sort]")) {
+      const next = el.value as ColonySort;
+      setColonySortChoice(next);
+      if (session.view) applyColonyListToDom(root, session.view);
+      return;
+    }
     if (
       el instanceof HTMLSelectElement &&
       el.matches("[data-alliance-join-mode-select]")
@@ -3185,6 +3288,10 @@ export function bindClickHandlers(): void {
     ) {
       el.dataset.userEdited = "1";
     }
+    if (el instanceof HTMLInputElement && el.matches("[data-colony-search]")) {
+      setColonySearchQuery(el.value);
+      if (session.view) applyColonyListToDom(root, session.view);
+    }
     if (el instanceof HTMLInputElement && el.id === "commander") {
       session.joinDraft = el.value;
     }
@@ -3193,6 +3300,13 @@ export function bindClickHandlers(): void {
     }
     if (el instanceof HTMLInputElement && el.id === "auth-password") {
       session.passwordDraft = el.value;
+    }
+    if (
+      el instanceof HTMLElement &&
+      el.closest("[data-testid='logistics-panel']")
+    ) {
+      readLogisticsForm(root);
+      clearLogisticsPreview();
     }
     if (
       el instanceof HTMLInputElement &&
@@ -3219,5 +3333,11 @@ export function bindClickHandlers(): void {
 
   root.addEventListener("change", (ev) => {
     onResearchPayFromChange(ev.target);
+    const el = ev.target;
+    if (el instanceof HTMLElement && el.closest("[data-testid='logistics-panel']")) {
+      readLogisticsForm(root);
+      clearLogisticsPreview();
+      schedulePaint();
+    }
   });
 }

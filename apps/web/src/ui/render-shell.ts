@@ -27,7 +27,7 @@ import { accountNavHtml, securityHref } from "./render-security";
 import { soundSettingsHtml } from "./sound-settings";
 import { phonePushSettingsHtml, pushSettingsHtml } from "../push-alerts";
 import { readSoundEnabled } from "../settings";
-import { flashHtml, resBlock } from "./render-chrome";
+import { flashHtml, resBlock, resourceNameHtml } from "./render-chrome";
 import { escapeAttr, escapeHtml } from "./render-escape";
 import { colonyQueueClocks } from "./queue-progress";
 import { planetChipNameHtml, planetOptionText, planetStatusInnerHtml } from "./planet-status";
@@ -38,6 +38,7 @@ import { infoTooltip, storageFillTitle } from "./render-tooltips";
 import { inboxUnreadCount } from "./render-messages";
 import { overviewBriefingOpen } from "./render-onboarding";
 import { quickJumpChromeHtml } from "./quick-jump";
+import { colonyControlsHtml, colonyControlsVisible, colonyMoveButtonsHtml, colonyPhoneListHtml } from "./colony-list";
 
 export function levelBonusLines(level: number): string[] {
   const b = levelBonuses(level);
@@ -215,12 +216,12 @@ function resourceBar(view: PlayerView, busy: boolean, activePage: NavPage): stri
       ${resBlock("deuterium", `Deuterium ${deutTip.html}`, planet.resources.deuterium, economy.productionPerHour.deuterium, economy.storage.deuterium, RESOURCE_ART.deuterium)}
       <div class="res energy${energy.deficit ? " deficit" : ""}" data-testid="res-energy" aria-label="${escapeAttr(energy.accessible)}" title="${escapeAttr(energy.title)}">
         <span class="energy-sr">${escapeHtml(energy.accessible)}</span>
-        <span class="res-head"><img class="icon" src="${RESOURCE_ART.energy}" alt="" width="28" height="28" /><span class="label">Energy ${energyTip.html}</span></span>
+        <span class="res-head"><img class="icon" src="${RESOURCE_ART.energy}" alt="" width="28" height="28" /><span class="label" title="Energy" data-testid="res-label-energy">${resourceNameHtml("Energy", "Energy")}</span>${energyTip.html}</span>
         <span class="value">${escapeHtml(energy.net)}</span>
         <span class="sub">${escapeHtml(energy.breakdown)}</span>
       </div>
-      <div class="res starshards" title="Starshards (premium in-game currency)" data-testid="res-starshards">
-        <span class="res-head"><span class="label">Starshards ${shardsTip.html}</span></span>
+      <div class="res starshards" title="Starshards (premium in-game currency)" aria-label="Starshards" data-testid="res-starshards">
+        <span class="res-head"><span class="label" title="Starshards" data-testid="res-label-starshards">${resourceNameHtml("Starshards", "Shards")}</span>${shardsTip.html}</span>
         <span class="value" data-testid="starshards-balance">${fmt(shards)}</span>
         <span class="sub">earned in-game</span>
         ${activePage === "overview" && overviewBriefingOpen(view) ? "" : dailyClaimButtonHtml(view, busy)}
@@ -233,7 +234,7 @@ function navQuery(view: PlayerView): { playerId: string; planetId: string } {
 }
 
 function planetDropdown(view: PlayerView, busy: boolean): string {
-  const bodies =
+  const source =
     view.ownedPlanets.length > 0
       ? view.ownedPlanets
       : [
@@ -247,6 +248,7 @@ function planetDropdown(view: PlayerView, busy: boolean): string {
             isMini: Boolean(view.planet.flags?.mini),
           },
         ];
+  const bodies = source;
   const options = bodies
     .map((p) => {
       const label = planetOptionText(p, view.hostileInbound ?? []);
@@ -254,7 +256,7 @@ function planetDropdown(view: PlayerView, busy: boolean): string {
       return `<option value="${escapeAttr(p.id)}"${selected}>${escapeHtml(label)}</option>`;
     })
     .join("");
-  return `<label class="nav-dropdown-wrap" data-testid="planet-dropdown-wrap"><span class="nav-dropdown-label">Colony</span><select class="nav-dropdown" data-planet-select data-testid="planet-dropdown" aria-label="Planets, moons, and mini planets" ${busy ? "disabled" : ""}>${options}</select></label>`;
+  return `${colonyControlsHtml(source.length, "phone")}<label class="nav-dropdown-wrap" data-testid="planet-dropdown-wrap"><span class="nav-dropdown-label">Colony</span><select class="nav-dropdown" data-planet-select data-testid="planet-dropdown" aria-label="Planets, moons, and mini planets" ${busy ? "disabled" : ""}>${options}</select></label>${colonyPhoneListHtml(view, busy)}`;
 }
 
 function shortcutIcon(id: NavShortcutId): string {
@@ -412,6 +414,7 @@ function planetSwitcher(
   return `
     <aside class="planet-rail" aria-label="Planets and moons" data-testid="planet-switch">
       <h2 class="rail-title">Empire</h2>
+      ${colonyControlsHtml(view.ownedPlanets.length, "rail")}
       <ul class="planet-list">
         ${bodies
           .map((p) => {
@@ -434,6 +437,7 @@ function planetSwitcher(
                   </span>
                 </span>
               </button>
+              ${colonyControlsVisible(view.ownedPlanets.length) ? colonyMoveButtonsHtml(p.id, "rail") : ""}
             </li>`;
           })
           .join("")}
@@ -598,9 +602,9 @@ export function shellHtml(
         ${quickJumpChromeHtml(view)}
       </header>
       ${vacationBannerHtml(view)}
-      <div data-flash-slot>${flashHtml(state.error, state.notice, !session.account)}</div>
       <button type="button" class="idle-pause" data-testid="idle-pause"${session.idlePaused ? "" : " hidden"}>Paused, tap to resume</button>
       ${resourceBar(view, state.busy, activePage)}
+      <div data-flash-slot>${flashHtml(state.error, state.notice, !session.account)}</div>
       <div class="shell-body">
         ${leftNav(view, activePage, state.busy)}
         <main class="shell-main" data-testid="page-${activePage}" id="page-main">

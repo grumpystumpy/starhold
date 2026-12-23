@@ -12,18 +12,23 @@ A logged-in commander can mint an API key on Security and point a Grok Bot (or a
    - Header: `Authorization: Bearer <your shk_ key>`
 4. The server speaks JSON-RPC: `initialize`, `tools/list`, `tools/call`.
 
-Revoke the key on Security to cut the bot off. A key cannot change password, email, payments, or delete the account.
+Revoke the key on Security to cut the bot off. A key cannot change password, email, sessions, recovery codes, OAuth links, agent keys, admin routes, or delete the account. Those routes answer 403 when the caller presents an agent key.
 
 ## Tools
 
 | Tool | What it returns |
 | --- | --- |
-| `get_state` | Compact snapshot: resources `r`, storage `s`, energy `e`, queues `q` with seconds left, own fleets `f`, unread alert count `msg`, threats `th`. Pass `since` with the last `etag` to get `{ unchanged: true, t, etag }`. |
-| `get_options` | Affordable builds, research, ships, and defenses with cost `c` and seconds `sec`. Pass `all: true` to include locked or unaffordable rows. |
-| `act` | Up to 10 actions: `build`, `research`, `ship`, `defense`, `fleet`, `cancel`. Each row is `{ i, ok }` or `{ i, ok: false, err }`. Same game functions as the web UI. |
+| `get_state` | Compact snapshot: resources `r`, storage `s`, energy `e`, queues `q` with seconds left, own fleets `f`, unread alert count `msg`, threats `th`. Pass `since` with the last `etag` to get `{ unchanged: true, t, etag }`. Pass `include` with any of `planets`, `research`, `fleets`, `galaxy`, `highscores`, `messages`, `alliance`, `market`, `goals`, `officers` to add those sections. Each `planets` row includes hourly production `pr`. `galaxy` and `system` pick the system view. |
+| `get_view` | One extra read: `section` is `universe`, `mail`, `friends`, `blocks`, `market`, `alliance`, `allianceList`, `allianceChat`, `allianceIntel`, `allianceMarkers`, `allianceMail`, `highscores`, `classCatalog`, `lobby`, `me`, `pushConfig`, or `pushPending`. |
+| `get_options` | Affordable builds, research, ships, and defenses with cost `c` and seconds `sec`. Pass `planet` or `planetId` to price a colony. Pass `all: true` to include locked or unaffordable rows. |
+| `act` | Up to 10 actions. Each row is `{ i, ok }` or `{ i, ok: false, err }`. Optional `planet` targets that body. Same game functions as the web UI, including `selectPlanet`, `rename`, `reorder`, every fleet mission, `recall`, `preset`, `maxExpeditions`, `scan`, claims, market, merchant, salvage, officers, skills, vacation, mail, alliance, friends, and blocks. |
 | `get_reports` | Paged battle, spy, or expedition summaries (`kind`, `page`). |
 
+Default `get_state` stays compact. Detail is opt-in so a quiet poll stays small. On a 4-planet save, compact `get_state` was 266 bytes, opt-in sections on `get_state` were 14316 bytes, and the same sections as separate tools summed to 14213 bytes. The connector keeps opt-in sections: one call, same compact default, and a 103-byte gap versus ten extra tools.
+
 Rate limit: 30 MCP calls per key per minute. A JSON-RPC batch counts each call in the batch. Every tool call is logged against the player. Action log rows older than 14 days are pruned on write.
+
+The route map lives in `apps/server/src/agent-parity.ts`. A test fails when a registered player route is missing from that map and is not on the exclusion list.
 
 ## Example turn
 
@@ -37,14 +42,24 @@ If the bot already has `etag` `abc123`:
 {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_state","arguments":{"since":"abc123"}}}
 ```
 
-Then spend:
+Read every colony, then switch and build:
 
 ```json
-{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"act","arguments":{"actions":[{"a":"build","id":"metalMine"},{"a":"research","id":"energyTech"}]}}}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_state","arguments":{"include":["planets","research","highscores"]}}}
+```
+
+```json
+{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"act","arguments":{"actions":[{"a":"selectPlanet","planet":"plnt_colony"},{"a":"build","id":"solarPlant","planet":"plnt_colony"}]}}}
+```
+
+Then spend on the active planet:
+
+```json
+{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"act","arguments":{"actions":[{"a":"build","id":"metalMine"},{"a":"research","id":"energyTech"}]}}}
 ```
 
 Cancel uses the queue item id from `get_state` (`q.b[].qid`).
 
 ## Fair play
 
-Agent actions use `queueBuildingUpgrade`, `queueResearch`, `queueShipBuild`, `queueDefenseBuild`, `launchFleet`, and `cancelQueueItem`. They are never faster or stronger than a human click.
+Agent actions call the same functions as the matching web routes, including `queueBuildingUpgrade`, `queueResearch`, `queueShipBuild`, `queueDefenseBuild`, `launchFleet`, `cancelQueueItem`, `setActivePlanet`, and the claim, market, alliance, and mail helpers. They are never faster or stronger than a human click.

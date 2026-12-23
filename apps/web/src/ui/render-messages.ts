@@ -25,6 +25,7 @@ import {
 } from "./social-client";
 import { battleReplayRound, combatBattleExtrasHtml } from "./render-fleets-panels";
 import { rivalsLedgerHtml } from "./render-events";
+import { expeditionSummaryHtml } from "./expedition-summary";
 
 export type OpenReportState = {
   kind: "combat" | "spy" | "expedition";
@@ -69,7 +70,8 @@ export type InboxKind =
   | "fleetReturn"
   | "raidAlert"
   | "miniNearby"
-  | "warEnded";
+  | "warEnded"
+  | "delivery";
 
 export type InboxFilter = "all" | "combat" | "spy" | "alerts";
 
@@ -267,6 +269,8 @@ function kindLabel(kind: InboxKind): string {
       return "Mini";
     case "warEnded":
       return "War";
+    case "delivery":
+      return "Delivery";
     default: {
       const _exhaustive: never = kind;
       return _exhaustive;
@@ -310,6 +314,7 @@ export function inboxBucket(kind: InboxKind): "combat" | "spy" | "alerts" {
     case "raidAlert":
     case "miniNearby":
     case "warEnded":
+    case "delivery":
       return "alerts";
     default: {
       const _exhaustive: never = kind;
@@ -1050,11 +1055,6 @@ export function inboxUnreadCount(view: PlayerView): number {
   return unread;
 }
 
-function filterButton(id: InboxFilter, label: string, active: InboxFilter): string {
-  const pressed = id === active;
-  return `<button type="button" class="ghost inbox-filter${pressed ? " active" : ""}" data-inbox-filter="${id}" data-testid="inbox-filter-${id}" aria-pressed="${pressed ? "true" : "false"}">${label}</button>`;
-}
-
 function deleteControl(
   id: InboxFilter,
   count: number,
@@ -1358,6 +1358,45 @@ function reportTabButton(
   return `<button type="button" class="ghost inbox-filter${pressed ? " active" : ""}" data-report-category="${id}" data-testid="report-tab-${id}" aria-pressed="${pressed ? "true" : "false"}">${escapeHtml(label)}${badge}</button>`;
 }
 
+function inboxCategoryTabsHtml(
+  filter: InboxFilter,
+  rows: readonly ReportIndexRow[],
+): string {
+  const spyUnread = reportUnread(rows, "espionage");
+  const combatUnread = reportUnread(rows, "combat");
+  const spyBadge =
+    spyUnread > 0
+      ? `<span class="nav-badge" data-testid="report-tab-unread-espionage">${fmt(spyUnread)}</span>`
+      : "";
+  const combatBadge =
+    combatUnread > 0
+      ? `<span class="nav-badge" data-testid="report-tab-unread-combat">${fmt(combatUnread)}</span>`
+      : "";
+  const allUnread = reportUnread(rows, "all");
+  const allBadge =
+    allUnread > 0
+      ? `<span class="nav-badge" data-testid="report-tab-unread-all">${fmt(allUnread)}</span>`
+      : "";
+  const tab = (
+    pressed: boolean,
+    attrs: string,
+    label: string,
+    badge = "",
+  ) =>
+    `<button type="button" class="ghost inbox-filter${pressed ? " active" : ""}" ${attrs} aria-pressed="${pressed ? "true" : "false"}">${label}${badge}</button>`;
+  return `<div class="inbox-filters report-categories" role="tablist" aria-label="Message categories" data-testid="report-categories">
+    ${tab(filter === "all" && reportCategory === "all", `data-inbox-filter="all" data-report-category="all" data-testid="inbox-filter-all"`, "All", allBadge)}
+    <span hidden data-testid="report-tab-all"></span>
+    ${tab(filter === "combat" || reportCategory === "combat", `data-inbox-filter="combat" data-report-category="combat" data-testid="inbox-filter-combat"`, "Combat", combatBadge)}
+    <span hidden data-testid="report-tab-combat"></span>
+    ${tab(filter === "spy" || reportCategory === "espionage", `data-inbox-filter="spy" data-report-category="espionage" data-testid="inbox-filter-spy"`, "Spy", spyBadge)}
+    <span hidden data-testid="report-tab-espionage"></span>
+    ${tab(filter === "alerts", `data-inbox-filter="alerts" data-testid="inbox-filter-alerts"`, "Alerts")}
+    ${reportTabButton("expeditions", "Expeditions", rows)}
+    ${reportTabButton("transport", "Transport/Other", rows)}
+  </div>`;
+}
+
 function reportSortHeader(key: ReportSortKey, label: string): string {
   const active = reportSortKey === key;
   const aria = active ? (reportSortDir === "asc" ? "ascending" : "descending") : "none";
@@ -1371,16 +1410,9 @@ function reportIndexHtml(view: PlayerView, busy: boolean): string {
     ? rows
     : rows.filter((row) => row.category === reportCategory)
   ).slice().sort(compareReportRows);
-  const tabs = `<div class="inbox-filters report-categories" role="tablist" aria-label="Report categories" data-testid="report-categories">
-    ${reportTabButton("espionage", "Espionage", rows)}
-    ${reportTabButton("combat", "Combat", rows)}
-    ${reportTabButton("expeditions", "Expeditions", rows)}
-    ${reportTabButton("transport", "Transport/Other", rows)}
-    ${reportTabButton("all", "All", rows)}
-  </div>`;
   const body =
     visible.length === 0
-      ? `<p class="hint" data-testid="report-table-empty">No reports in this category.</p>`
+      ? `<div class="empty-hangar" data-testid="report-table-empty"><img src="/assets/ui/empty-messages.svg" alt="" width="128" height="96" /><p class="hint">No reports in this category.</p></div>`
       : `<div class="report-table-wrap"><table class="report-table" data-testid="messages-report-table">
         <thead><tr>
           ${reportSortHeader("target", "Commander / Target")}
@@ -1403,7 +1435,8 @@ function reportIndexHtml(view: PlayerView, busy: boolean): string {
             .join("")}
         </tbody>
       </table></div>`;
-  return `${tabs}${body}`;
+  const summary = reportCategory === "expeditions" ? expeditionSummaryHtml(view) : "";
+  return `${summary}${body}`;
 }
 
 export function messagesPageHtml(
@@ -1423,7 +1456,7 @@ export function messagesPageHtml(
   const emptyFilter = !emptyAll && visible.length === 0;
 
   const list = emptyAll
-    ? `<p class="hint" data-testid="messages-empty">No mail yet. Combat reports and empire alerts appear here.</p>`
+    ? `<div class="empty-hangar" data-testid="messages-empty"><img src="/assets/ui/empty-messages.svg" alt="" width="128" height="96" /><p class="hint">No mail yet. Combat reports and empire alerts appear here.</p><p><a href="/galaxy" data-nav="galaxy" data-testid="messages-empty-galaxy">Open Galaxy</a></p></div>`
     : emptyFilter
       ? `<p class="hint" data-testid="messages-empty">Nothing in this filter.</p>`
       : `<ul class="reports messages-inbox" data-testid="messages-inbox">
@@ -1531,14 +1564,9 @@ export function messagesPageHtml(
           : messagesTab === "friends"
             ? friendsPanel(busy)
           : `<p class="hint" data-testid="messages-summary">All · Combat · Spy · Alerts — ${fmt(items.length)} item${items.length === 1 ? "" : "s"} (${fmt(combatCount)} combat · ${fmt(spyCount)} spy · ${fmt(alertCount)} alerts${unread > 0 ? ` · ${fmt(unread)} unread` : ""}).</p>
-      <div class="inbox-filters" role="tablist" aria-label="Message filters">
-        ${filterButton("all", "All", filter)}
-        ${filterButton("combat", "Combat", filter)}
-        ${filterButton("spy", "Spy", filter)}
-        ${filterButton("alerts", "Alerts", filter)}
+      ${inboxCategoryTabsHtml(filter, collectReportIndex(view, busy))}
+      <div class="inbox-filters inbox-actions">
         ${markAll}
-      </div>
-      <div class="inbox-filters" aria-label="Delete messages">
         ${deleteControl(filter, deleteCount, busy)}
       </div>
       ${reportIndexHtml(view, busy)}

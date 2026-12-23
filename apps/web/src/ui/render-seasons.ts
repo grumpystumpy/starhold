@@ -14,6 +14,8 @@ import { registerLazy } from "./lazy-slots";
 import { escapeAttr, escapeHtml } from "./render-escape";
 import { bossDamageCallout, formatBossCountdown } from "./season-boss";
 import { infoTooltip } from "./render-tooltips";
+import { comingUpListHtml } from "./render-coming-up";
+import { seasonAchievementsHtml } from "./render-season-achievements";
 
 function boardLabel(board: SeasonBoardId): string {
   switch (board) {
@@ -309,10 +311,12 @@ export function seasonsPage(view: PlayerView, busy: boolean): string {
   return `<section class="panel" data-testid="seasons-panel">
     <h2>Seasons</h2>
     <p class="hint" data-testid="season-id">${escapeHtml(monthLabel(board.seasonId))} · titles and planet skins from placement.</p>
+    ${comingUpListHtml(view)}
     <div class="season-layout">
       <div class="season-boards">${boards}</div>
       ${bossScheduleCard(view)}
     </div>
+    ${seasonAchievementsHtml(view)}
     <h3 class="subhead">Claim</h3>
     ${claims}
     <h3 class="subhead">Cosmetics</h3>

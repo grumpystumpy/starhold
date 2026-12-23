@@ -33,6 +33,24 @@ function slotMs(): number {
   return Math.floor(WEEK_MS / GALAXY_EVENTS_PER_WEEK);
 }
 
+function eventForSlot(
+  universe: UniverseState,
+  week: number,
+  index: number,
+): GalaxyEventState | null {
+  if (index < 0 || index >= GALAXY_EVENTS_PER_WEEK) return null;
+  const startsAt = week * WEEK_MS + index * slotMs();
+  const endsAt = startsAt + GALAXY_EVENT_DURATION_MS;
+  const seed = eventSeed(universe);
+  const galaxy =
+    (hashSeed(`${seed}:galaxy-event:g:${week}:${index}`) % MAP_GALAXIES) + 1;
+  const type =
+    EVENT_TYPES[
+      hashSeed(`${seed}:galaxy-event:t:${week}:${index}`) % EVENT_TYPES.length
+    ]!;
+  return { type, galaxy, startsAt, endsAt };
+}
+
 /** The scheduled window that contains `now`, or null in the gap between events. */
 export function scheduledGalaxyEvent(
   universe: UniverseState,
@@ -43,18 +61,32 @@ export function scheduledGalaxyEvent(
   const slot = slotMs();
   const offset = now - week * WEEK_MS;
   const index = Math.floor(offset / slot);
-  if (index < 0 || index >= GALAXY_EVENTS_PER_WEEK) return null;
-  const startsAt = week * WEEK_MS + index * slot;
-  const endsAt = startsAt + GALAXY_EVENT_DURATION_MS;
-  if (now < startsAt || now >= endsAt) return null;
-  const seed = eventSeed(universe);
-  const galaxy =
-    (hashSeed(`${seed}:galaxy-event:g:${week}:${index}`) % MAP_GALAXIES) + 1;
-  const type =
-    EVENT_TYPES[
-      hashSeed(`${seed}:galaxy-event:t:${week}:${index}`) % EVENT_TYPES.length
-    ]!;
-  return { type, galaxy, startsAt, endsAt };
+  const event = eventForSlot(universe, week, index);
+  if (!event) return null;
+  if (now < event.startsAt || now >= event.endsAt) return null;
+  return event;
+}
+
+/**
+ * Next window that starts at or after `now`. Type and galaxy come from the
+ * same seed, week, and slot as `scheduledGalaxyEvent`, so they are known
+ * before the window opens. Looks at this week and the next; O(1).
+ */
+export function nextScheduledGalaxyEvent(
+  universe: UniverseState,
+  now: number,
+): GalaxyEventState | null {
+  if (!Number.isFinite(now)) return null;
+  const current = scheduledGalaxyEvent(universe, now);
+  const after = current ? current.endsAt : now;
+  const startWeek = weekIndex(after);
+  for (let week = startWeek; week <= startWeek + 1; week++) {
+    for (let index = 0; index < GALAXY_EVENTS_PER_WEEK; index++) {
+      const event = eventForSlot(universe, week, index);
+      if (event && event.startsAt >= after) return event;
+    }
+  }
+  return null;
 }
 
 function inWindow(event: GalaxyEventState, now: number): boolean {

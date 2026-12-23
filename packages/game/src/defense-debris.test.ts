@@ -210,12 +210,13 @@ describe("defense rebuild and battle debris", () => {
     universe.pirateBases![pirate.id] = pirate;
     const strike = emptyFleetShips();
     strike.interceptor = 40;
+    const strikeFleet = fleetAt(attacker.player.id, attacker.planet.id, pirate, strike, now + 30);
     resolvePirateRaidArrival(
       universe,
-      fleetAt(attacker.player.id, attacker.planet.id, pirate, strike, now + 30),
+      strikeFleet,
       now + 30,
     );
-    const hit = Object.values(universe.reports).find((r) => r.missionId !== raider.id && r.targetCoords.slot === 5);
+    const hit = Object.values(universe.reports).find((r) => r.missionId === strikeFleet.id);
     assert.ok(hit);
     assert.ok((universe.debris[coordsKey(pirate.coords)]?.metal ?? 0) > 0);
     assert.equal(hit.debrisCreated.metal, universe.debris[coordsKey(pirate.coords)]?.metal);
