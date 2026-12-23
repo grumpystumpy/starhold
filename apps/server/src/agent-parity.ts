@@ -35,6 +35,7 @@ export const AGENT_PLAYER_ROUTES: readonly AgentRouteBinding[] = [
   { method: "POST", path: "/api/select-planet", tool: "act", action: "selectPlanet" },
   { method: "POST", path: "/api/rename-planet", tool: "act", action: "rename" },
   { method: "POST", path: "/api/launch-fleet", tool: "act", action: "fleet" },
+  { method: "POST", path: "/api/fleet/logistics", tool: "act", action: "logistics" },
   { method: "POST", path: "/api/fleet/recall", tool: "act", action: "recall" },
   { method: "POST", path: "/api/fleet-preset", tool: "act", action: "preset" },
   { method: "POST", path: "/api/launch-max-expeditions", tool: "act", action: "maxExpeditions" },
@@ -165,7 +166,6 @@ export const AGENT_ROUTE_EXCLUSIONS: readonly AgentRouteExclusion[] = [
   { method: "POST", path: "/api/e2e/grant", reason: "e2e hook" },
   { method: "POST", path: "/api/e2e/graduate-newbie", reason: "e2e hook" },
   { method: "POST", path: "/api/season/hook", reason: "e2e hook" },
-  { method: "POST", path: "/api/fleet/logistics", reason: "Gather/spread logistics is not on the agent connector yet; a real logistics action is planned next." },
 ];
 
 export const AGENT_KEY_FORBIDDEN_ROUTES: readonly AgentRouteExclusion[] =
