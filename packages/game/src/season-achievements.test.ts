@@ -3,15 +3,18 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { SEASON_ACHIEVEMENTS } from "./data/tuning.js";
-import type { UniverseState } from "./types.js";
+import { emptyDefenses, emptyFleetShips } from "./formulas.js";
+import type { FleetMission, UniverseState } from "./types.js";
 import {
   addSeasonAchievementCount,
   awardSeasonPirateKill,
+  createAlienBase,
   createUniverse,
   evaluateSeasonAchievements,
   joinUniverse,
   migrateOrResetUniverse,
   playerView,
+  resolveAlienRaidArrival,
   rollSeasons,
 } from "./world.js";
 
@@ -89,6 +92,49 @@ describe("tiered season achievements", () => {
     );
     assert.equal(track?.progress, 0);
     assert.equal(track?.tiers[1]?.unlocked, true);
+  });
+
+  it("advances Nest clears when an alien base is destroyed", () => {
+    const { universe, player, planet } = setup("AlienNest");
+    const alien = createAlienBase(
+      universe,
+      planet.coords.galaxy,
+      planet.coords.system,
+      4,
+      DEC,
+      player.id,
+      1,
+    );
+    alien.ships = emptyFleetShips();
+    alien.defenses = emptyDefenses();
+    alien.buildupEndsAt = DEC;
+    universe.alienBases = { [alien.id]: alien };
+    const fleet: FleetMission = {
+      id: `hit-${alien.id}`,
+      ownerPlayerId: player.id,
+      originPlanetId: planet.id,
+      targetPlanetId: null,
+      targetPlayerId: null,
+      targetCoords: { ...alien.coords },
+      targetPirateBaseId: null,
+      targetAlienBaseId: alien.id,
+      mission: "alienRaid",
+      ships: { ...emptyFleetShips(), cruiser: 40 },
+      cargo: { metal: 0, crystal: 0, deuterium: 0 },
+      departedAt: DEC,
+      arrivesAt: DEC,
+      phase: "outbound",
+      reportId: null,
+    };
+    resolveAlienRaidArrival(universe, fleet, DEC);
+    assert.equal(alien.destroyedAt, DEC);
+    assert.equal(universe.players[player.id]!.season?.pirateKills, 1);
+    const view = playerView(universe, player.id, DEC);
+    const track = view.seasonLeaderboard.seasonAchievements?.find(
+      (row) => row.id === "seasonNests",
+    );
+    assert.equal(track?.detail, "Destroy pirate or alien bases this month.");
+    assert.equal(track?.progress, 1);
   });
 
   it("loads an old save that has no season achievement fields", () => {

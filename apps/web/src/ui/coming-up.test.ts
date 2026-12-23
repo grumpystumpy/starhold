@@ -43,6 +43,7 @@ describe("coming up and season achievements UI", () => {
     assert.match(html, /Skin · Drift lane pennant/);
     assert.doesNotMatch(html, /Skin · drift-lane-pennant/);
     assert.match(html, /titles and planet skins only/);
+    assert.match(html, /Destroy pirate or alien bases this month/);
     assert.match(seasonAchievementsHtml(view), /Tier 1/);
   });
 

@@ -2629,7 +2629,7 @@ export const SEASON_ACHIEVEMENTS: readonly SeasonAchievementTuning[] = [
     id: "seasonNests",
     metric: "pirateBases",
     title: "Nest clears",
-    detail: "Destroy pirate bases this month.",
+    detail: "Destroy pirate or alien bases this month.",
     tiers: [
       { target: 2, title: "Nest Raider", skinId: null },
       { target: 5, title: null, skinId: "ash-nest-band" },
