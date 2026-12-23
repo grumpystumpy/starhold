@@ -267,6 +267,7 @@ import {
   setBeforeNavigate,
 } from "./ui/router";
 import { battleShareClipboard } from "./ui/shared-report";
+import { handleAppKeyboardShortcut } from "./keyboard-shortcuts";
 import { onResearchPayFromChange } from "./ui/research-pay";
 import {
   applyGalaxySpotlight,
@@ -563,6 +564,7 @@ export function bindClickHandlers(): void {
     if (trapGalaxySheetTab(ev)) return;
     if (handleAllianceTabKey(ev)) return;
     onShellKeydown(ev);
+    handleAppKeyboardShortcut(ev);
   });
 
   if (typeof window.addEventListener === "function") {

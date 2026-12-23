@@ -35,6 +35,7 @@ import {
   type GalaxyFavorite,
 } from "../galaxy-favorites";
 import { galaxyFlightLayerHtml } from "../fleet-flight";
+import { galaxyShortcutHintHtml } from "../keyboard-shortcuts";
 import {
   nearbySystemNumbers,
   orbitPoint,
@@ -1263,6 +1264,7 @@ export function galaxyPanel(
   return `
     <section class="panel" data-testid="galaxy-panel">
       <h2>Galaxy Navigation</h2>
+      ${galaxyShortcutHintHtml()}
       ${galaxyEventBanner(view)}
       <div class="galaxy-system-bar${scanner.inRange ? " is-scanner-range" : ""}" data-testid="galaxy-system-bar"${scanner.inRange ? ' data-scanner-in-range="1"' : ""}>
         <div class="galaxy-nav">

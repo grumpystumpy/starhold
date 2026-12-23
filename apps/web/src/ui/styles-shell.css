@@ -135,6 +135,24 @@
   min-width: 44px;
 }
 
+.help-shortcut-list {
+  margin: 0 0 0.65rem;
+  padding-left: 1.2rem;
+  line-height: 1.55;
+}
+
+.help-shortcut-list kbd {
+  display: inline-block;
+  min-width: 1.4rem;
+  padding: 0.05rem 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg2);
+  font: inherit;
+  font-size: var(--fs-min);
+  text-align: center;
+}
+
 .shell-top {
   margin-bottom: 0;
   display: flex;
