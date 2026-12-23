@@ -123,6 +123,7 @@ export {
   doSetAllianceJoinMode,
   doSetAllianceRecruiting,
   ensureAllianceRecruitingDirectory,
+  refreshAllianceDirectoryIfExternalOpen,
   doSetAllianceClass,
   doDeleteAllianceNotice,
   doEditAllianceNotice,

@@ -49,6 +49,7 @@ import {
   refreshAllianceMailIfOpen,
   ensureAllianceRecruitingDirectory,
   ensureAllianceMessagingIfOpen,
+  refreshAllianceDirectoryIfExternalOpen,
   refreshMarketIfOpen,
   refreshCommanderMailIfOpen,
   startPolling,
@@ -118,6 +119,7 @@ function paint(): void {
   ensureDelegatedHandlers();
   ensureAllianceRecruitingDirectory();
   ensureAllianceMessagingIfOpen();
+  refreshAllianceDirectoryIfExternalOpen();
   if (session.pendingAcsPrefill && session.activePage === "fleet") {
     const formUp = Boolean(root.querySelector("#fleet-form"));
     if (wireJointStrikeForm(session.pendingAcsPrefill) || formUp) {

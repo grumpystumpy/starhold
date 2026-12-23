@@ -11,6 +11,7 @@ const {
 const { session, setPaintImpl } = await import("./session");
 const { setAllianceMail } = await import("./ui/alliance-mail-panel");
 const { alliancesPageHtml } = await import("./ui/render-alliances");
+const { refreshAllianceDirectoryIfExternalOpen } = await import("./main-actions-alliances");
 
 function memberView(): PlayerView {
   return {
@@ -165,6 +166,112 @@ describe("alliance chat and mail fetch gating", () => {
     } finally {
       globalThis.fetch = originalFetch;
       setAllianceMail([]);
+      session.view = null;
+      session.activePage = "overview";
+    }
+  });
+
+  it("refetches the alliance list when External becomes active, at most once per 30s", async () => {
+    setPaintImpl(() => {});
+    session.view = memberView();
+    session.activePage = "alliances";
+    session.alliancePageDirectory = [];
+    const calls: string[] = [];
+    const originalFetch = globalThis.fetch;
+    const originalNow = Date.now;
+    let now = 1_700_000_000_000;
+    Date.now = () => now;
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.includes("/api/alliance/list")) {
+        return new Response(
+          JSON.stringify({
+            alliances: [
+              {
+                id: "a1",
+                name: "Alpha",
+                tag: "ALP",
+                joinMode: "open",
+                memberCount: 1,
+                maxMembers: 10,
+                recruitmentBlurb: "",
+                recruiting: false,
+                applicationNote: "",
+              },
+              {
+                id: "a3",
+                name: "Late Pact",
+                tag: "LAT",
+                joinMode: "open",
+                memberCount: 1,
+                maxMembers: 10,
+                recruitmentBlurb: "",
+                recruiting: true,
+                applicationNote: "",
+              },
+            ],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({ messages: [] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    };
+    const location = {
+      pathname: "/alliances",
+      search: "?allianceTab=overview",
+    };
+    Object.assign(globalThis.window, { location });
+    try {
+      refreshAllianceDirectoryIfExternalOpen();
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(calls.some((url) => url.includes("/api/alliance/list")), false);
+
+      location.search = "?allianceTab=messaging&allianceMsg=external";
+      refreshAllianceDirectoryIfExternalOpen();
+      await new Promise((resolve) => setImmediate(resolve));
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(calls.filter((url) => url.includes("/api/alliance/list")).length, 1);
+      assert.equal(
+        session.alliancePageDirectory?.some((row) => row.tag === "LAT"),
+        true,
+      );
+      const html = alliancesPageHtml(
+        session.view!,
+        false,
+        { directory: session.alliancePageDirectory },
+        "messaging",
+        "external",
+      );
+      assert.match(html, /value="LAT"/);
+
+      calls.length = 0;
+      refreshAllianceDirectoryIfExternalOpen();
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(calls.some((url) => url.includes("/api/alliance/list")), false);
+
+      location.search = "?allianceTab=messaging&allianceMsg=internal";
+      refreshAllianceDirectoryIfExternalOpen();
+      location.search = "?allianceTab=messaging&allianceMsg=external";
+      refreshAllianceDirectoryIfExternalOpen();
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(calls.some((url) => url.includes("/api/alliance/list")), false);
+
+      now += 30_000;
+      location.search = "?allianceTab=overview";
+      refreshAllianceDirectoryIfExternalOpen();
+      location.search = "?allianceTab=messaging&allianceMsg=external";
+      refreshAllianceDirectoryIfExternalOpen();
+      await new Promise((resolve) => setImmediate(resolve));
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(calls.filter((url) => url.includes("/api/alliance/list")).length, 1);
+    } finally {
+      globalThis.fetch = originalFetch;
+      Date.now = originalNow;
+      session.alliancePageDirectory = null;
       session.view = null;
       session.activePage = "overview";
     }

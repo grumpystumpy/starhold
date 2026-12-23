@@ -45,6 +45,7 @@ import {
 } from "./api";
 import { clearFlash, root, schedulePaint, session, setFlash } from "./session";
 import { fmtCoords } from "./ui/format";
+import { allianceMailFetchOpen } from "./ui/nav";
 import { navigateTo } from "./ui/router";
 import { settleMutation } from "./recover-action";
 import { reloadAllianceMail } from "./main-actions-session";
@@ -118,6 +119,35 @@ export function reloadAllianceRecruitingDirectory(): void {
   allianceListLoadedFor = null;
   allianceListGeneration += 1;
   ensureAllianceRecruitingDirectory();
+}
+
+const ALLIANCE_EXTERNAL_DIRECTORY_MS = 30_000;
+let externalDirectoryArmed = false;
+let externalDirectoryFetchedAt = 0;
+
+/** Refetch the alliance list when External becomes active, at most once per 30s. */
+export function refreshAllianceDirectoryIfExternalOpen(): void {
+  const pathname =
+    typeof window === "undefined" ? "/alliances" : window.location?.pathname ?? "/alliances";
+  const search = typeof window === "undefined" ? "" : window.location?.search ?? "";
+  if (
+    !allianceMailFetchOpen(session.activePage, search, pathname) ||
+    !session.view?.player.id
+  ) {
+    externalDirectoryArmed = false;
+    return;
+  }
+  if (externalDirectoryArmed) return;
+  externalDirectoryArmed = true;
+  const now = Date.now();
+  if (
+    externalDirectoryFetchedAt > 0 &&
+    now - externalDirectoryFetchedAt < ALLIANCE_EXTERNAL_DIRECTORY_MS
+  ) {
+    return;
+  }
+  externalDirectoryFetchedAt = now;
+  reloadAllianceRecruitingDirectory();
 }
 
 function releaseActionFocus(): void {
