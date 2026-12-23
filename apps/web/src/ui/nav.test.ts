@@ -76,6 +76,27 @@ describe("nav routes", () => {
     assert.equal(allianceTabFromUrl("/alliances", "?allianceTab=command"), "command");
     assert.equal(allianceTabFromUrl("/alliances", "?allianceTab=nope"), "overview");
     assert.equal(allianceTabFromUrl("/alliances", ""), "overview");
+    const previousStorage = globalThis.sessionStorage;
+    const memory = new Map<string, string>();
+    Object.defineProperty(globalThis, "sessionStorage", {
+      configurable: true,
+      value: {
+        getItem: (key: string) => memory.get(key) ?? null,
+        setItem: (key: string, value: string) => {
+          memory.set(key, value);
+        },
+      },
+    });
+    try {
+      memory.set("starhold-alliance-tab", "settings");
+      assert.equal(allianceTabFromUrl("/alliances", ""), "settings");
+      assert.equal(allianceTabFromUrl("/alliances", "?allianceTab=nope"), "overview");
+    } finally {
+      Object.defineProperty(globalThis, "sessionStorage", {
+        configurable: true,
+        value: previousStorage,
+      });
+    }
     assert.equal(allianceMsgFromUrl("?allianceMsg=external"), "external");
     assert.equal(allianceMsgFromUrl(""), "internal");
     assert.equal(

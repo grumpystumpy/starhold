@@ -933,7 +933,11 @@ function otherAllianceLabel(
   return `[${row.fromTag}] ${row.fromName}`;
 }
 
-function externalMailPanel(view: PlayerView, busy: boolean): string {
+function externalMailPanel(
+  view: PlayerView,
+  busy: boolean,
+  page?: AlliancePageExtras | null,
+): string {
   const alliance = view.alliance;
   if (!alliance) return "";
   const rows = [...allianceMailRowsForView()].sort(
@@ -964,7 +968,9 @@ function externalMailPanel(view: PlayerView, busy: boolean): string {
             </article>`;
           })
           .join("");
-  const others = (view.allianceDirectory ?? []).filter((entry) => entry.id !== alliance.id);
+  const others = (page?.directory ?? view.allianceDirectory ?? []).filter(
+    (entry) => entry.id !== alliance.id,
+  );
   const compose = canModerate(alliance.myRole)
     ? others.length === 0
       ? `<p class="hint" data-testid="alliance-mail-none">No other alliance to message.</p>`
@@ -996,6 +1002,7 @@ function messagingPanel(
   view: PlayerView,
   busy: boolean,
   msgView: AllianceMsgView,
+  page?: AlliancePageExtras | null,
 ): string {
   const inner = (["internal", "external"] as const)
     .map((id) => {
@@ -1004,7 +1011,8 @@ function messagingPanel(
       return `<button type="button" role="tab" aria-selected="${selected}" aria-controls="alliance-msg-panel" tabindex="${selected ? "0" : "-1"}" class="alliance-tab${selected ? " is-active" : ""}" data-alliance-msg="${id}" data-testid="alliance-msg-${id}">${label}</button>`;
     })
     .join("");
-  const body = msgView === "external" ? externalMailPanel(view, busy) : chatSection(view, busy);
+  const body =
+    msgView === "external" ? externalMailPanel(view, busy, page) : chatSection(view, busy);
   return `<div class="alliance-tabs alliance-msg-tabs" data-testid="alliance-msg-tabs" role="tablist" aria-label="Alliance messaging">
       ${inner}
     </div>
@@ -1085,7 +1093,7 @@ function alliancePanelHtml(
     case "command":
       return commandPanel(view, busy);
     case "messaging":
-      return messagingPanel(view, busy, msgView);
+      return messagingPanel(view, busy, msgView, page);
     case "settings":
       return settingsPanel(view, busy, page);
     default: {

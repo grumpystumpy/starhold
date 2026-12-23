@@ -1015,5 +1015,40 @@ describe("alliance sub-tabs", () => {
     assert.match(officerMail, /data-testid="alliance-mail-form"/);
     assert.match(officerMail, /data-testid="alliance-mail-to"/);
     assert.match(officerMail, /value="FOE"/);
+
+    const fresher = alliancesPageHtml(
+      memberView("officer"),
+      false,
+      {
+        directory: [
+          {
+            id: "ally_1",
+            name: "Solar Guard",
+            tag: "SOL",
+            joinMode: "request",
+            memberCount: 1,
+            maxMembers: 16,
+            recruitmentBlurb: "",
+            recruiting: false,
+            applicationNote: "",
+          },
+          {
+            id: "ally_new",
+            name: "New Pact",
+            tag: "NEW",
+            joinMode: "open",
+            memberCount: 1,
+            maxMembers: 16,
+            recruitmentBlurb: "",
+            recruiting: true,
+            applicationNote: "",
+          },
+        ],
+      },
+      "messaging",
+      "external",
+    );
+    assert.match(fresher, /value="NEW"/);
+    assert.doesNotMatch(fresher, /value="FOE"/);
   });
 });

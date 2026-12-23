@@ -128,7 +128,7 @@ export function rememberAllianceMsgView(view: AllianceMsgView): void {
 
 export function allianceTabFromUrl(pathname: string, search: string): AllianceTab {
   const queryTab = new URLSearchParams(search).get("allianceTab");
-  if (isAllianceTab(queryTab)) return queryTab;
+  if (queryTab != null) return isAllianceTab(queryTab) ? queryTab : "overview";
   const remembered = readSessionValue(ALLIANCE_TAB_SESSION_KEY);
   if (isAllianceTab(remembered)) return remembered;
   void pathname;

@@ -3,10 +3,14 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { PlayerView } from "@starhold/game";
 
-const { refreshAllianceChatIfOpen, refreshAllianceMailIfOpen } = await import(
-  "./main-actions-session"
-);
+const {
+  ensureAllianceMessagingIfOpen,
+  refreshAllianceChatIfOpen,
+  refreshAllianceMailIfOpen,
+} = await import("./main-actions-session");
 const { session, setPaintImpl } = await import("./session");
+const { setAllianceMail } = await import("./ui/alliance-mail-panel");
+const { alliancesPageHtml } = await import("./ui/render-alliances");
 
 function memberView(): PlayerView {
   return {
@@ -67,6 +71,100 @@ describe("alliance chat and mail fetch gating", () => {
       assert.equal(calls.some((url) => url.includes("/api/alliance/mail")), true);
     } finally {
       globalThis.fetch = originalFetch;
+      session.view = null;
+      session.activePage = "overview";
+    }
+  });
+
+  it("loads existing External mail from a direct link without waiting for a poll", async () => {
+    setPaintImpl(() => {});
+    session.view = memberView();
+    session.activePage = "alliances";
+    setAllianceMail([]);
+    const calls: string[] = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.includes("/api/alliance/mail")) {
+        return new Response(
+          JSON.stringify({
+            messages: [
+              {
+                id: "amail_1",
+                fromAllianceId: "a2",
+                fromTag: "BET",
+                fromName: "Beta",
+                fromPlayerId: "p2",
+                fromPlayerName: "Bravo",
+                toAllianceId: "a1",
+                toTag: "ALP",
+                toName: "Alpha",
+                body: "Direct link note",
+                createdAt: 10,
+              },
+            ],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (url.includes("/api/alliance/chat")) {
+        return new Response(
+          JSON.stringify({
+            messages: [
+              {
+                id: "chat_direct",
+                playerId: "p2",
+                displayName: "Bravo",
+                body: "Direct chat",
+                createdAt: 11,
+              },
+            ],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({ messages: [] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    };
+    const location = {
+      pathname: "/alliances",
+      search: "?allianceTab=overview",
+    };
+    Object.assign(globalThis.window, { location });
+    try {
+      ensureAllianceMessagingIfOpen();
+      location.search = "?allianceTab=messaging&allianceMsg=external";
+      ensureAllianceMessagingIfOpen();
+      await new Promise((resolve) => setImmediate(resolve));
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(calls.some((url) => url.includes("/api/alliance/mail")), true);
+      assert.equal(calls.some((url) => url.includes("/api/alliance/chat")), false);
+      const html = alliancesPageHtml(session.view!, false, null, "messaging", "external");
+      assert.match(html, /Direct link note/);
+      assert.doesNotMatch(html, /No alliance messages yet/);
+
+      calls.length = 0;
+      location.search = "?allianceTab=overview";
+      ensureAllianceMessagingIfOpen();
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.deepEqual(calls, []);
+
+      location.search = "?allianceTab=messaging&allianceMsg=internal";
+      ensureAllianceMessagingIfOpen();
+      await new Promise((resolve) => setImmediate(resolve));
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(calls.some((url) => url.includes("/api/alliance/chat")), true);
+      assert.equal(calls.some((url) => url.includes("/api/alliance/mail")), false);
+      assert.equal(
+        session.view?.alliance?.chat?.some((message) => message.body === "Direct chat"),
+        true,
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+      setAllianceMail([]);
       session.view = null;
       session.activePage = "overview";
     }

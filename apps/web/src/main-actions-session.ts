@@ -370,6 +370,38 @@ function pollNow(): Promise<void> {
   return pollChain;
 }
 
+let allianceChatArmed = false;
+let allianceMailArmed = false;
+
+function allianceMessagingLocation(): { pathname: string; search: string } {
+  return {
+    pathname:
+      typeof window === "undefined" ? "/alliances" : window.location?.pathname ?? "/alliances",
+    search: typeof window === "undefined" ? "" : window.location?.search ?? "",
+  };
+}
+
+/** Fetch chat or mail once when Internal or External becomes active. */
+export function ensureAllianceMessagingIfOpen(): void {
+  const { pathname, search } = allianceMessagingLocation();
+  if (allianceChatPollOpen(session.activePage, search, pathname)) {
+    if (!allianceChatArmed && session.view?.alliance) {
+      allianceChatArmed = true;
+      void refreshAllianceChatIfOpen();
+    }
+  } else {
+    allianceChatArmed = false;
+  }
+  if (allianceMailFetchOpen(session.activePage, search, pathname)) {
+    if (!allianceMailArmed && session.view?.alliance) {
+      allianceMailArmed = true;
+      void refreshAllianceMailIfOpen();
+    }
+  } else {
+    allianceMailArmed = false;
+  }
+}
+
 /** Incremental alliance chat. Only while Messaging → Internal is open. */
 export async function refreshAllianceChatIfOpen(): Promise<void> {
   const search = typeof window === "undefined" ? "" : window.location?.search ?? "";
