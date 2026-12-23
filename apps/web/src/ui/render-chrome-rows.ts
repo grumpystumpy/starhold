@@ -43,6 +43,7 @@ import {
 import { isItemSelected } from "./item-select";
 import { maxAffordableBuildCount } from "./max-build";
 import { researchPayer } from "./research-pay";
+import { defenseStatsView, shipStatsView, unitStatsTableHtml } from "./unit-stats-table";
 
 export function buildQuantityReason(opts: {
   count: number;
@@ -155,6 +156,7 @@ export function shipRow(
   speed = 1,
   research: Partial<PlayerView["player"]["research"]> = {},
   econ?: AffordEcon,
+  view?: PlayerView,
 ): string {
   const def = SHIPS[id];
   const count = planet.ships?.[id] ?? 0;
@@ -246,6 +248,7 @@ export function shipRow(
         <h3>${escapeHtml(def.name)} <span class="meta">Owned ${fmt(count)}</span> ${tip.html}</h3>
         ${flavorLine("ship", id, def.description)}
         <div class="meta">${costIconHtml(cost)} ${fmtCost(cost)} each · ${fmtEta(unitSecs)} · yard L${fmt(def.shipyardLevel)}+<span class="catalog-phone-extra"> · cargo ${fmt(def.cargo)} · atk ${fmt(def.attack)} · Shield ${fmt(def.shield)} · Armor ${fmt(def.armor)} · Hull ${fmt(def.hull)}</span></div>
+        ${view ? unitStatsTableHtml("ship", id, shipStatsView(view, id)) : ""}
         ${prereqList("ship", id, shipReqs)}
       </div>`,
       )}
@@ -268,6 +271,7 @@ export function defenseRow(
   timeMult = 1,
   speed = 1,
   econ?: AffordEcon,
+  view?: PlayerView,
 ): string {
   const def = DEFENSES[id];
   const have = planet.defenses?.[id] ?? 0;
@@ -349,6 +353,7 @@ export function defenseRow(
         <h3>${escapeHtml(def.name)} <span class="meta">Owned ${fmt(have)}</span> ${tip.html}</h3>
         ${flavorLine("defense", id, def.description)}
         <div class="meta">${costIconHtml(cost)} ${fmtCost(cost)} each · ${fmtEta(unitSecs)} · yard L${fmt(def.shipyardLevel)}+<span class="catalog-phone-extra"> · atk ${fmt(def.attack)} · Shield ${fmt(def.shield)} · Armor ${fmt(def.armor)} · Hull ${fmt(def.hull)}</span></div>
+        ${view ? unitStatsTableHtml("defense", id, defenseStatsView(view, id)) : ""}
         ${prereqList("defense", id, [{ label: `Shipyard L${fmt(def.shipyardLevel)}+`, met: !locked }])}
       </div>`,
       )}

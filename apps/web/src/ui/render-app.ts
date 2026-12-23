@@ -18,6 +18,7 @@ import {
 } from "./commander-dossier";
 import { syncVacationBanner, syncWhatsNewPopup } from "./render-shell";
 import { applyGalaxySpotlight, closeQuickJump, syncQuickJump } from "./quick-jump";
+import { restoreColonyListChrome } from "./colony-list";
 import { applyPendingNavAnchor } from "./nav-anchor";
 import { applyOnboardingHighlight, resetScrollOnPageChange } from "./onboarding-jump";
 import { renderJoin, reconnectScreenHtml } from "./render-chrome";
@@ -199,6 +200,7 @@ export function renderApp(
       else morphHtml(main, column);
     }
     startCountdownTick();
+    restoreColonyListChrome(root, state.view);
     syncCommanderDossier(root, state.view);
     syncQuickJump(root, state.view);
     applyGalaxySpotlight(root, state.view, state.activePage);
@@ -223,6 +225,7 @@ export function renderApp(
     root.querySelector<HTMLElement>("#page-main")?.insertAdjacentHTML("afterbegin", lead);
   }
   startCountdownTick();
+  restoreColonyListChrome(root, state.view);
   syncCommanderDossier(root, state.view);
   syncQuickJump(root, state.view);
   applyGalaxySpotlight(root, state.view, state.activePage);

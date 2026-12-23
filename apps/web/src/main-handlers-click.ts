@@ -32,6 +32,14 @@ import {
 import { syncBuildCountReason } from "./ui/render-chrome-rows";
 import { setSelectedItemKey } from "./ui/item-select";
 import {
+  applyColonyListToDom,
+  moveOwnedColony,
+  setColonySearchQuery,
+  setColonySortChoice,
+  type ColonySort,
+} from "./ui/colony-list";
+import { setLevelTableExpanded } from "./ui/building-level-table";
+import {
   clearFlash,
   closestActionEl,
   readDefenseCount,
@@ -546,6 +554,14 @@ export function bindClickHandlers(): void {
 
   document.addEventListener("keydown", (ev) => {
     if (ev.key === "Enter" || ev.key === " ") {
+      const levelMore = ev.target instanceof Element ? ev.target.closest("[data-level-table-more]") : null;
+      if (levelMore && (ev.key === "Enter" || ev.key === " ")) {
+        ev.preventDefault();
+        const id = levelMore.getAttribute("data-level-table-more");
+        if (id) setLevelTableExpanded(id, true);
+        schedulePaint();
+        return;
+      }
       const tile = ev.target instanceof Element ? ev.target.closest("[data-select-item]") : null;
       if (tile && ev.target === tile) {
         ev.preventDefault();
@@ -1722,6 +1738,27 @@ export function bindClickHandlers(): void {
         return;
       }
 
+      const moveBtn = closestActionEl(target, "[data-colony-move]");
+      if (moveBtn) {
+        ev.preventDefault();
+        const id = moveBtn.getAttribute("data-colony-id");
+        const dir = moveBtn.getAttribute("data-colony-move");
+        if (id && (dir === "up" || dir === "down") && session.view) {
+          moveOwnedColony(session.view.ownedPlanets, id, dir);
+          applyColonyListToDom(root, session.view);
+        }
+        return;
+      }
+
+      const levelMoreBtn = closestActionEl(target, "[data-level-table-more]");
+      if (levelMoreBtn) {
+        ev.preventDefault();
+        const id = levelMoreBtn.getAttribute("data-level-table-more");
+        if (id) setLevelTableExpanded(id, true);
+        schedulePaint();
+        return;
+      }
+
       const planetBtn = closestActionEl(target, "[data-select-planet]");
       if (planetBtn) {
         ev.preventDefault();
@@ -2793,6 +2830,12 @@ export function bindClickHandlers(): void {
       if (el.value) void doSelectPlanet(el.value);
       return;
     }
+    if (el instanceof HTMLSelectElement && el.matches("[data-colony-sort]")) {
+      const next = el.value as ColonySort;
+      setColonySortChoice(next);
+      if (session.view) applyColonyListToDom(root, session.view);
+      return;
+    }
     if (
       el instanceof HTMLSelectElement &&
       el.matches("[data-alliance-join-mode-select]")
@@ -3204,6 +3247,10 @@ export function bindClickHandlers(): void {
       el instanceof HTMLSelectElement
     ) {
       el.dataset.userEdited = "1";
+    }
+    if (el instanceof HTMLInputElement && el.matches("[data-colony-search]")) {
+      setColonySearchQuery(el.value);
+      if (session.view) applyColonyListToDom(root, session.view);
     }
     if (el instanceof HTMLInputElement && el.id === "commander") {
       session.joinDraft = el.value;

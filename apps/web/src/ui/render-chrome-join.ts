@@ -40,6 +40,7 @@ import {
 import { isItemSelected } from "./item-select";
 import { recoverFormHtml } from "./render-security";
 import { applyAffordLabel, type AffordEcon } from "./affordable";
+import { buildingLevelTableHtml } from "./building-level-table";
 
 export type JoinScreenState = {
   error: string | null;
@@ -619,6 +620,7 @@ export function buildingRow(
   mods?: BuildingPreviewMods & { timeMult?: number },
   energy?: { used: number; produced: number },
   econ?: AffordEcon,
+  view?: PlayerView,
 ): string {
   const def = BUILDINGS[id];
   const preview = previewBuildingUpgrade(planet, player, id, now, mods);
@@ -714,6 +716,7 @@ export function buildingRow(
         <div class="meta">Next: ${costIconHtml(cost)} ${fmtCost(cost)} · ${fmtEta(secs)}${energyHtml}${storageLine ? `<span class="catalog-phone-extra"> · ${escapeHtml(storageLine)}</span>` : ""}</div>
         ${prereqList("building", id, buildingPrereqRows(id, planet))}
         ${outputDelta("building", id, buildingOutputDelta(id, level, def.produces, def.energyUsePerLevel))}
+        ${view ? buildingLevelTableHtml(view, id, { costMult: mods?.costMult, timeMult: mods?.timeMult }) : ""}
         ${wreckHtml}
       </div>`,
       )}

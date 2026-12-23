@@ -347,11 +347,11 @@ function buildingsPage(view: PlayerView, busy: boolean): string {
       }
       <h3 class="subhead">Extraction &amp; storage</h3>
       <div class="item-grid" data-testid="building-tile-grid">
-      ${resourceIds.map((id) => buildingRow(id, planet, view.player, universe.speed, now, busy, buildMods, view.economy.energy, view.economy)).join("")}
+      ${resourceIds.map((id) => buildingRow(id, planet, view.player, universe.speed, now, busy, buildMods, view.economy.energy, view.economy, view)).join("")}
       </div>
       <h3 class="subhead">${isMini ? "Structures &amp; anomaly specials" : "Structures"}</h3>
       <div class="item-grid" data-testid="facility-tile-grid">
-      ${facilityIds.map((id) => buildingRow(id, planet, view.player, universe.speed, now, busy, buildMods, view.economy.energy, view.economy)).join("")}
+      ${facilityIds.map((id) => buildingRow(id, planet, view.player, universe.speed, now, busy, buildMods, view.economy.energy, view.economy, view)).join("")}
       </div>
       ${
         buildQueueHtml(planet, now) ||
@@ -508,7 +508,7 @@ export function shipyardPage(view: PlayerView, busy: boolean): string {
       <h2>Shipyard</h2>
       ${shipyardClassHint(view)}
       <div class="item-grid" data-testid="ship-tile-grid">
-      ${buildable.map((id) => shipRow(id, planet, busy, mods.shipCostMult, mods.shipTimeMult, view.universe.speed, view.player.research, { productionPerHour: view.economy?.productionPerHour, storage: view.economy?.storage, now })).join("")}
+      ${buildable.map((id) => shipRow(id, planet, busy, mods.shipCostMult, mods.shipTimeMult, view.universe.speed, view.player.research, { productionPerHour: view.economy?.productionPerHour, storage: view.economy?.storage, now }, view)).join("")}
       </div>
       ${
         shipQueueHtml(planet, now) ||
@@ -546,7 +546,7 @@ export function defensesPage(view: PlayerView, busy: boolean): string {
     <section class="panel" data-testid="defenses-panel">
       <h2>Defenses</h2>
       <div class="item-grid" data-testid="defense-tile-grid">
-      ${WEAKEST_FIRST_DEFENSES.map((id) => defenseRow(id, planet, busy, mods.defenseTimeMult, view.universe.speed, { productionPerHour: view.economy?.productionPerHour, storage: view.economy?.storage, now })).join("")}
+      ${WEAKEST_FIRST_DEFENSES.map((id) => defenseRow(id, planet, busy, mods.defenseTimeMult, view.universe.speed, { productionPerHour: view.economy?.productionPerHour, storage: view.economy?.storage, now }, view)).join("")}
       </div>
       ${
         defenseQueueHtml(planet, now) ||

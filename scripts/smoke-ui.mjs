@@ -16,6 +16,7 @@ import { createActiveWaitClock } from "./active-wait-clock.mjs";
  */
 import { createRequire } from "node:module";
 import { runPollCadence } from "./poll-cadence-e2e.mjs";
+import { spawnSync } from "node:child_process";
 import { fleetToStep2 } from "./lib/fleet-two-step.mjs";
 import { captureBrowserErrors } from "./browser-error-capture.mjs";
 import { armWhatsNewDismiss, dismissWhatsNew } from "./lib/dismiss-whats-new.mjs";
@@ -1209,4 +1210,11 @@ const api = await apiSmoke();
 const authGoals = await authAndGoalsSmoke();
 const ui = await uiSmoke();
 const poll = await runPollCadence();
+const colonyHide = spawnSync(process.execPath, ["scripts/colony-search-hide-e2e.mjs"], {
+  stdio: "inherit",
+  env: process.env,
+});
+if (colonyHide.status !== 0) {
+  throw new Error(`colony search hide e2e failed with status ${colonyHide.status}`);
+}
 console.log(JSON.stringify({ ok: true, api, authGoals, ui, poll }, null, 2));
