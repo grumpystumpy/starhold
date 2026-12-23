@@ -11,6 +11,25 @@ import {
 } from "./agent-keys.js";
 import { MESSAGE_RETENTION_MS } from "@starhold/game";
 import { resetMemoryUniverse, withUniverse } from "./store.js";
+import {
+  AGENT_KEY_FORBIDDEN_ROUTES,
+  pathMatches,
+} from "./agent-parity.js";
+import {
+  AGENT_STATE_SECTIONS,
+  attachStateSections,
+  detailSectionsFromView,
+} from "./agent-reads.js";
+import { compactStateFromView } from "./agent-tools.js";
+import {
+  advanceUniverse,
+  createUniverse,
+  energyFactor,
+  galaxyViewFor,
+  joinUniverse,
+  launchFleet,
+  playerView,
+} from "@starhold/game";
 
 async function signupJoin(app: ReturnType<typeof createApp>, email: string, name: string) {
   const signup = await app.request("/api/auth/signup", {
@@ -131,7 +150,7 @@ describe("agent connector", () => {
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
       body: JSON.stringify({ current: "starhold-agent", next: "starhold-other" }),
     });
-    assert.equal(change.status, 401);
+    assert.equal(change.status, 403);
   });
 
   it("rate-limits a key at 30 calls per minute", async () => {
@@ -438,5 +457,182 @@ describe("agent connector", () => {
     const logs = memoryAgentLogsForTests();
     assert.equal(logs.some((row) => row.id === "agl_old"), false);
     assert.ok(logs.some((row) => row.tool === "get_state" && row.createdAt >= now - 5_000));
+  });
+
+  it("returns 403 when an agent key hits a forbidden account route", async () => {
+    const app = createApp();
+    const { cookie } = await signupJoin(app, "forbid@example.com", "ForbidPilot");
+    const created = await app.request("/api/account/agent-keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ label: "bot" }),
+    });
+    const { key } = (await created.json()) as { key: string };
+    for (const route of AGENT_KEY_FORBIDDEN_ROUTES) {
+      const path = route.path
+        .replace(":provider", "google")
+        .replace(":case", "combat")
+        .replace(":shareCode", "sh_none")
+        .replace(":id", "none");
+      const res = await app.request(path, {
+        method: route.method,
+        headers: {
+          Authorization: `Bearer ${key}`,
+          "Content-Type": "application/json",
+        },
+        body: route.method === "GET" ? undefined : JSON.stringify({}),
+      });
+      assert.equal(res.status, 403, `${route.method} ${path}`);
+      assert.equal(pathMatches(route.path, path), true);
+    }
+  });
+
+  it("lets an agent switch planets, read detail, and keep compact since", async () => {
+    const app = createApp();
+    const { cookie, playerId, planet } = await signupJoin(app, "parity@example.com", "ParityPilot");
+    let colonyId = "";
+    await withUniverse((universe) => {
+      const player = universe.players[playerId]!;
+      const home = universe.planets[planet.id]!;
+      player.research.astrophysics = 1;
+      home.ships.colonyShip = 1;
+      home.resources = { metal: 20_000, crystal: 20_000, deuterium: 20_000 };
+      const galaxy = galaxyViewFor(
+        universe,
+        playerId,
+        home.coords.galaxy,
+        home.coords.system,
+      );
+      const empty = galaxy.slots.find((slot) => !slot.planetId);
+      const launched = launchFleet(universe, {
+        playerId,
+        mission: "colonize",
+        ships: { colonyShip: 1 },
+        targetCoords: empty!.coords,
+      });
+      if (!launched.ok) throw new Error(launched.error);
+      advanceUniverse(universe, launched.fleet.arrivesAt);
+      colonyId = player.planetIds.find((id) => id !== planet.id) ?? "";
+      const colony = universe.planets[colonyId]!;
+      colony.resources = { metal: 20_000, crystal: 20_000, deuterium: 5_000 };
+    }, { playerIds: [playerId] });
+    assert.ok(colonyId);
+
+    const created = await app.request("/api/account/agent-keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ label: "bot" }),
+    });
+    const { key } = (await created.json()) as { key: string };
+
+    const compact = toolPayload(
+      await (await mcp(app, key, "tools/call", { name: "get_state", arguments: {} })).json(),
+    );
+    assert.equal(typeof compact.etag, "string");
+    const unchanged = toolPayload(
+      await (
+        await mcp(app, key, "tools/call", {
+          name: "get_state",
+          arguments: { since: compact.etag },
+        })
+      ).json(),
+    );
+    assert.equal(unchanged.unchanged, true);
+
+    const detail = toolPayload(
+      await (
+        await mcp(app, key, "tools/call", {
+          name: "get_state",
+          arguments: { include: ["planets", "research", "highscores", "galaxy"] },
+        })
+      ).json(),
+    ) as {
+      planets: Array<{ id: string; b: Record<string, number>; sh: Record<string, number> }>;
+      research: { lv: Record<string, number> };
+      highscores: { points: number; rank: number | null };
+      galaxy: { slots: unknown[] };
+    };
+    assert.equal(detail.planets.length, 2);
+    assert.equal(typeof detail.highscores.points, "number");
+    assert.ok(Array.isArray(detail.galaxy.slots));
+    assert.equal(typeof detail.research.lv.energyTech, "number");
+
+    const switched = toolPayload(
+      await (
+        await mcp(app, key, "tools/call", {
+          name: "act",
+          arguments: { actions: [{ a: "selectPlanet", planet: colonyId }] },
+        })
+      ).json(),
+    ) as { results: Array<{ ok: boolean; err?: string }> };
+    assert.equal(switched.results[0]?.ok, true, switched.results[0]?.err);
+
+    const built = toolPayload(
+      await (
+        await mcp(app, key, "tools/call", {
+          name: "act",
+          arguments: { actions: [{ a: "build", id: "solarPlant", planet: colonyId }] },
+        })
+      ).json(),
+    ) as { results: Array<{ ok: boolean; err?: string }> };
+    assert.equal(built.results[0]?.ok, true, built.results[0]?.err);
+
+    const universe = toolPayload(
+      await (
+        await mcp(app, key, "tools/call", {
+          name: "get_view",
+          arguments: { section: "universe" },
+        })
+      ).json(),
+    ) as { players: unknown[] };
+    assert.ok(universe.players.length >= 1);
+  });
+
+  it("measures opt-in sections against separate detail tools on a 4-planet save", async () => {
+    const universe = createUniverse("Measure Drift", 8);
+    const joined = joinUniverse(universe, "MeasurePilot", 50_000_000);
+    const player = universe.players[joined.player.id]!;
+    player.research.astrophysics = 3;
+    const home = universe.planets[joined.planet.id]!;
+    home.ships.colonyShip = 3;
+    home.resources = { metal: 50_000, crystal: 50_000, deuterium: 50_000 };
+    for (let i = 0; i < 3; i++) {
+      const galaxy = galaxyViewFor(
+        universe,
+        player.id,
+        home.coords.galaxy,
+        home.coords.system,
+      );
+      const empty = galaxy.slots.find((slot) => !slot.planetId);
+      assert.ok(empty);
+      const launched = launchFleet(universe, {
+        playerId: player.id,
+        mission: "colonize",
+        ships: { colonyShip: 1 },
+        targetCoords: empty!.coords,
+      });
+      assert.equal(launched.ok, true, launched.ok ? "" : launched.error);
+      if (!launched.ok) return;
+      advanceUniverse(universe, launched.fleet.arrivesAt);
+    }
+    assert.equal(player.planetIds.length, 4);
+    const view = playerView(universe, player.id);
+    const compact = compactStateFromView(view);
+    const sections = attachStateSections(compact, universe, player.id, [
+      ...AGENT_STATE_SECTIONS,
+    ]);
+    const tools: Record<string, unknown> = {};
+    for (const section of AGENT_STATE_SECTIONS) {
+      tools[`get_${section}`] = detailSectionsFromView(universe, player.id, [section]);
+    }
+    const compactBytes = Buffer.byteLength(JSON.stringify(compact));
+    const sectionsBytes = Buffer.byteLength(JSON.stringify(sections));
+    const toolsBytes = Buffer.byteLength(JSON.stringify(tools));
+    assert.ok(compactBytes < sectionsBytes);
+    assert.ok(compactBytes < toolsBytes);
+    assert.equal(energyFactor(universe.planets[player.planetIds[1]!]!), 1);
+    console.log(
+      JSON.stringify({ compactBytes, sectionsBytes, toolsBytes, planets: 4 }),
+    );
   });
 });

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { MAP_SLOTS } from "./catalog.js";
 import { installDeterministicInputs } from "./test-determinism.js";
+import { energyFactor, energyProduced, energyUsed } from "./formulas-build.js";
 import {
   advanceUniverse,
   createUniverse,
@@ -75,6 +76,14 @@ describe("P0/P1 parity — fleets & galaxy", () => {
     if (!colonize.ok) return;
     advanceUniverse(universe, colonize.fleet.arrivesAt);
     assert.equal(universe.players[a.player.id].planetIds.length, 2);
+    const foundedId = universe.players[a.player.id].planetIds.find(
+      (id) => id !== a.planet.id,
+    )!;
+    const founded = universe.planets[foundedId]!;
+    assert.equal(founded.buildings.solarPlant, 1);
+    assert.equal(founded.buildings.metalMine, 0);
+    assert.equal(energyUsed(founded), 0);
+    assert.equal(energyFactor(founded), 1);
 
     const colonyId = universe.players[a.player.id].planetIds.find(
       (id) => id !== a.planet.id,
@@ -139,6 +148,19 @@ describe("P0/P1 parity — fleets & galaxy", () => {
     const ret = universe.fleets[harvest.fleet.id];
     assert.ok(ret);
     assert.ok(ret.cargo.metal + ret.cargo.crystal > 0);
+  });
+
+  it("slot 10 starting mines and solar 1 yield energy factor 0.364", () => {
+    const universe = createUniverse("Slot Ten Drift", 8);
+    const { planet } = joinUniverse(universe, "ColdStart", 92_000_000);
+    planet.coords = { ...planet.coords, slot: 10 };
+    planet.buildings.metalMine = 1;
+    planet.buildings.crystalMine = 1;
+    planet.buildings.solarPlant = 1;
+    planet.buildings.deutSynth = 0;
+    assert.equal(energyUsed(planet), 44);
+    assert.equal(energyProduced(planet), 16);
+    assert.equal(Number(energyFactor(planet).toFixed(3)), 0.364);
   });
 
   it("builds probe via shipyard after yard unlock", () => {
