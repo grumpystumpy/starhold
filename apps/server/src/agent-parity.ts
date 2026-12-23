@@ -165,6 +165,7 @@ export const AGENT_ROUTE_EXCLUSIONS: readonly AgentRouteExclusion[] = [
   { method: "POST", path: "/api/e2e/grant", reason: "e2e hook" },
   { method: "POST", path: "/api/e2e/graduate-newbie", reason: "e2e hook" },
   { method: "POST", path: "/api/season/hook", reason: "e2e hook" },
+  { method: "POST", path: "/api/fleet/logistics", reason: "Gather/spread logistics is not on the agent connector yet; a real logistics action is planned next." },
 ];
 
 export const AGENT_KEY_FORBIDDEN_ROUTES: readonly AgentRouteExclusion[] =
