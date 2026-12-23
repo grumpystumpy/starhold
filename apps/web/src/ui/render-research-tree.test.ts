@@ -245,10 +245,11 @@ describe("research tree map", () => {
     const view = mockPlayerView();
     const page = pageHtml("research", view, false, null);
     assert.ok(page.includes('data-testid="research-panel"'));
-    assert.ok(page.includes('data-testid="research-tree-map"'));
+    assert.ok(page.includes('id="research-tree"'));
+    assert.equal(page.includes('data-testid="research-tree-map"'), false);
     for (const id of RESEARCH_ORDER) {
       assert.ok(page.includes(`data-testid="research-${id}"`));
-      assert.ok(page.includes(`data-testid="research-tree-node-${id}"`));
+      assert.equal(page.includes(`data-testid="research-tree-node-${id}"`), false);
     }
   });
 });

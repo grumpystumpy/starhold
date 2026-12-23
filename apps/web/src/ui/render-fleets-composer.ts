@@ -402,7 +402,7 @@ export function fleetComposer(
       </label>`;
         })
         .join("")
-    : `<p class="hint" data-testid="fleet-orbit-empty">No ships in orbit on this colony. Build at the shipyard or park a fleet here. <a href="/shipyard" data-nav="shipyard" data-testid="fleet-empty-shipyard">Go to Shipyard</a></p>`;
+    : `<div class="empty-hangar" data-testid="fleet-orbit-empty"><img src="/assets/ui/empty-orbit.svg" alt="" width="128" height="96" /><p class="hint">No ships in orbit on this colony. Build at the shipyard or park a fleet here.</p><p><a href="/shipyard" data-nav="shipyard" data-testid="fleet-empty-shipyard">Go to Shipyard</a></p></div>`;
 
   const cargoBlock =
     mission === "transport"

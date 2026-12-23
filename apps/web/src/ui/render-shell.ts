@@ -598,9 +598,9 @@ export function shellHtml(
         ${quickJumpChromeHtml(view)}
       </header>
       ${vacationBannerHtml(view)}
-      <div data-flash-slot>${flashHtml(state.error, state.notice, !session.account)}</div>
       <button type="button" class="idle-pause" data-testid="idle-pause"${session.idlePaused ? "" : " hidden"}>Paused, tap to resume</button>
       ${resourceBar(view, state.busy, activePage)}
+      <div data-flash-slot>${flashHtml(state.error, state.notice, !session.account)}</div>
       <div class="shell-body">
         ${leftNav(view, activePage, state.busy)}
         <main class="shell-main" data-testid="page-${activePage}" id="page-main">

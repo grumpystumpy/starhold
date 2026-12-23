@@ -118,6 +118,8 @@ export function storageSubHtml(
   } else if (state.kind === "filling") {
     stateSpan = `<span class="storage-state" data-testid="res-full-in-${cls}" aria-label="${state.text}">${state.text}</span>`;
   }
-  const base = `+${fmt(perHour)}/h · cap ${fmt(cap)}`;
-  return state.text ? `${base} · ${stateSpan}` : base;
+  const base = `<span class="res-sub-rate">+${fmt(perHour)}/h · cap ${fmt(cap)}</span>`;
+  return state.text
+    ? `${base}<span class="res-sub-fill"> · ${stateSpan}</span>`
+    : base;
 }

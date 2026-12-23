@@ -140,9 +140,14 @@ describe("settleMutation coverage for exported POST actions", () => {
             throw new TypeError("Failed to fetch");
           };
           await (module[name] as (...args: unknown[]) => Promise<void>)(...argsFor(name));
+          const safeRetry = name === "doUpgrade" || name === "doResearch";
           assert.deepEqual(events, name === "doClaimAnonymous"
             ? ["POST", "GET", "GET"]
-            : ["POST", "GET"], `${name} must make exactly one POST followed by refreshed state reads`);
+            : safeRetry
+              ? ["POST", "GET", "POST", "GET"]
+              : ["POST", "GET"], safeRetry
+            ? `${name} may resend once after a fresh read proves the order missed`
+            : `${name} must make exactly one POST followed by refreshed state reads`);
           covered.push(name);
         }
       }

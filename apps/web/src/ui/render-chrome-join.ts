@@ -694,11 +694,10 @@ export function buildingRow(
         BUILDING_ART[id],
         `<div class="item-detail-copy">
         <h3>${escapeHtml(def.name)} <span class="meta">L${fmt(level)}</span> ${tip.html}</h3>
-        <p>${escapeHtml(def.description)}</p>
+        ${flavorLine("building", id, def.description)}
         <div class="meta">Next: ${costIconHtml(cost)} ${fmtCost(cost)} · ${fmtEta(secs)}${energyHtml}${storageLine ? `<span class="catalog-phone-extra"> · ${escapeHtml(storageLine)}</span>` : ""}</div>
         ${prereqList("building", id, buildingPrereqRows(id, planet))}
         ${outputDelta("building", id, buildingOutputDelta(id, level, def.produces, def.energyUsePerLevel))}
-        ${flavorLine("building", id, def.description)}
         ${wreckHtml}
       </div>`,
       )}

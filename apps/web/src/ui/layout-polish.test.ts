@@ -1,0 +1,132 @@
+import "../test-dom";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { RESEARCH_ORDER, type PlayerView } from "@starhold/game";
+import { buildingRow } from "./render-chrome-join";
+import { defenseRow, researchRow, shipRow } from "./render-chrome-rows";
+import { messagesPageHtml, setInboxFilter, setReportCategory } from "./render-messages";
+import { pageHtml } from "./render-pages";
+import { setSelectedItemKey } from "./item-select";
+import { setResearchViewForTests } from "../research-view";
+
+function overviewView(): PlayerView {
+  return {
+    now: 1_700_000_000_000,
+    player: {
+      id: "p1",
+      name: "Commander",
+      cosmetics: {},
+      research: {},
+      researchQueue: [],
+    },
+    planet: {
+      id: "home",
+      name: "Home",
+      kind: "planet",
+      coords: { galaxy: 1, system: 1, slot: 1 },
+      resources: { metal: 2500, crystal: 400, deuterium: 50 },
+      buildings: { metalMine: 1, researchLab: 1, shipyard: 1 },
+      ships: { scout: 1 },
+      defenses: { laserBattery: 1 },
+      buildQueue: [],
+      shipQueue: [],
+      defenseQueue: [],
+    },
+    planetArt: { artId: "earth", artUrl: "", artThumbUrl: "" },
+    ownedPlanets: [],
+    economy: {
+      fields: { used: 1, cap: 100, remaining: 99 },
+      positionMult: { metal: 1, crystal: 1, deuterium: 1, energy: 1 },
+      energy: { factor: 1, produced: 100, used: 50 },
+      temperatureK: 250,
+    },
+    goals: [],
+    universe: { speed: 1, fleetSpeed: 1, name: "Alpha" },
+    onboarding: {
+      dismissed: false,
+      allClaimed: false,
+      completedCount: 0,
+      steps: [],
+    },
+  } as unknown as PlayerView;
+}
+
+function countText(html: string, text: string): number {
+  return html.split(text).length - 1;
+}
+
+describe("layout polish", () => {
+  it("puts the Overview planet card before the briefing", () => {
+    const html = pageHtml("overview", overviewView(), false, null);
+    const planet = html.indexOf('data-testid="planet-horizon"');
+    const briefing = html.indexOf('data-testid="onboarding-panel"');
+    assert.ok(planet >= 0);
+    assert.ok(briefing > planet);
+  });
+
+  it("lists each research id once on the default Research page", () => {
+    setResearchViewForTests("list");
+    try {
+      const html = pageHtml("research", overviewView(), false, null);
+      for (const id of RESEARCH_ORDER) {
+        const tile = html.split(`data-testid="research-${id}"`).length - 1;
+        const node = html.split(`data-testid="research-tree-node-${id}"`).length - 1;
+        assert.equal(tile, 1, id);
+        assert.equal(node, 0, id);
+      }
+      assert.match(html, /data-testid="research-btn-energyTech"/);
+      assert.match(html, /id="research-tree"/);
+    } finally {
+      setResearchViewForTests(null);
+    }
+  });
+
+  it("shows Combat as a tab once in the inbox and still filters every category", () => {
+    setInboxFilter("all");
+    setReportCategory("all");
+    const html = messagesPageHtml(overviewView(), { filter: "all" });
+    const combatTabs = [...html.matchAll(/<button\b[^>]*>Combat/g)];
+    assert.equal(combatTabs.length, 1);
+    assert.match(html, /data-testid="inbox-filter-all"/);
+    assert.match(html, /data-testid="inbox-filter-combat"/);
+    assert.match(html, /data-testid="inbox-filter-spy"/);
+    assert.match(html, /data-testid="inbox-filter-alerts"/);
+    assert.match(html, /data-testid="report-tab-expeditions"/);
+    assert.match(html, /data-testid="report-tab-transport"/);
+    setReportCategory("expeditions");
+    const expeditions = messagesPageHtml(overviewView(), { filter: "all" });
+    assert.match(expeditions, /data-report-category="expeditions"/);
+    setReportCategory("all");
+    setInboxFilter("all");
+  });
+
+  it("shows each detail description once", () => {
+    setSelectedItemKey("building:metalMine");
+    const building = buildingRow(
+      "metalMine",
+      overviewView().planet,
+      overviewView().player,
+      1,
+      1_700_000_000_000,
+      false,
+    );
+    assert.equal(countText(building, "<em>Pulls metal from the crust. Needs energy.</em>"), 1);
+    assert.doesNotMatch(building, /<p>Pulls metal from the crust\. Needs energy\.<\/p>/);
+    setSelectedItemKey("ship:scout");
+    const ship = shipRow("scout", overviewView().planet, false);
+    const shipDesc = ship.match(/<em>([^<]+)<\/em>/)?.[1] ?? "";
+    assert.ok(shipDesc.length > 0);
+    assert.equal(countText(ship, `<em>${shipDesc}</em>`), 1);
+    setSelectedItemKey("defense:laserBattery");
+    const gun = defenseRow("laserBattery", overviewView().planet, false);
+    const gunDesc = gun.match(/<em>([^<]+)<\/em>/)?.[1] ?? "";
+    assert.ok(gunDesc.length > 0);
+    assert.equal(countText(gun, `<em>${gunDesc}</em>`), 1);
+    setSelectedItemKey("research:energyTech");
+    const research = researchRow("energyTech", overviewView(), false);
+    const researchDesc = research.match(/<em>([^<]+)<\/em>/)?.[1] ?? "";
+    assert.ok(researchDesc.length > 0);
+    assert.equal(countText(research, `<em>${researchDesc}</em>`), 1);
+    setSelectedItemKey(null);
+  });
+});

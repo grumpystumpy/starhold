@@ -191,7 +191,12 @@ describe("catalog tiles", () => {
     assert.match(page, /data-testid="research-btn-energyTech"/);
     assert.match(page, /data-testid="item-tile-name-research-energyTech">Power Discipline</);
     assert.match(page, /data-testid="research-level-energyTech"[^>]*>L0</);
-    assert.match(page, /data-testid="research-tree-map"/);
+    assert.doesNotMatch(page, /data-testid="research-tree-map"/);
+    assert.match(page, /data-testid="research-view-list"/);
+    const listed = [...page.matchAll(/data-testid="research-([a-zA-Z]+)"/g)].map((row) => row[1]);
+    for (const id of RESEARCH_ORDER) {
+      assert.equal(listed.filter((value) => value === id).length, 1, id);
+    }
   });
 
   it("keeps unselected tile names readable and dims only the art", () => {
