@@ -8,7 +8,7 @@ import {
   type PlayerView,
 } from "@starhold/game";
 import { comingUpListHtml, comingUpTeaserHtml } from "./render-coming-up";
-import { dashboardHtml } from "./render-dashboard";
+import { dashboardHtml, livePageColumnHtml } from "./render-dashboard";
 import { seasonsPage } from "./render-seasons";
 import { seasonAchievementsHtml } from "./render-season-achievements";
 
@@ -40,6 +40,8 @@ describe("coming up and season achievements UI", () => {
     assert.match(html, /data-testid="season-achievements"/);
     assert.match(html, /data-testid="season-achievement-seasonExpeditions"/);
     assert.match(html, /Lane Cadet/);
+    assert.match(html, /Skin · Drift lane pennant/);
+    assert.doesNotMatch(html, /Skin · drift-lane-pennant/);
     assert.match(html, /titles and planet skins only/);
     assert.match(seasonAchievementsHtml(view), /Tier 1/);
   });
@@ -56,5 +58,15 @@ describe("coming up and season achievements UI", () => {
     assert.match(html, /data-testid="coming-up-teaser"/);
     assert.match(comingUpTeaserHtml(view), /Open Seasons/);
     assert.match(comingUpListHtml(view), /Daily goal reset/);
+  });
+
+  it("keeps the Coming next card and Coming up teaser on the live-update column", () => {
+    const view = freshView();
+    const live = livePageColumnHtml(view, false, null, "overview");
+    assert.match(live, /data-testid="coming-next"/);
+    assert.match(live, /data-testid="coming-up-teaser"/);
+    const queues = live.indexOf("Build queues");
+    const teaser = live.indexOf('data-testid="coming-up-teaser"');
+    assert.ok(teaser >= 0 && queues > teaser);
   });
 });

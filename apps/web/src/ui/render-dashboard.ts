@@ -136,7 +136,7 @@ export function firstLaunchBannerHtml(now = Date.now()): string {
   </div>`;
 }
 
-function withOverviewCards(html: string, view: PlayerView): string {
+export function withOverviewCards(html: string, view: PlayerView): string {
   const cards = `${firstExpeditionOverviewHtml(view)}${comingNextCardHtml(view)}${comingUpTeaserHtml(view)}`;
   if (!cards) return html;
   const marker = `<h3 class="subhead">Build queues</h3>`;
@@ -145,13 +145,23 @@ function withOverviewCards(html: string, view: PlayerView): string {
   return `${html.slice(0, at)}${cards}${html.slice(at)}`;
 }
 
+/** Page column used by the first paint and by later live updates. */
+export function livePageColumnHtml(
+  view: PlayerView,
+  busy: boolean,
+  fleetDraft: FleetDraft | null,
+  activePage: NavPage,
+): string {
+  const column = mainColumnHtml(view, busy, fleetDraft, activePage);
+  return activePage === "overview" ? withOverviewCards(column, view) : column;
+}
+
 export function dashboardHtml(
   view: PlayerView,
   state: { error: string | null; notice: string | null; busy: boolean },
   fleetDraft: FleetDraft | null,
   activePage: NavPage,
 ): string {
-  const column = mainColumnHtml(view, state.busy, fleetDraft, activePage);
-  const main = activePage === "overview" ? withOverviewCards(column, view) : column;
+  const main = livePageColumnHtml(view, state.busy, fleetDraft, activePage);
   return `${firstLaunchBannerHtml()}${enrichResourceTitles(view, shellHtml(view, state, activePage, main))}`;
 }

@@ -17,7 +17,7 @@
     "check:sourcemaps": "node scripts/check-no-public-sourcemaps.mjs",
     "deploy:prod": "set -a; [ ! -f .env.sentry ] || . ./.env.sentry; set +a; npm run build && node scripts/upload-sentry-sourcemaps.mjs && npx wrangler d1 migrations apply starhold --remote && npx wrangler deploy",
     "smoke": "node scripts/smoke-ui.mjs",
-    "e2e": "node scripts/smoke-ui.mjs",
+    "e2e": "node scripts/smoke-ui.mjs && node scripts/coming-up-e2e.mjs",
     "perf:cpu-burst": "node scripts/cpu-burst.mjs",
     "e2e:report-layout": "node scripts/report-subwindow-layout.mjs",
     "e2e:layout": "node scripts/report-subwindow-layout.mjs && node scripts/ui-layout-check.mjs",

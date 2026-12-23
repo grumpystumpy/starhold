@@ -2,9 +2,32 @@ import type { PlayerView, SeasonAchievementTrackView } from "@starhold/game";
 import { fmt, fmtCompact } from "./format";
 import { escapeHtml } from "./render-escape";
 
+const SKIN_LABEL: Record<string, string> = {
+  "drift-lane-pennant": "Drift lane pennant",
+  "drift-lane-banner": "Drift lane banner",
+  "ember-hull-rim": "Ember hull rim",
+  "ember-hull-crown": "Ember hull crown",
+  "ash-nest-band": "Ash nest band",
+  "ash-nest-seal": "Ash nest seal",
+  "veil-scar-mark": "Veil scar mark",
+  "veil-scar-halo": "Veil scar halo",
+};
+
+export function seasonSkinLabel(skinId: string): string {
+  const named = SKIN_LABEL[skinId];
+  if (named) return named;
+  if (skinId.startsWith("season-champion-")) return "Season champion";
+  if (skinId.startsWith("season-contender-")) return "Season contender";
+  return skinId
+    .split("-")
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
 function rewardLabel(tier: SeasonAchievementTrackView["tiers"][number]): string {
   if (tier.title) return tier.title;
-  if (tier.skinId) return `Skin · ${tier.skinId}`;
+  if (tier.skinId) return `Skin · ${seasonSkinLabel(tier.skinId)}`;
   return "Cosmetic";
 }
 
