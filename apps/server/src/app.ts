@@ -139,6 +139,8 @@ import {
   sessionSecretConfigured,
 } from "./accounts.js";
 import { readSessionId } from "./cookies.js";
+import { lookupAgentKey } from "./agent-keys.js";
+import { isAgentKeyForbidden } from "./agent-parity.js";
 import { mountAllianceIntelRoutes } from "./alliance-intel-routes.js";
 import { mountAllianceMailRoutes } from "./alliance-mail-routes.js";
 import { mountCommanderMailRoutes } from "./commander-mail-routes.js";
@@ -291,6 +293,18 @@ export function createApp(): Hono {
     return gzip(c, next);
   });
   app.use("*", simpleCors);
+  app.use("/api/*", async (c, next) => {
+    const header = c.req.header("Authorization") ?? "";
+    const match = header.match(/^Bearer\s+(.+)$/i);
+    const token = (match?.[1] ?? "").trim();
+    if (token.startsWith("shk_")) {
+      const key = await lookupAgentKey(token);
+      if (key && isAgentKeyForbidden(c.req.method, c.req.path)) {
+        return c.json({ error: "Agent keys cannot use this route." }, 403);
+      }
+    }
+    return next();
+  });
   app.use("*", async (c, next) => {
     await next();
     if (!c.req.path.startsWith("/api") && c.req.path !== "/mcp") return;
