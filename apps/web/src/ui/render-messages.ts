@@ -69,7 +69,8 @@ export type InboxKind =
   | "fleetReturn"
   | "raidAlert"
   | "miniNearby"
-  | "warEnded";
+  | "warEnded"
+  | "delivery";
 
 export type InboxFilter = "all" | "combat" | "spy" | "alerts";
 
@@ -267,6 +268,8 @@ function kindLabel(kind: InboxKind): string {
       return "Mini";
     case "warEnded":
       return "War";
+    case "delivery":
+      return "Delivery";
     default: {
       const _exhaustive: never = kind;
       return _exhaustive;
@@ -310,6 +313,7 @@ export function inboxBucket(kind: InboxKind): "combat" | "spy" | "alerts" {
     case "raidAlert":
     case "miniNearby":
     case "warEnded":
+    case "delivery":
       return "alerts";
     default: {
       const _exhaustive: never = kind;

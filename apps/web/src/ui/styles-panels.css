@@ -4553,3 +4553,46 @@ code {
     flex-basis: 100%;
   }
 }
+
+/* Empire defense/cargo detail and colony logistics (B7-171 / B7-172). */
+.empire-colony-detail {
+  margin-top: 0.25rem;
+  font-size: 0.8rem;
+}
+.empire-colony-detail summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.empire-defense-list {
+  margin: 0.25rem 0 0;
+  padding-left: 1.1rem;
+}
+.logistics-panel .logistics-modes,
+.logistics-panel .logistics-check {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  min-height: 44px;
+}
+.logistics-panel fieldset {
+  border: 1px solid var(--border, #333);
+  margin: 0.5rem 0;
+  padding: 0.4rem 0.6rem;
+}
+.logistics-amounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0 0 0.4rem 1.4rem;
+}
+.logistics-amounts input {
+  width: 6.5rem;
+  min-height: 44px;
+}
+.logistics-preview {
+  overflow-x: auto;
+  max-width: 100%;
+}
