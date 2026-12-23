@@ -9,6 +9,15 @@ export interface SecurityPanelStatus {
   lastLoginAt: number;
 }
 
+export interface AgentKeyListItem {
+  id: string;
+  prefix: string;
+  label: string;
+  createdAt: number;
+  lastUsedAt: number | null;
+  revokedAt: number | null;
+}
+
 function securityTimeZone(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -65,16 +74,54 @@ export function accountNavHtml(signedIn: boolean, active: boolean, href: string)
   return `<li><a href="${escapeHtml(href)}" class="nav-link${active ? " active" : ""}" data-account-nav="security" data-testid="nav-security">${ACCOUNT_MENU_LABELS.security}</a></li>`;
 }
 
+function agentKeysHtml(
+  keys: readonly AgentKeyListItem[] | null,
+  freshKey: string | null,
+  busy: boolean,
+): string {
+  const live = (keys ?? []).filter((row) => row.revokedAt == null);
+  const rows =
+    live.length === 0
+      ? `<p class="hint" data-testid="agent-keys-empty">No agent keys yet.</p>`
+      : `<ul data-testid="agent-keys-list">${live
+          .map(
+            (row) => `<li data-testid="agent-key-${escapeHtml(row.id)}">
+              <code>${escapeHtml(row.prefix)}…</code> ${escapeHtml(row.label)}
+              <button type="button" data-agent-key-revoke="${escapeHtml(row.id)}" data-testid="agent-key-revoke-${escapeHtml(row.id)}" ${busy ? "disabled" : ""}>Revoke</button>
+            </li>`,
+          )
+          .join("")}</ul>`;
+  const once = freshKey
+    ? `<p data-testid="agent-key-once">Copy this key now. It will not be shown again.</p>
+       <p><code data-testid="agent-key-plaintext">${escapeHtml(freshKey)}</code></p>`
+    : "";
+  return `
+    <div data-testid="agent-keys">
+      <h3>Agent keys</h3>
+      <p class="hint">A key lets a Grok Bot play this commander through the MCP connector. It cannot change your password, email, or account. Revoke a key to cut that bot off.</p>
+      ${once}
+      ${rows}
+      <form id="agent-key-form" data-testid="agent-key-form">
+        <div class="join-row" style="flex-wrap:wrap;gap:0.5rem">
+          <input type="text" maxlength="40" placeholder="Label" data-testid="agent-key-label" ${busy ? "disabled" : ""} />
+          <button type="submit" data-testid="agent-key-create" ${busy ? "disabled" : ""}>Create agent key</button>
+        </div>
+      </form>
+    </div>`;
+}
+
 export function securityPageHtml(
   status: SecurityPanelStatus | null,
   codes: readonly string[] | null,
   busy: boolean,
   vacationOn = false,
   timeZone?: string,
+  agentKeys: readonly AgentKeyListItem[] | null = null,
+  freshAgentKey: string | null = null,
 ): string {
   const vacation = vacationModeHtml(vacationOn, busy);
   if (!status) {
-    return `<section class="panel" data-testid="security-panel"><h2>Security</h2><p>Loading security…</p>${vacation}${logoutThisDeviceHtml(busy)}</section>`;
+    return `<section class="panel" data-testid="security-panel"><h2>Security</h2><p>Loading security…</p>${agentKeysHtml(agentKeys, freshAgentKey, busy)}${vacation}${logoutThisDeviceHtml(busy)}</section>`;
   }
   const codeBlock =
     codes && codes.length > 0
@@ -110,6 +157,7 @@ export function securityPageHtml(
         </div>
       </form>
       ${codeBlock}
+      ${agentKeysHtml(agentKeys, freshAgentKey, busy)}
       ${vacation}
       ${logoutThisDeviceHtml(busy)}
     </section>`;

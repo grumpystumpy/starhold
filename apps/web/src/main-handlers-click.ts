@@ -67,6 +67,8 @@ import {
   doRequestEmailReset,
   doConfirmEmailReset,
   doRevokeOtherSessions,
+  doCreateAgentKey,
+  doRevokeAgentKey,
   doTradeResources,
   doAcceptAllianceNap,
   doCancelAllianceRelation,
@@ -1259,6 +1261,14 @@ export function bindClickHandlers(): void {
       if (closestActionEl(target, "[data-security-revoke]")) {
         ev.preventDefault();
         void doRevokeOtherSessions();
+        return;
+      }
+
+      const agentRevoke = closestActionEl(target, "[data-agent-key-revoke]");
+      if (agentRevoke) {
+        ev.preventDefault();
+        const id = agentRevoke.getAttribute("data-agent-key-revoke");
+        if (id) void doRevokeAgentKey(id);
         return;
       }
 
@@ -2860,6 +2870,14 @@ export function bindClickHandlers(): void {
       const current = form.querySelector<HTMLInputElement>("[data-testid='security-current-password']")?.value ?? "";
       const next = form.querySelector<HTMLInputElement>("[data-testid='security-next-password']")?.value ?? "";
       void doChangePassword(current, next);
+      return;
+    }
+
+    if (form.id === "agent-key-form") {
+      ev.preventDefault();
+      if (session.busy) return;
+      const label = form.querySelector<HTMLInputElement>("[data-testid='agent-key-label']")?.value ?? "";
+      void doCreateAgentKey(label);
       return;
     }
 

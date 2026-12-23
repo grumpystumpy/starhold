@@ -7,7 +7,7 @@ import type {
   ResearchId,
   ShipId,
 } from "@starhold/game";
-import type { AuthAccount, SecurityStatus } from "./api";
+import type { AgentKeyRow, AuthAccount, SecurityStatus } from "./api";
 import type { AccountMenuPage, NavPage } from "./ui/nav";
 import type { FleetDraft } from "./ui/render-fleets-draft";
 
@@ -56,6 +56,9 @@ export const session = {
   securityFor: null as string | null,
   /** Plaintext recovery codes from the latest generate. Shown once. */
   recoveryCodes: null as string[] | null,
+  agentKeys: null as AgentKeyRow[] | null,
+  /** Plaintext agent key from the latest create. Shown once. */
+  newAgentKey: null as string | null,
   /** Pending anonymous playerId offer for guest-save linking. */
   claimablePlayerId: null as string | null,
   pollTimer: undefined as number | undefined,

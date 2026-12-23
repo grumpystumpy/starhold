@@ -57,6 +57,9 @@ describe("security page", () => {
     assert.match(html, /data-testid="security-logout"/);
     assert.match(html, />Log out</);
     assert.match(html, /data-testid="security-recovery-generate"/);
+    assert.match(html, /data-testid="agent-keys"/);
+    assert.match(html, /data-testid="agent-key-create"/);
+    assert.match(html, /Create agent key/);
     assert.match(html, /data-testid="security-recovery-remaining"/);
     assert.match(html, /Recovery codes left: 3/);
     assert.match(html, /pilot@starhold\.test/);

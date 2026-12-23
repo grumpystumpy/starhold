@@ -18,6 +18,9 @@ import {
   fetchAllianceChat,
   fetchCommanderMail,
   fetchSecurity,
+  fetchAgentKeys,
+  createAgentKey,
+  revokeAgentKey,
   fetchState,
   peekCachedState,
   changeAccountPassword,
@@ -1010,6 +1013,8 @@ export async function doLogout(): Promise<void> {
   session.security = null;
   session.securityFor = null;
   session.recoveryCodes = null;
+  session.agentKeys = null;
+  session.newAgentKey = null;
   session.accountMenu = null;
   session.saveProgressOpen = false;
   session.pendingAccountSwitch = null;
@@ -1143,9 +1148,49 @@ export async function loadSecurity(): Promise<void> {
   if (!session.account) return;
   try {
     session.security = await fetchSecurity();
+    const listed = await fetchAgentKeys();
+    session.agentKeys = listed.keys;
   } catch (err) {
     setFlash("error", err instanceof Error ? err.message : "Could not load security.");
   } finally {
+    schedulePaint();
+  }
+}
+
+export async function doCreateAgentKey(label: string): Promise<void> {
+  if (session.busy) return;
+  session.busy = true;
+  clearFlash();
+  schedulePaint();
+  try {
+    const created = await createAgentKey(label);
+    session.newAgentKey = created.key;
+    const listed = await fetchAgentKeys();
+    session.agentKeys = listed.keys;
+    setFlash("notice", "Agent key created. Copy it now.");
+  } catch (err) {
+    setFlash("error", authFlashMessage(err, "Could not create agent key."));
+  } finally {
+    session.busy = false;
+    schedulePaint();
+  }
+}
+
+export async function doRevokeAgentKey(id: string): Promise<void> {
+  if (session.busy) return;
+  session.busy = true;
+  clearFlash();
+  schedulePaint();
+  try {
+    await revokeAgentKey(id);
+    session.newAgentKey = null;
+    const listed = await fetchAgentKeys();
+    session.agentKeys = listed.keys;
+    setFlash("notice", "Agent key revoked.");
+  } catch (err) {
+    setFlash("error", authFlashMessage(err, "Could not revoke agent key."));
+  } finally {
+    session.busy = false;
     schedulePaint();
   }
 }

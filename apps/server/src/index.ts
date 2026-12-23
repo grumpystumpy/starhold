@@ -15,12 +15,18 @@ const webDist = path.resolve(here, "../../web/dist");
 if (existsSync(webDist)) {
   app.use("/*", async (c, next) => {
     await next();
-    if (c.req.path.startsWith("/api")) return;
+    if (c.req.path.startsWith("/api") || c.req.path === "/mcp") return;
     const value = staticCacheControl(c.req.path);
     if (value) c.header("Cache-Control", value);
   });
-  app.use("/*", serveStatic({ root: webDist }));
-  app.get("*", serveStatic({ root: webDist, path: "index.html" }));
+  app.use("/*", async (c, next) => {
+    if (c.req.path === "/mcp") return next();
+    return serveStatic({ root: webDist })(c, next);
+  });
+  app.get("*", async (c, next) => {
+    if (c.req.path === "/mcp") return next();
+    return serveStatic({ root: webDist, path: "index.html" })(c, next);
+  });
 }
 
 const port = Number(process.env.PORT ?? 3001);
