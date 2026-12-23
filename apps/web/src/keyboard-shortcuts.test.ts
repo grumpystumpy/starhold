@@ -11,6 +11,7 @@ import {
 import {
   isShortcutEditableTarget,
   resolveKeyboardShortcut,
+  shortcutOverlayOpen,
   type ShortcutResolveInput,
 } from "./keyboard-shortcuts";
 import { helpPageHtml } from "./ui/render-help";
@@ -130,6 +131,34 @@ describe("desktop keyboard shortcuts", () => {
     );
     assert.equal(isShortcutEditableTarget({ tagName: "BUTTON" }), false);
     assert.equal(isShortcutEditableTarget(null), false);
+  });
+
+  it("does not treat a closed phone More sheet as an open dialog", () => {
+    session.phoneMoreOpen = false;
+    const closedSheet = {
+      hasAttribute: (name: string) => name === "hidden" ? false : false,
+      closest: (sel: string) => (sel === "[hidden]" ? {} : null),
+      getClientRects: () => ({ length: 0 }),
+    };
+    assert.equal(
+      shortcutOverlayOpen({
+        querySelector: () => null,
+        querySelectorAll: () => [closedSheet],
+      }),
+      false,
+    );
+    const openSheet = {
+      hasAttribute: () => false,
+      closest: () => null,
+      getClientRects: () => ({ length: 1 }),
+    };
+    assert.equal(
+      shortcutOverlayOpen({
+        querySelector: () => null,
+        querySelectorAll: () => [openSheet],
+      }),
+      true,
+    );
   });
 
   it("leaves Escape, Tab, Enter, and Space alone", () => {

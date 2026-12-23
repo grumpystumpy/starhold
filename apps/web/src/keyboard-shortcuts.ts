@@ -56,20 +56,40 @@ export function isShortcutEditableTarget(target: unknown): boolean {
   );
 }
 
+function overlayNodeOpen(node: unknown): boolean {
+  if (!node || typeof node !== "object") return false;
+  const el = node as {
+    hasAttribute?: (name: string) => boolean;
+    closest?: (selector: string) => unknown;
+    getClientRects?: () => { length: number };
+  };
+  if (typeof el.hasAttribute === "function" && el.hasAttribute("hidden")) return false;
+  if (typeof el.closest === "function" && el.closest("[hidden]")) return false;
+  if (typeof el.getClientRects === "function" && el.getClientRects().length === 0) return false;
+  return true;
+}
+
 export function shortcutOverlayOpen(doc: {
   querySelector?: (selector: string) => unknown;
+  querySelectorAll?: (selector: string) => ArrayLike<unknown>;
 } | null): boolean {
   if (session.phoneMoreOpen) return true;
   if (quickJumpListOpen() || quickJumpPhoneOpen()) return true;
   if (galaxyActionSheet()) return true;
   if (commanderDossierOpenId()) return true;
   if (!doc || typeof doc.querySelector !== "function") return false;
-  if (doc.querySelector('[data-testid="whats-new"]')) return true;
-  if (doc.querySelector('[data-testid="report-subwindow"]')) return true;
-  if (doc.querySelector('[data-testid="commander-dossier"]')) return true;
-  if (doc.querySelector(".galaxy-action-sheet:not([hidden])")) return true;
-  if (doc.querySelector('[role="dialog"][aria-modal="true"]:not([hidden])')) return true;
-  return false;
+  if (overlayNodeOpen(doc.querySelector('[data-testid="whats-new"]'))) return true;
+  if (overlayNodeOpen(doc.querySelector('[data-testid="report-subwindow"]'))) return true;
+  if (overlayNodeOpen(doc.querySelector('[data-testid="commander-dossier"]'))) return true;
+  if (overlayNodeOpen(doc.querySelector(".galaxy-action-sheet:not([hidden])"))) return true;
+  if (typeof doc.querySelectorAll === "function") {
+    const dialogs = doc.querySelectorAll('[role="dialog"][aria-modal="true"]');
+    for (let i = 0; i < dialogs.length; i += 1) {
+      if (overlayNodeOpen(dialogs[i])) return true;
+    }
+    return false;
+  }
+  return overlayNodeOpen(doc.querySelector('[role="dialog"][aria-modal="true"]'));
 }
 
 export function resolveKeyboardShortcut(input: ShortcutResolveInput): ShortcutAction {
