@@ -2,7 +2,8 @@ import "../test-dom";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { RESEARCH_ORDER, type PlayerView } from "@starhold/game";
-import { buildingRow } from "./render-chrome-join";
+import { readFileSync } from "node:fs";
+import { buildingRow, resBlock } from "./render-chrome-join";
 import { defenseRow, researchRow, shipRow } from "./render-chrome-rows";
 import { messagesPageHtml, setInboxFilter, setReportCategory } from "./render-messages";
 import { pageHtml } from "./render-pages";
@@ -128,5 +129,21 @@ describe("layout polish", () => {
     assert.ok(researchDesc.length > 0);
     assert.equal(countText(research, `<em>${researchDesc}</em>`), 1);
     setSelectedItemKey(null);
+  });
+
+  it("keeps phone resource names whole, with the full name on the label", () => {
+    const crystal = resBlock("crystal", "Crystal", 400, 10, 20_000, "/icon.png");
+    const deuterium = resBlock("deuterium", "Deuterium", 50, 4, 20_000, "/icon.png");
+    assert.match(crystal, /aria-label="Crystal"/);
+    assert.match(crystal, /class="label" title="Crystal" data-testid="res-label-crystal"/);
+    assert.match(crystal, /class="res-name res-name-full">Crystal</);
+    assert.match(crystal, /class="res-name res-name-short" aria-hidden="true">Crys</);
+    assert.match(deuterium, /aria-label="Deuterium"/);
+    assert.match(deuterium, /class="res-name res-name-short" aria-hidden="true">Deut</);
+    const shellCss = readFileSync(new URL("./styles-shell.css", import.meta.url), "utf8");
+    const labelRule = shellCss.match(/\.resource-bar \.res \.label \{[^}]+\}/g)?.at(-1) ?? "";
+    assert.match(labelRule, /white-space:\s*nowrap/);
+    assert.doesNotMatch(labelRule, /overflow-wrap:\s*anywhere/);
+    assert.match(shellCss, /\.resource-bar \.res-name-short \{\s*display:\s*inline;\s*white-space:\s*nowrap;/);
   });
 });

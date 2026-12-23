@@ -27,7 +27,7 @@ import { accountNavHtml, securityHref } from "./render-security";
 import { soundSettingsHtml } from "./sound-settings";
 import { phonePushSettingsHtml, pushSettingsHtml } from "../push-alerts";
 import { readSoundEnabled } from "../settings";
-import { flashHtml, resBlock } from "./render-chrome";
+import { flashHtml, resBlock, resourceNameHtml } from "./render-chrome";
 import { escapeAttr, escapeHtml } from "./render-escape";
 import { colonyQueueClocks } from "./queue-progress";
 import { planetChipNameHtml, planetOptionText, planetStatusInnerHtml } from "./planet-status";
@@ -215,12 +215,12 @@ function resourceBar(view: PlayerView, busy: boolean, activePage: NavPage): stri
       ${resBlock("deuterium", `Deuterium ${deutTip.html}`, planet.resources.deuterium, economy.productionPerHour.deuterium, economy.storage.deuterium, RESOURCE_ART.deuterium)}
       <div class="res energy${energy.deficit ? " deficit" : ""}" data-testid="res-energy" aria-label="${escapeAttr(energy.accessible)}" title="${escapeAttr(energy.title)}">
         <span class="energy-sr">${escapeHtml(energy.accessible)}</span>
-        <span class="res-head"><img class="icon" src="${RESOURCE_ART.energy}" alt="" width="28" height="28" /><span class="label">Energy ${energyTip.html}</span></span>
+        <span class="res-head"><img class="icon" src="${RESOURCE_ART.energy}" alt="" width="28" height="28" /><span class="label" title="Energy" data-testid="res-label-energy">${resourceNameHtml("Energy", "Energy")}</span>${energyTip.html}</span>
         <span class="value">${escapeHtml(energy.net)}</span>
         <span class="sub">${escapeHtml(energy.breakdown)}</span>
       </div>
-      <div class="res starshards" title="Starshards (premium in-game currency)" data-testid="res-starshards">
-        <span class="res-head"><span class="label">Starshards ${shardsTip.html}</span></span>
+      <div class="res starshards" title="Starshards (premium in-game currency)" aria-label="Starshards" data-testid="res-starshards">
+        <span class="res-head"><span class="label" title="Starshards" data-testid="res-label-starshards">${resourceNameHtml("Starshards", "Shards")}</span>${shardsTip.html}</span>
         <span class="value" data-testid="starshards-balance">${fmt(shards)}</span>
         <span class="sub">earned in-game</span>
         ${activePage === "overview" && overviewBriefingOpen(view) ? "" : dailyClaimButtonHtml(view, busy)}

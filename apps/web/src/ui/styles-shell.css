@@ -1706,16 +1706,24 @@ button.planet-rename-pencil:focus-visible {
     height: 14px;
   }
   .resource-bar .res .label {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 0.1rem;
+    display: block;
     max-width: 100%;
     font-size: var(--fs-min);
     letter-spacing: 0;
-    white-space: normal;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: keep-all;
+  }
+  .resource-bar .res-name-full {
+    display: none;
+  }
+  .resource-bar .res-name-short {
+    display: inline;
+    white-space: nowrap;
+  }
+  .resource-bar .res-head {
+    flex-wrap: wrap;
+    justify-content: center;
   }
   .resource-bar .res-sub-fill {
     display: none;

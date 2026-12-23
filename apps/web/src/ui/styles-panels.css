@@ -1708,6 +1708,15 @@ button.galaxy-debris-badge:hover:not(:disabled) {
   color: var(--muted);
 }
 
+.res-name {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.res-name-short {
+  display: none;
+}
+
 .res .value {
   display: inline-block;
   min-width: 8ch;
