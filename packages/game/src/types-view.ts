@@ -1765,6 +1765,8 @@ export interface PlayerView {
       mines?: { metal: number; crystal: number; deuterium: number; solar: number };
       /** Total docked ships. */
       shipTotal?: number;
+      /** First colonize time. Omitted when the body has none (older homeworlds). */
+      colonizedAt?: number;
     }
   >;
   economy: EconomySnapshot;

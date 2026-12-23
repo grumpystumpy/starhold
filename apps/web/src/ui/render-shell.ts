@@ -38,6 +38,7 @@ import { infoTooltip, storageFillTitle } from "./render-tooltips";
 import { inboxUnreadCount } from "./render-messages";
 import { overviewBriefingOpen } from "./render-onboarding";
 import { quickJumpChromeHtml } from "./quick-jump";
+import { colonyControlsHtml, colonyControlsVisible, colonyMoveButtonsHtml, colonyPhoneListHtml } from "./colony-list";
 
 export function levelBonusLines(level: number): string[] {
   const b = levelBonuses(level);
@@ -233,7 +234,7 @@ function navQuery(view: PlayerView): { playerId: string; planetId: string } {
 }
 
 function planetDropdown(view: PlayerView, busy: boolean): string {
-  const bodies =
+  const source =
     view.ownedPlanets.length > 0
       ? view.ownedPlanets
       : [
@@ -247,6 +248,7 @@ function planetDropdown(view: PlayerView, busy: boolean): string {
             isMini: Boolean(view.planet.flags?.mini),
           },
         ];
+  const bodies = source;
   const options = bodies
     .map((p) => {
       const label = planetOptionText(p, view.hostileInbound ?? []);
@@ -254,7 +256,7 @@ function planetDropdown(view: PlayerView, busy: boolean): string {
       return `<option value="${escapeAttr(p.id)}"${selected}>${escapeHtml(label)}</option>`;
     })
     .join("");
-  return `<label class="nav-dropdown-wrap" data-testid="planet-dropdown-wrap"><span class="nav-dropdown-label">Colony</span><select class="nav-dropdown" data-planet-select data-testid="planet-dropdown" aria-label="Planets, moons, and mini planets" ${busy ? "disabled" : ""}>${options}</select></label>`;
+  return `${colonyControlsHtml(source.length, "phone")}<label class="nav-dropdown-wrap" data-testid="planet-dropdown-wrap"><span class="nav-dropdown-label">Colony</span><select class="nav-dropdown" data-planet-select data-testid="planet-dropdown" aria-label="Planets, moons, and mini planets" ${busy ? "disabled" : ""}>${options}</select></label>${colonyPhoneListHtml(view, busy)}`;
 }
 
 function shortcutIcon(id: NavShortcutId): string {
@@ -412,6 +414,7 @@ function planetSwitcher(
   return `
     <aside class="planet-rail" aria-label="Planets and moons" data-testid="planet-switch">
       <h2 class="rail-title">Empire</h2>
+      ${colonyControlsHtml(view.ownedPlanets.length, "rail")}
       <ul class="planet-list">
         ${bodies
           .map((p) => {
@@ -434,6 +437,7 @@ function planetSwitcher(
                   </span>
                 </span>
               </button>
+              ${colonyControlsVisible(view.ownedPlanets.length) ? colonyMoveButtonsHtml(p.id, "rail") : ""}
             </li>`;
           })
           .join("")}

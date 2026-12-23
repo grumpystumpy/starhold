@@ -838,6 +838,7 @@ export function playerView(
           mines,
           shipTotal,
           ...(sensorArrayLevel > 0 ? { sensorArrayLevel } : {}),
+          ...(typeof p.colonizedAt === "number" ? { colonizedAt: p.colonizedAt } : {}),
           ...art,
         };
       })

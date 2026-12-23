@@ -733,3 +733,150 @@ button.commander-name {
     align-items: flex-start;
   }
 }
+
+.colony-list-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.5rem;
+  margin: 0 0 0.45rem;
+  align-items: end;
+}
+
+.colony-list-controls-phone,
+.colony-phone-arrange,
+.colony-phone-list {
+  display: none;
+}
+
+.colony-move {
+  display: inline-flex;
+  gap: 0.15rem;
+  margin-left: 0.2rem;
+}
+
+.colony-move-btn {
+  min-height: 1.6rem;
+  padding: 0.1rem 0.35rem;
+  font-size: 0.75rem;
+}
+
+.planet-list > li {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.colony-phone-list {
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  flex: 1 1 100%;
+}
+
+.colony-phone-list > li {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0.15rem 0;
+}
+
+.colony-phone-pick {
+  flex: 1 1 auto;
+  min-height: 44px;
+  text-align: left;
+}
+
+.colony-list-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  font-size: var(--fs-min);
+  color: var(--muted);
+  min-width: 0;
+}
+
+.colony-search,
+.colony-sort {
+  font: inherit;
+  font-size: 0.82rem;
+  color: var(--text);
+  background: var(--bg0);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 0.25rem 0.35rem;
+  min-height: 2rem;
+  max-width: 100%;
+}
+
+.building-level-table,
+.unit-stats {
+  margin: 0.4rem 0 0;
+  min-width: 0;
+}
+
+.building-level-table-wrap,
+.unit-stats {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.building-level-table table,
+.unit-stats table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+}
+
+.building-level-table th,
+.building-level-table td,
+.unit-stats th,
+.unit-stats td {
+  text-align: left;
+  padding: 0.15rem 0.35rem;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.building-level-table tr[data-level-mark="current"] {
+  font-weight: 700;
+}
+
+.building-level-table tr[data-level-mark="next"] {
+  color: var(--accent, #e0a45a);
+}
+
+.unit-stats-sources {
+  margin: 0.25rem 0 0;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+@media (max-width: 639px) {
+  .colony-list-controls-rail {
+    display: none;
+  }
+
+  .colony-list-controls-phone {
+    display: flex;
+    flex: 1 1 100%;
+  }
+
+  .colony-phone-arrange {
+    display: block;
+    flex: 1 1 100%;
+    margin-top: 0.25rem;
+  }
+
+  .colony-phone-list {
+    display: block;
+  }
+
+  .colony-move-btn {
+    min-height: 44px;
+  }
+
+  .colony-search,
+  .colony-sort {
+    min-height: 44px;
+  }
+}
