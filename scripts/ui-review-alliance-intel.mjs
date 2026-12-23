@@ -73,6 +73,7 @@ async function shotFlow(browser, viewport, dir) {
     }, chatLine),
   ]);
   await page.getByText(chatLine).waitFor();
+  await page.getByTestId("alliance-tab-overview").click();
   await page.getByTestId("alliance-intel").scrollIntoViewIfNeeded();
   await page.screenshot({
     path: path.join(dir, "01-alliances-chat-intel.png"),

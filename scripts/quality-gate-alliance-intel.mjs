@@ -287,6 +287,7 @@ async function main() {
   logs.push("intel_shared");
 
   await pageB.getByTestId("nav-alliances").click();
+  await pageB.getByTestId("alliance-tab-overview").click();
   const openIntel = pageB.locator('[data-testid^="alliance-intel-open-"]').first();
   // Quiet commanders poll every 90s, and shared intel rides that poll.
   await openIntel.waitFor({ timeout: 120_000 });
@@ -320,6 +321,7 @@ async function main() {
 
   await pageA.reload({ waitUntil: "networkidle" });
   await pageA.getByTestId("nav-alliances").click();
+  await pageA.getByTestId("alliance-tab-messaging").click();
   await pageA.getByText(chatBody).waitFor({ timeout: 20_000 });
   await pageA.getByTestId("nav-galaxy").click();
   await pageA.getByTestId("galaxy-marker-1").waitFor({ timeout: 15_000 });
@@ -372,6 +374,7 @@ async function main() {
     throw new Error(`Joint Strike prefill target changed: ${strikeTarget}`);
   }
   await pageA.getByTestId("nav-alliances").click();
+  await pageA.getByTestId("alliance-tab-messaging").click();
   await pageA
     .getByText(new RegExp(`proposed Joint Strike on ${strikeCoords}`))
     .waitFor({ timeout: 10_000 });
