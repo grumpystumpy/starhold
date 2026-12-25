@@ -741,6 +741,7 @@ function renderReportSubwindow(view: PlayerView, busy = false): string {
 /** Full espionage layers, using display names. Closed until the player opens it. */
 export function spyReportDetailsHtml(report: EspionageReport): string {
   const lines: string[] = [];
+  if (report.summary) lines.push(report.summary);
   if (report.resources) {
     lines.push(
       `Metal ${fmt(report.resources.metal)} · Crystal ${fmt(report.resources.crystal)} · Deut ${fmt(report.resources.deuterium)}`,
