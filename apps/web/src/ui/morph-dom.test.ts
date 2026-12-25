@@ -13,10 +13,6 @@ after(() => {
 });
 
 const NAV_IDS = [
-  "galaxy-prev",
-  "galaxy-next",
-  "galaxy-galaxy-prev",
-  "galaxy-galaxy-next",
   "galaxy-jump",
   "galaxy-jump-go",
 ];
@@ -50,8 +46,8 @@ describe("galaxy page morph", () => {
     host.id = "page-main";
     document.body.append(host);
     host.innerHTML = galaxyPanel(galaxyView(10, true), false);
-    const button = host.querySelector<HTMLElement>('[data-testid="galaxy-next"]');
-    assert.ok(button, "galaxy-next rendered");
+    const button = host.querySelector<HTMLElement>('[data-testid="galaxy-jump-go"]');
+    assert.ok(button, "galaxy-jump-go rendered");
     const jump = host.querySelector<HTMLInputElement>("#galaxy-jump");
     assert.ok(jump, "galaxy-jump rendered");
     jump.value = "9:143";
@@ -126,7 +122,7 @@ describe("galaxy page morph", () => {
     morphHtml(host, galaxyPanel(galaxyView(5, false), false));
 
     const again = host.querySelector<HTMLInputElement>("#galaxy-jump");
-    assert.equal(countOf(host, "galaxy-next"), 1);
+    assert.equal(countOf(host, "galaxy-next"), 0);
     assert.equal(again, jump);
     assert.equal(again?.value, "2:88");
     assert.equal(document.activeElement, jump);

@@ -1268,10 +1268,6 @@ export function galaxyPanel(
       ${galaxyEventBanner(view)}
       <div class="galaxy-system-bar${scanner.inRange ? " is-scanner-range" : ""}" data-testid="galaxy-system-bar"${scanner.inRange ? ' data-scanner-in-range="1"' : ""}>
         <div class="galaxy-nav">
-          <div class="galaxy-nav-row galaxy-nav-row-system" data-testid="galaxy-nav-row-system">
-            <button type="button" data-galaxy-nav="prev" data-testid="galaxy-prev" ${busy ? "disabled" : ""}>◀ System</button>
-            <button type="button" data-galaxy-nav="next" data-testid="galaxy-next" ${busy ? "disabled" : ""}>System ▶</button>
-          </div>
           ${galaxyViewToggleHtml(galaxyViewMode)}
           <div class="galaxy-nav-row galaxy-nav-row-coords" data-testid="galaxy-nav-row-coords">
             <form data-galaxy-jump-form><input id="galaxy-jump" data-testid="galaxy-jump" type="text" inputmode="text" enterkeyhint="go" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Galaxy and system" placeholder="x:xxx" /><button type="submit" data-testid="galaxy-jump-go">Go</button></form>
@@ -1282,10 +1278,6 @@ export function galaxyPanel(
               busy,
               "galaxy-favorite-system",
             )}
-          </div>
-          <div class="galaxy-nav-row galaxy-nav-row-galaxy" data-testid="galaxy-nav-row-galaxy">
-            <button type="button" data-galaxy-galaxy-nav="prev" data-testid="galaxy-galaxy-prev" ${busy ? "disabled" : ""}>◀ Galaxy</button>
-            <button type="button" data-galaxy-galaxy-nav="next" data-testid="galaxy-galaxy-next" ${busy ? "disabled" : ""}>Galaxy ▶</button>
           </div>
         </div>
         <div class="system-summary-chips">
@@ -1299,7 +1291,6 @@ export function galaxyPanel(
         </div>
         ${flightSummary}
         ${scanner.hint}
-        ${nearbySystemsStripHtml(galaxy.galaxy, galaxy.system, view.scannerMoons, busy)}
         <div class="galaxy-actions" data-testid="galaxy-actions">
           ${
             view.hasResolvedExpedition === false

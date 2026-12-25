@@ -182,16 +182,15 @@ describe("galaxy jump controls", () => {
     const html = galaxyPanel(view, false);
     assert.match(html, /<form data-galaxy-jump-form>/);
     assert.match(html, /inputmode="text" enterkeyhint="go" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/);
-    assert.match(html, /data-testid="galaxy-nav-row-galaxy"[^>]*>[\s\S]*?data-testid="galaxy-galaxy-prev"[\s\S]*?data-testid="galaxy-galaxy-next"/);
+    assert.doesNotMatch(html, /data-testid="galaxy-nav-row-galaxy"/);
+    assert.doesNotMatch(html, /data-testid="galaxy-galaxy-prev"/);
+    assert.doesNotMatch(html, /data-testid="galaxy-galaxy-next"/);
     assert.match(html, /data-testid="galaxy-nav-row-coords"[^>]*>[\s\S]*?#galaxy-jump|id="galaxy-jump"/);
-    assert.match(html, /data-testid="galaxy-nav-row-system"[^>]*>[\s\S]*?data-testid="galaxy-prev"[\s\S]*?data-testid="galaxy-next"/);
+    assert.doesNotMatch(html, /data-testid="galaxy-nav-row-system"/);
+    assert.doesNotMatch(html, /data-testid="galaxy-prev"/);
+    assert.doesNotMatch(html, /data-testid="galaxy-next"/);
 
-    // Assert System row is on TOP, Coords in MIDDLE, Galaxy row BELOW
-    assert.match(
-      html,
-      /data-testid="galaxy-nav-row-system"[\s\S]*?data-testid="galaxy-nav-row-coords"[\s\S]*?data-testid="galaxy-nav-row-galaxy"/,
-    );
-    // Full keyboard: type=text and inputmode=text, so phones include the colon key.
+    // Coords field remains; step buttons and nearby strip are gone.
     assert.match(html, /placeholder="x:xxx"/);
     assert.match(html, /id="galaxy-jump"[^>]*type="text"/);
     assert.match(html, /id="galaxy-jump"[^>]*inputmode="text"/);
