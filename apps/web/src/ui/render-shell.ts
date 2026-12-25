@@ -80,11 +80,18 @@ export function levelBonusLines(level: number): string[] {
   ];
 }
 
-export function levelBonusHelpTooltip(level: number) {
+export function levelHelpTooltip(progress: { level: number; xp: number; xpToNext: number; xpTotal: number }) {
   return infoTooltip({
-    title: `Commander level ${fmt(level)} bonuses`,
-    lines: levelBonusLines(level),
-    testId: "level-bonus-help",
+    title: `Commander level ${fmt(progress.level)}`,
+    lines: [
+      `Progress ${fmt(progress.xp)} / ${fmt(progress.xpToNext)} XP to next level.`,
+      `Lifetime XP ${fmtCompact(progress.xpTotal)}.`,
+      "XP comes from buildings, fleets, defenses, and research.",
+      "",
+      "Level bonuses:",
+      ...levelBonusLines(progress.level),
+    ],
+    testId: "level-tip",
   });
 }
 
@@ -585,15 +592,7 @@ export function shellHtml(
         </div>
         ${view.newbieBonusEndsAt != null && view.newbieBonusEndsAt - view.now > 0 ? `<div class="topbar-newbie-badge" data-testid="newbie-bonus-badge">Newbie bonus: +50% prod · +100% def (${Math.ceil((view.newbieBonusEndsAt - view.now) / (60 * 60 * 1000))}h left)</div>` : ""}
         <div class="topbar-progress" data-testid="player-level" title="Lifetime XP ${fmtCompact(progress.xpTotal)}">
-          <span class="level-label"><span class="level-text">Lv ${fmt(progress.level)}</span> ${infoTooltip({
-            title: `Commander level ${fmt(progress.level)}`,
-            lines: [
-              `Progress ${fmt(progress.xp)} / ${fmt(progress.xpToNext)} XP to next level.`,
-              `Lifetime XP ${fmtCompact(progress.xpTotal)}.`,
-              "XP comes from buildings, fleets, defenses, and research.",
-            ],
-            testId: "level-tip",
-          }).html}${levelBonusHelpTooltip(progress.level).html}</span>
+          <span class="level-label"><span class="level-text">Lv ${fmt(progress.level)}</span> ${levelHelpTooltip(progress).html}</span>
           <div class="xp-bar" data-testid="xp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${progress.xpToNext}" aria-valuenow="${progress.xp}" aria-label="Experience">
             <div class="xp-fill" style="width:${xpPct}%"></div>
             <span class="xp-text">${fmt(progress.xp)} / ${fmt(progress.xpToNext)}</span>

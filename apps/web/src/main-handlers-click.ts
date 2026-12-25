@@ -104,9 +104,7 @@ import {
   doDeleteAllianceMarker,
   doDeleteFleetPreset,
   doDisbandAlliance,
-  doGalaxyNav,
   doGalaxyJump,
-  doGalaxyGalaxyNav,
   doClaimAnonymous,
   doCopyInvite,
   doInviteAlliance,
@@ -1414,14 +1412,6 @@ export function bindClickHandlers(): void {
         return;
       }
 
-      const galaxyNav = closestActionEl(target, "[data-galaxy-nav]");
-      if (galaxyNav) {
-        ev.preventDefault();
-        const dir = galaxyNav.getAttribute("data-galaxy-nav");
-        if (dir === "prev" || dir === "next") void doGalaxyNav(dir);
-        return;
-      }
-
       const galaxyViewBtn = closestActionEl(target, "[data-galaxy-view]");
       if (galaxyViewBtn) {
         ev.preventDefault();
@@ -1431,25 +1421,6 @@ export function bindClickHandlers(): void {
           closeGalaxyActionSheet();
           schedulePaint();
         }
-        return;
-      }
-
-      const nearby = closestActionEl(target, "[data-galaxy-nearby]");
-      if (nearby) {
-        ev.preventDefault();
-        const system = Number(nearby.getAttribute("data-galaxy-nearby"));
-        const galaxy = session.view?.galaxy?.galaxy;
-        if (galaxy && Number.isInteger(system) && system > 0) {
-          void doGalaxyJump(galaxy, system);
-        }
-        return;
-      }
-
-      const galaxyGalaxyNav = closestActionEl(target, "[data-galaxy-galaxy-nav]");
-      if (galaxyGalaxyNav) {
-        ev.preventDefault();
-        const dir = galaxyGalaxyNav.getAttribute("data-galaxy-galaxy-nav");
-        if (dir === "prev" || dir === "next") void doGalaxyGalaxyNav(dir);
         return;
       }
 

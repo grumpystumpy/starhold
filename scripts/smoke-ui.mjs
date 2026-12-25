@@ -372,7 +372,8 @@ async function showGalaxyPirate(page, pirateHit) {
         (await page.locator('[data-testid="galaxy-pirate"]').count()) > 0;
       break;
     }
-    await page.click('[data-testid="galaxy-next"]');
+    await page.fill('[data-testid="galaxy-jump"]', targetLabel);
+    await page.press('[data-testid="galaxy-jump"]', 'Enter');
     await page.waitForFunction(
       (prev) =>
         (document.querySelector('[data-testid="galaxy-label"]')?.textContent ??

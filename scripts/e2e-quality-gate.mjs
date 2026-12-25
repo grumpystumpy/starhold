@@ -213,11 +213,11 @@ async function browserFlows(email, password, playerId) {
       `${WEB}/galaxy?playerId=${encodeURIComponent(playerId)}&galaxy=${homeG}&system=${system}`,
       { waitUntil: "networkidle" },
     );
-    // Navigate in-app if galaxy query unsupported — click next until minis appear (cap).
+    // Navigate in-app if galaxy query unsupported — type coordinates.
     for (let i = 0; i < 5; i++) {
       if (await page.locator('[data-testid="galaxy-minis"]').count()) break;
-      const next = page.locator('[data-testid="galaxy-next"]');
-      if (await next.count()) await next.click();
+      await page.fill('[data-testid="galaxy-jump"]', `${homeG}:${system}`);
+      await page.press('[data-testid="galaxy-jump"]', 'Enter');
       await page.waitForTimeout(400);
     }
     // Soft UI check: galaxy panel present; minis optional if nav didn't land.

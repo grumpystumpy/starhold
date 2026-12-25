@@ -30,13 +30,13 @@ describe("galaxy page rendering", () => {
     } as unknown as PlayerView;
 
     const initial = pageHtml("galaxy", view, false, null);
-    assert.equal((initial.match(/data-testid="galaxy-next"/g) ?? []).length, 1);
+    assert.equal((initial.match(/data-testid="galaxy-next"/g) ?? []).length, 0);
 
     // Galaxy navigation updates coordinates and paints the page again while
     // the clicked control is focused. Each render must still produce one.
     view.galaxy.system = 11;
     const rerendered = pageHtml("galaxy", view, true, null);
-    assert.equal((rerendered.match(/data-testid="galaxy-next"/g) ?? []).length, 1);
+    assert.equal((rerendered.match(/data-testid="galaxy-next"/g) ?? []).length, 0);
   });
 
   it("renders data-testid=\"galaxy-system-bar\" and all 15 slots with OGameX-style row classes and actions", () => {
@@ -741,10 +741,9 @@ describe("galaxy page rendering", () => {
     } as unknown as PlayerView;
     const html = pageHtml("galaxy", view, false, null);
 
-    assert.match(
-      html,
-      /data-testid="galaxy-nav-row-system"[\s\S]*?data-testid="galaxy-nav-row-coords"[\s\S]*?data-testid="galaxy-nav-row-galaxy"/,
-    );
+    assert.match(html, /data-testid="galaxy-nav-row-coords"/);
+    assert.doesNotMatch(html, /data-testid="galaxy-nav-row-system"/);
+    assert.doesNotMatch(html, /data-testid="galaxy-nav-row-galaxy"/);
     assert.match(html, /id="galaxy-jump"[^>]*type="text"/);
     assert.match(html, /id="galaxy-jump"[^>]*inputmode="text"/);
     assert.doesNotMatch(html, /id="galaxy-jump"[^>]*inputmode="decimal"/);
@@ -1123,12 +1122,8 @@ describe("galaxy orbital map and action sheet", () => {
     assert.match(html, /data-testid="galaxy-view-map"[^>]*aria-pressed="false"/);
     assert.match(html, /data-testid="galaxy-slots"/);
     assert.doesNotMatch(html, /data-testid="galaxy-orbital-map"/);
-    assert.match(html, /data-testid="galaxy-nearby-strip"/);
-    assert.match(html, /data-testid="galaxy-nearby-10"[^>]*aria-current="true"/);
-    assert.match(html, /data-testid="galaxy-nearby-9"[^>]*data-scanner="1"/);
-    assert.match(html, /data-testid="galaxy-nearby-11"[^>]*data-scanner="1"/);
-    assert.doesNotMatch(html, /data-testid="galaxy-nearby-8"[^>]*data-scanner="1"/);
-    assert.doesNotMatch(html, /data-testid="galaxy-nearby-99"/);
+    assert.doesNotMatch(html, /data-testid="galaxy-nearby-strip"/);
+    assert.doesNotMatch(html, /data-testid="galaxy-nearby-10"/);
     assert.match(html, /id="galaxy-jump"[^>]*inputmode="text"/);
     assert.match(html, /data-testid="galaxy-action-sheet-2"[^>]*hidden/);
     assert.match(html, /data-testid="galaxy-spy-2"/);
