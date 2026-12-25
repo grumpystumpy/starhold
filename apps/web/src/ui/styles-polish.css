@@ -203,7 +203,6 @@
   background: color-mix(in srgb, var(--bg2) 90%, transparent);
   color: var(--accent);
   border-bottom: 3px solid var(--accent);
-  border-color: transparent;
   box-shadow: none;
 }
 

@@ -820,9 +820,4 @@ On a desktop keyboard, letter keys open the main pages through the existing `dat
 
 ## UI cleanups (CB-78B)
 
-One "?" next to the player level () covers both XP progress and level bonuses. The resource bar tiles use a tighter grid. Alliance subtabs use the phone-bottom-nav look (flat, amber active with bottom border) at every width. Galaxy keeps only the coordinate field and Go; step buttons and the nearby-system strip are removed. Arrow keys and phone swipe still hop systems.
-
-
-## UI cleanups (CB-78B)
-
-One "?" next to the player level (data-testid="level-tip") covers both XP progress and level bonuses. The resource bar tiles use a tighter grid (minmax 100-140px). Alliance subtabs use the phone-bottom-nav look (flat text, amber active with 3px bottom border) at every width, in one scrolling row. Galaxy keeps only the coordinate field and Go button; the four step buttons and the nearby-system strip are removed. Desktop arrow keys and phone swipe still hop systems by calling the navigation directly. Scanner range remains on the system bar mark and hint.
+One "?" next to the player level (data-testid="level-tip") covers both XP progress and level bonuses. The resource bar uses auto-fit minmax(160px, 1fr) on desktop and a 2-column grid on phones so every label, amount, rate, cap and "full in" line fits without clipping at 360, 390 and 1280 px. Alliance subtabs size to their full labels (flex 0 0 auto, min-width max-content) in a horizontally scrollable row, with a visible 3 px amber bottom border on the active tab. Galaxy keeps only the coordinate field and Go button; the four step buttons and the nearby-system strip are removed. Desktop arrow keys and phone swipe still hop systems by calling the navigation directly. Scanner range remains on the system bar mark and hint.
