@@ -77,9 +77,13 @@ export function createUniverse(
   name = "Alpha Drift",
   speed = 1,
   fleetSpeed = speed,
-  opts?: { lazySeed?: boolean },
+  opts?: {
+    lazySeed?: boolean;
+    /** Tests only. Omitted calls still take Date.now() for the id and seed. */
+    now?: number;
+  },
 ): UniverseState {
-  const now = Date.now();
+  const now = opts?.now ?? Date.now();
   const id = `uni_${now.toString(36)}`;
   const universe: UniverseState = {
     id,
