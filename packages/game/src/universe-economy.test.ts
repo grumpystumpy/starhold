@@ -47,6 +47,27 @@ describe("universe map constants (contract A)", () => {
     assert.ok(Object.keys(universe.asteroids!).length > 0);
   });
 
+  it("uses Date.now for the id unless a test passes now", () => {
+    const realNow = Date.now;
+    const clock = 1_700_000_000_000;
+    Date.now = () => clock;
+    try {
+      const fromClock = createUniverse("Clock", 1, 1, { lazySeed: true });
+      assert.equal(fromClock.id, `uni_${clock.toString(36)}`);
+      assert.equal(fromClock.seed, `seed_${fromClock.id}`);
+      assert.equal(fromClock.createdAt, clock);
+      const pinned = createUniverse("Pinned", 1, 1, {
+        lazySeed: true,
+        now: clock + 60_000,
+      });
+      assert.equal(pinned.id, `uni_${(clock + 60_000).toString(36)}`);
+      assert.equal(pinned.createdAt, clock + 60_000);
+      assert.notEqual(pinned.id, fromClock.id);
+    } finally {
+      Date.now = realNow;
+    }
+  });
+
   it("join prefers mid home slots (4–12)", () => {
     setHomePlacementRandomForTests(() => 0);
     try {

@@ -567,7 +567,7 @@ describe("B7-143 alliance donate attack lockout", () => {
 
   it("B7-143 does not stamp espionage, transport, deploy, harvest, colonize, expedition, or vacation", () => {
     const now = 9_400_000;
-    const universe = createUniverse("No stamp", 1);
+    const universe = createUniverse("No stamp", 1, 1, { now: 1_700_000_000_000 });
     universe.skipNpcRaids = true;
     const player = joinUniverse(universe, "Quiet", now);
     const foe = joinUniverse(universe, "Far", now + 1);
