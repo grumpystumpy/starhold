@@ -6,7 +6,7 @@ import {
   researchUpgradeSeconds,
   spend,
 } from "./formulas.js";
-import type { ResearchId, UniverseState } from "./types.js";
+import type { PlayerState, ResearchId, UniverseState } from "./types.js";
 import {
   activePlanet,
   bestLabLevel,
@@ -23,6 +23,35 @@ import {
   newQueueItemId,
 } from "./world-queue-normalize.js";
 import { empireRelicResearchTimeFactor } from "./world-mini.js";
+
+export function chargedResearchSeconds(
+  universe: UniverseState,
+  player: PlayerState,
+  researchId: ResearchId,
+  current: number,
+  linkedLab: number,
+  linkedConclave: number,
+  now: number,
+): number {
+  const researchSpeed = playerBoosts(player, now).researchSpeed;
+  const lb = levelBonuses(player.level ?? 1);
+  const cls = classBonuses(player.playerClass?.classId);
+  const astrolabe = astrolabeResearchTimeMult(universe, player.id);
+  const relic = empireRelicResearchTimeFactor(universe, player.id);
+  // Stack: base → lab → conclave → level → officers/skills → class → Astrolabe → Relic.
+  return Math.max(
+    1,
+    Math.ceil(
+      (researchUpgradeSeconds(researchId, current, linkedLab, linkedConclave) *
+        lb.researchTime *
+        cls.researchTime *
+        astrolabe *
+        relic) /
+        universe.speed /
+        Math.max(0.01, researchSpeed),
+    ),
+  );
+}
 
 export function queueResearch(
   universe: UniverseState,
@@ -64,23 +93,14 @@ export function queueResearch(
   if (!preview.ok) return { ok: false, error: preview.error };
   const { current, cost } = preview;
 
-  const researchSpeed = playerBoosts(player, now).researchSpeed;
-  const lb = levelBonuses(player.level ?? 1);
-  const cls = classBonuses(player.playerClass?.classId);
-  const astrolabe = astrolabeResearchTimeMult(universe, player.id);
-  const relic = empireRelicResearchTimeFactor(universe, player.id);
-  // Stack: base → lab → level → officers/skills → class → Astrolabe → Relic.
-  const seconds = Math.max(
-    1,
-    Math.ceil(
-      (researchUpgradeSeconds(researchId, current, linkedLab, linkedConclave) *
-        lb.researchTime *
-        cls.researchTime *
-        astrolabe *
-        relic) /
-        universe.speed /
-        Math.max(0.01, researchSpeed),
-    ),
+  const seconds = chargedResearchSeconds(
+    universe,
+    player,
+    researchId,
+    current,
+    linkedLab,
+    linkedConclave,
+    now,
   );
 
   planet.resources = spend(planet.resources, cost);

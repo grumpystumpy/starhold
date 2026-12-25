@@ -37,6 +37,7 @@ describe("B7-10/21/22 display name renames and save key invariants", () => {
       anomalyForge: "Anomaly Lab",
       driftBeacon: "Fleet Command Post",
       salvageYard: "Salvage Yard",
+      aiConclave: "AI Conclave",
     };
 
     for (const [id, expectedName] of Object.entries(expectedBuildings)) {

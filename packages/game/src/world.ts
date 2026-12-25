@@ -7,6 +7,9 @@ export {
   noteLazyPirateRoster,
   planetAtCoords,
   setHomePlacementRandomForTests,
+  bestLabLevel,
+  linkedAiConclaveLevel,
+  linkedResearchLabLevel,
 } from "./world-bootstrap.js";
 export { createInvite, resolveInviteCoords } from "./world-invite.js";
 export type { InviteMintResult } from "./world-invite.js";
@@ -86,7 +89,7 @@ export {
   startWreckRepair,
 } from "./world-salvage.js";
 export type { SalvageActionResult } from "./world-salvage.js";
-export { queueResearch } from "./world-research-queue.js";
+export { chargedResearchSeconds, queueResearch } from "./world-research-queue.js";
 export {
   cancelQueueItem,
   reorderQueue,

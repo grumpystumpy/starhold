@@ -22,7 +22,10 @@ import {
   unreadEventCount,
   previewBuildingUpgrade,
   previewResearchUpgrade,
-  researchUpgradeSeconds,
+  chargedResearchSeconds,
+  linkedAiConclaveLevel,
+  linkedResearchLabLevel,
+  bestLabLevel,
   scaleResourceCost,
   shipClassAllowed,
   shipCost,
@@ -229,20 +232,24 @@ export function getAgentOptions(
       }),
     );
   }
-  let lab = 0;
-  for (const id of player.planetIds) {
-    lab = Math.max(lab, universe.planets[id]?.buildings.researchLab ?? 0);
-  }
+  let lab = bestLabLevel(universe, player);
   const localLab = planet.buildings.researchLab ?? 0;
   const localConclave = planet.buildings.aiConclave ?? 0;
-  const linkedLab = localLab;
-  const linkedConclave = localConclave;
+  const linkedLab = linkedResearchLabLevel(universe, player, planet);
+  const linkedConclave = linkedAiConclaveLevel(universe, player, planet);
   const research: Record<string, unknown>[] = [];
   for (const id of RESEARCH_ORDER) {
     const preview = previewResearchUpgrade(player, planet, id, lab, now, localLab, localConclave);
     if (!preview.ok && affordableOnly) continue;
-    const seconds =
-      researchUpgradeSeconds(id, preview.current, linkedLab, linkedConclave) / universe.speed;
+    const seconds = chargedResearchSeconds(
+      universe,
+      player,
+      id,
+      preview.current,
+      linkedLab,
+      linkedConclave,
+      now,
+    );
     research.push(
       optionRow(id, preview.cost, seconds, {
         lv: preview.current + 1,

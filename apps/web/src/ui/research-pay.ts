@@ -35,20 +35,7 @@ export interface ResearchPayer {
   linkedConclave: number;
 }
 
-function networkLinkedConclave(view: PlayerView): number {
-  const networkLevel = view.player.research?.researchNetwork ?? 0;
-  const localConclave = view.planet.buildings.aiConclave ?? 0;
-  const levels = view.ownedPlanets
-    .filter((owned) => !owned.isMoon)
-    .map((owned) => owned.buildings?.aiConclave ?? 0);
-  if (!view.ownedPlanets.some((owned) => owned.id === view.planet.id)) {
-    levels.push(localConclave);
-  }
-  return levels
-    .sort((a, b) => b - a)
-    .slice(0, networkLevel + 1)
-    .reduce((total, level) => total + level, 0);
-}
+function networkLinkedLab(view: PlayerView): number {
   const networkLevel = view.player.research?.researchNetwork ?? 0;
   const localLab = view.planet.buildings.researchLab ?? 0;
   const labs = view.ownedPlanets
@@ -58,6 +45,21 @@ function networkLinkedConclave(view: PlayerView): number {
     labs.push(localLab);
   }
   return labs
+    .sort((a, b) => b - a)
+    .slice(0, networkLevel + 1)
+    .reduce((total, level) => total + level, 0);
+}
+
+function networkLinkedConclave(view: PlayerView): number {
+  const networkLevel = view.player.research?.researchNetwork ?? 0;
+  const localConclave = view.planet.buildings.aiConclave ?? 0;
+  const levels = view.ownedPlanets
+    .filter((owned) => !owned.isMoon)
+    .map((owned) => owned.aiConclave ?? 0);
+  if (!view.ownedPlanets.some((owned) => owned.id === view.planet.id)) {
+    levels.push(localConclave);
+  }
+  return levels
     .sort((a, b) => b - a)
     .slice(0, networkLevel + 1)
     .reduce((total, level) => total + level, 0);
@@ -82,7 +84,7 @@ export function researchPayer(view: PlayerView): ResearchPayer {
   }
   const owned = view.ownedPlanets.find((planet) => planet.id === id)!;
   const localLab = owned.researchLab ?? 0;
-  const localConclave = owned.buildings?.aiConclave ?? 0;
+  const localConclave = owned.aiConclave ?? 0;
   return {
     id,
     name: owned.name,

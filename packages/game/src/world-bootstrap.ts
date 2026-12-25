@@ -271,8 +271,6 @@ export function ensureUniverseShape(universe: UniverseState): void {
     if (!planet.buildings.echoVault) planet.buildings.echoVault = 0;
     if (!planet.buildings.anomalyForge) planet.buildings.anomalyForge = 0;
     if (!planet.buildings.driftBeacon) planet.buildings.driftBeacon = 0;
-    if (!planet.buildings.salvageYard) planet.buildings.salvageYard = 0;
-    if (!planet.buildings.aiConclave) planet.buildings.aiConclave = 0;
     if (planet.flags?.mini && !planet.discoveredBy) planet.discoveredBy = [];
     if (
       planet.kind !== "moon" &&
