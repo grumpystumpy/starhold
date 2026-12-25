@@ -261,7 +261,7 @@ async function runViewport(browser, vp, email, password, commander) {
   const targetLabel = `${pirateHit.coords.galaxy}:${pirateHit.coords.system}`;
   // Label is "1:3 / 399". A bare prefix would treat 1:30 as system 1:3.
   const targetPrefix = `${targetLabel} /`;
-  // Home systems are random now, and galaxy-next does not walk backward.
+  // Home systems are random now; jump by coordinates.
   // Jump straight to the pirate system instead of stepping from home.
   let foundPirate =
     (await loginPage.locator('[data-testid="galaxy-pirate"]').count()) > 0 &&

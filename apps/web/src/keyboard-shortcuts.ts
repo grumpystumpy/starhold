@@ -131,7 +131,10 @@ export function applyShortcutAction(action: ShortcutAction): boolean {
       if (!clickExisting(`[data-nav="${action.page}"]`)) navigateTo(action.page);
       return true;
     case "galaxy":
-      if (!clickExisting(`[data-galaxy-nav="${action.dir}"]`)) return false;
+      // Call navigation directly; the step buttons are removed.
+      void import("./main-actions-session").then(({ doGalaxyNav }) =>
+        doGalaxyNav(action.dir),
+      );
       return true;
     case "help":
       if (!clickExisting('[data-account-nav="help"]')) openAccountMenu("help");

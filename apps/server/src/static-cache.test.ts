@@ -13,7 +13,7 @@ test("static cache policy for hashed assets, art, html, and the shell", () => {
     "public, max-age=31536000, immutable",
   );
   assert.equal(
-    staticCacheControl("/assets/buildings/metal-mine.svg"),
+    staticCacheControl("/assets/buildings/metal-mine.webp"),
     "public, max-age=2592000",
   );
   assert.equal(

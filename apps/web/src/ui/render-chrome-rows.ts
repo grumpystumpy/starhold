@@ -422,6 +422,7 @@ export function researchRow(
     lab,
     view.now,
     payer.localLab,
+    payer.localConclave,
   );
   const cost = preview.cost;
   const fallbackMult =
@@ -432,7 +433,7 @@ export function researchRow(
   const secs = Math.max(
     1,
     Math.ceil(
-      (researchUpgradeSeconds(id, preview.current, payer.linkedLab) * mult) /
+      (researchUpgradeSeconds(id, preview.current, payer.linkedLab, payer.linkedConclave) * mult) /
         view.universe.speed,
     ),
   );

@@ -55,6 +55,7 @@ export function emptyBuildings(): PlanetState["buildings"] {
     anomalyForge: 0,
     driftBeacon: 0,
     salvageYard: 0,
+    aiConclave: 0,
   };
 }
 
@@ -77,9 +78,13 @@ export function createUniverse(
   name = "Alpha Drift",
   speed = 1,
   fleetSpeed = speed,
-  opts?: { lazySeed?: boolean },
+  opts?: {
+    lazySeed?: boolean;
+    /** Tests only. Omitted calls still take Date.now() for the id and seed. */
+    now?: number;
+  },
 ): UniverseState {
-  const now = Date.now();
+  const now = opts?.now ?? Date.now();
   const id = `uni_${now.toString(36)}`;
   const universe: UniverseState = {
     id,
@@ -413,6 +418,26 @@ export function linkedResearchLabLevel(
         candidate !== undefined && candidate.kind !== "moon",
     )
     .map((candidate) => candidate.buildings.researchLab ?? 0)
+    .sort((a, b) => b - a)
+    .slice(0, networkLevel + 1)
+    .reduce((total, level) => total + level, 0);
+}
+
+export function linkedAiConclaveLevel(
+  universe: UniverseState,
+  player: PlayerState,
+  planet: PlanetState,
+): number {
+  const networkLevel = player.research?.researchNetwork ?? 0;
+  if (networkLevel < 1) return planet.buildings.aiConclave ?? 0;
+
+  return (player.planetIds ?? [])
+    .map((id) => universe.planets[id])
+    .filter(
+      (candidate): candidate is PlanetState =>
+        candidate !== undefined && candidate.kind !== "moon",
+    )
+    .map((candidate) => candidate.buildings.aiConclave ?? 0)
     .sort((a, b) => b - a)
     .slice(0, networkLevel + 1)
     .reduce((total, level) => total + level, 0);

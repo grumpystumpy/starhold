@@ -13,7 +13,7 @@ import { session } from "../session";
 import { patchFlash } from "./render-chrome-join.js";
 import { escapeHtml } from "./render-escape";
 import { infoTooltip, storageFillTitle } from "./render-tooltips";
-import { energyBarText, levelBonusHelpTooltip } from "./render-shell";
+import { energyBarText, levelHelpTooltip } from "./render-shell";
 import { applyStorageFillBar, storageFillState, storageSubHtml } from "./storage-fill";
 import { inboxUnreadCount } from "./render-messages";
 import { colonyQueueClocks } from "./queue-progress";
@@ -129,29 +129,14 @@ export function patchLiveChrome(
       '[data-testid="player-level"] .level-label',
     );
     if (levelLabel) {
-      const tip = infoTooltip({
-        title: `Commander level ${fmt(progress.level)}`,
-        lines: [
-          `Progress ${fmt(progress.xp)} / ${fmt(progress.xpToNext)} XP to next level.`,
-          `Lifetime XP ${fmtCompact(progress.xpTotal)}.`,
-          "XP comes from buildings, fleets, defenses, and research.",
-        ],
-        testId: "level-tip",
-      });
       writeHtmlIfChanged(
         levelLabel,
-        `<span class="level-text">Lv ${fmt(progress.level)}</span> ${tip.html}${levelBonusHelpTooltip(progress.level).html}`,
+        `<span class="level-text">Lv ${fmt(progress.level)}</span> ${levelHelpTooltip(progress).html}`,
       );
     }
   }
 
-  const bonusHelp = root.querySelector<HTMLElement>(
-    '[data-testid="level-bonus-help"]',
-  );
-  if (bonusHelp) {
-    const fresh = levelBonusHelpTooltip(progress.level);
-    bonusHelp.outerHTML = fresh.html;
-  }
+  // level-bonus-help is no longer rendered separately; the single level-tip covers both.
 
   const levelWrap = root.querySelector<HTMLElement>('[data-testid="player-level"]');
   if (levelWrap) {

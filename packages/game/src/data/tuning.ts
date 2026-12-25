@@ -937,6 +937,15 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
     costGrowth: 2.5,
     baseBuildSeconds: 3_600,
   },
+  aiConclave: {
+    id: "aiConclave",
+    name: "AI Conclave",
+    description:
+      "Specialized research facility. Each level reduces research time by 5% and research resource cost by 1%. Requires Nano Production 15 and Manufacture Line 15.",
+    baseCost: { metal: 2_000_000, crystal: 1_000_000, deuterium: 400_000 },
+    costGrowth: 2.5,
+    baseBuildSeconds: 7_200,
+  },
   mantleLoom: {
     id: "mantleLoom",
     name: "Land Reclamation",
@@ -1205,6 +1214,18 @@ export const SWARM_CAPACITY_HARD_CAP = 100_000;
 export const CHRONO_LATHE_TIME_BASE = 0.1;
 /** Shipyard level required to start Chrono Lathe. */
 export const CHRONO_LATHE_SHIPYARD_REQ = 10;
+/** Manufacture Line level required for AI Conclave. */
+export const AI_CONCLAVE_MANUFACTURE_REQ = 15;
+/** Nano Production level required for AI Conclave. */
+export const AI_CONCLAVE_NANO_REQ = 15;
+/** Research time reduction per AI Conclave level. */
+export const AI_CONCLAVE_TIME_PER_LEVEL = 0.05;
+/** Maximum research time reduction from AI Conclave. */
+export const AI_CONCLAVE_TIME_CAP = 0.75;
+/** Research cost reduction per AI Conclave level. */
+export const AI_CONCLAVE_COST_PER_LEVEL = 0.01;
+/** Maximum research cost reduction from AI Conclave. */
+export const AI_CONCLAVE_COST_CAP = 0.25;
 /** Drones needed before swarm numbers attack bonus applies. */
 export const SWARM_NUMBERS_THRESHOLD = 50;
 /** Attack bonus per drone above threshold (capped). */

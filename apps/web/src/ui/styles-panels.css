@@ -1046,20 +1046,35 @@ a.message-title:hover {
 
 .alliance-tabs {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
+  flex-wrap: nowrap;
+  gap: 0;
   margin: 0.45rem 0 0.75rem;
   max-width: 100%;
   overflow-x: auto;
+  background: color-mix(in srgb, var(--bg1) 96%, black);
+  border-bottom: 1px solid var(--line);
 }
 
 .alliance-tab {
   min-height: 44px;
+  flex: 0 0 auto;
+  min-width: max-content;
+  padding: 0.4rem 0.75rem;
+  background: transparent;
+  color: var(--text);
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  font-weight: 600;
+  font-size: 0.85rem;
+  text-align: center;
+  white-space: nowrap;
 }
 
 .alliance-tab[aria-selected="true"] {
-  border-color: var(--accent);
+  background: color-mix(in srgb, var(--bg2) 90%, transparent);
   color: var(--accent);
+  border-bottom: 3px solid var(--accent);
 }
 
 .alliance-tab-badge {

@@ -3,9 +3,9 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { MINI_DRIFT_INTERVAL_MS, SPY_REPORT_TTL_MS, UNIVERSE_SCHEMA_VERSION, WAR_DURATION_MS } from "./catalog.js";
-import { allianceBonusesForPlayer, emptyDefenses, flightSecondsOneWay, fuelCostOneWay, resolveCombat, effectiveCombatResearch } from "./formulas.js";
+import { allianceBonusesForPlayer, emptyDefenses, flightSecondsOneWay, fuelCostOneWay, resolveCombat, effectiveCombatResearch, researchUpgradeCost, researchUpgradeSeconds } from "./formulas.js";
 import { advanceUniverse, playerStateTickDue } from "./world-arrival.js";
-import { claimDailyChest, createAlliance, createUniverse, dailyChestView, ensureAllianceWars, joinUniverse, launchFleet, leaveAlliance, noteGoalMetric, playerView } from "./world.js";
+import { claimDailyChest, createAlliance, createUniverse, dailyChestView, ensureAllianceWars, ensureUniverseShape, joinUniverse, launchFleet, leaveAlliance, noteGoalMetric, playerView } from "./world.js";
 import { migrateOrResetUniverse } from "./world-migrate.js";
 import { galaxyEventDebrisMult, galaxyEventShieldMods } from "./world-galaxy-events.js";
 import { goalsView, utcWeekKey } from "./world-goals.js";
@@ -113,6 +113,38 @@ describe("cross-version save fixtures", () => {
     assert.equal(after.buildQueue[0]?.id, "q_fixture_metal");
     assert.equal(loaded.universe.fleets.flt_fixture_outbound!.ships.scout, 4);
     assert.equal(loaded.universe.players[playerId]!.research.energyTech, 3);
+  });
+
+  it("B7-190 keeps an old save without AI Conclave and does not bump the schema", () => {
+    const raw = readUniverse("pre-row-save.json");
+    const planetId = "plnt_fixture_row";
+    const playerId = "plyr_fixture_row";
+    assert.equal(raw.planets[planetId]!.buildings.aiConclave, undefined);
+    const loaded = migrateOrResetUniverse(structuredClone(raw));
+    assert.equal(loaded.didReset, false);
+    assert.equal(loaded.universe.schemaVersion, UNIVERSE_SCHEMA_VERSION);
+    const planet = loaded.universe.planets[planetId]!;
+    const player = loaded.universe.players[playerId]!;
+    assert.equal(planet.resources.metal, 123456);
+    assert.equal(planet.buildings.metalMine, 7);
+    assert.equal(planet.buildings.aiConclave, undefined);
+    assert.equal(player.research.energyTech, 3);
+    ensureUniverseShape(loaded.universe);
+    const shaped = loaded.universe.planets[planetId]!;
+    assert.equal(shaped.buildings.aiConclave, undefined);
+    assert.equal(shaped.buildings.metalMine, 7);
+    assert.equal(shaped.resources.metal, 123456);
+    assert.equal(loaded.universe.schemaVersion, UNIVERSE_SCHEMA_VERSION);
+    const lab = shaped.buildings.researchLab ?? 0;
+    const level = player.research.energyTech ?? 0;
+    assert.deepEqual(
+      researchUpgradeCost("energyTech", level, lab, shaped.buildings.aiConclave ?? 0),
+      researchUpgradeCost("energyTech", level, lab, 0),
+    );
+    assert.equal(
+      researchUpgradeSeconds("energyTech", level, lab, shaped.buildings.aiConclave ?? 0),
+      researchUpgradeSeconds("energyTech", level, lab, 0),
+    );
   });
 
   it("B7-149 keeps an old save and shows ship and defense queue heads without a schema bump", () => {

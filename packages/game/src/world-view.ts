@@ -831,6 +831,9 @@ export function playerView(
           isMini: isMiniBody(universe, p),
           jumpGateLevel: p.buildings.jumpGate ?? 0,
           researchLab: p.buildings.researchLab ?? 0,
+          ...((p.buildings.aiConclave ?? 0) > 0
+            ? { aiConclave: p.buildings.aiConclave ?? 0 }
+            : {}),
           resources: p.resources,
           buildQueueHead: p.buildQueue[0]
             ? {

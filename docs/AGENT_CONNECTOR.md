@@ -28,6 +28,10 @@ Default `get_state` stays compact. Detail is opt-in so a quiet poll stays small.
 
 Rate limit: 30 MCP calls per key per minute. A JSON-RPC batch counts each call in the batch. Every tool call is logged against the player. Action log rows older than 14 days are pruned on write.
 
+## Gate
+
+Creating a key requires AI Conclave level 15 on any planet that commander owns, including a mini. The field is `buildings.aiConclave` (missing means 0). There is no extra save field. `GET /api/account/agent-keys` includes `available`. A locked commander with no live key gets an empty list and Security renders no Agent keys block. A locked commander who already has a live key sees that key and Revoke only. `POST /api/account/agent-keys` then returns 403 `Agent keys are not available.` and writes nothing. A client body cannot turn the gate on. Revoke still works, and `/mcp` still accepts a key that was minted before the building dropped below 15. The check is `ownsConclaveConnector` in `apps/server/src/agent-conclave-gate.ts`, called from `apps/server/src/agent-routes.ts` through `withUniverseRead`.
+
 The route map lives in `apps/server/src/agent-parity.ts`. A test fails when a registered player route is missing from that map and is not on the exclusion list.
 
 ## Example turn

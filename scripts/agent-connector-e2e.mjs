@@ -139,6 +139,19 @@ async function main() {
     throw new Error(`join ${join.status} ${await join.text()}`);
   }
   const view = await join.json();
+  const grant = await fetch(`${WEB}/api/e2e/grant`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({
+      playerId: view.player.id,
+      buildings: { aiConclave: 15 },
+    }),
+  });
+  if (grant.status !== 200) {
+    throw new Error(
+      `conclave grant ${grant.status} ${await grant.text()} (the server needs STARHOLD_E2E=1)`,
+    );
+  }
   const created = await fetch(`${WEB}/api/account/agent-keys`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Cookie: cookie },

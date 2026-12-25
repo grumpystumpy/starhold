@@ -23,9 +23,13 @@ describe("workers seed time box", () => {
     let guard = 0;
     let previous = universe.seedCursor?.at ?? 0;
     while (universe.seedCursor && !universe.seedCursor.done) {
-      const started = performance.now();
+      // CPU time, not wall clock. A busy runner deschedules this process and
+      // stretches performance.now() without doing more seed work. The 8 ms
+      // and 25 ms limits stay on the work itself.
+      const cpuStart = process.cpuUsage();
       continueUniverseSeed(universe, Date.now(), limits);
-      const elapsed = performance.now() - started;
+      const cpu = process.cpuUsage(cpuStart);
+      const elapsed = (cpu.user + cpu.system) / 1000;
       samples.push(elapsed);
       const at = universe.seedCursor?.at ?? previous;
       if (universe.seedCursor && !universe.seedCursor.done) {

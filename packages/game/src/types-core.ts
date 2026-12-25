@@ -29,7 +29,8 @@ export type BuildingId =
   | "echoVault"
   | "anomalyForge"
   | "driftBeacon"
-  | "salvageYard";
+  | "salvageYard"
+  | "aiConclave";
 
 export type BodyKind = "planet" | "moon";
 

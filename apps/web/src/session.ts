@@ -57,6 +57,8 @@ export const session = {
   /** Plaintext recovery codes from the latest generate. Shown once. */
   recoveryCodes: null as string[] | null,
   agentKeys: null as AgentKeyRow[] | null,
+  /** Server says this commander may mint a new agent key. */
+  agentKeysAvailable: false,
   /** Plaintext agent key from the latest create. Shown once. */
   newAgentKey: null as string | null,
   /** Pending anonymous playerId offer for guest-save linking. */

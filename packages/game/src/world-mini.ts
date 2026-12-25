@@ -84,6 +84,7 @@ function emptyMiniBuildings(): PlanetState["buildings"] {
     anomalyForge: 0,
     driftBeacon: 0,
     salvageYard: 0,
+    aiConclave: 0,
   };
 }
 

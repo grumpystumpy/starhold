@@ -22,6 +22,7 @@ export const BUILDING_ART: Record<BuildingId, string> = {
   anomalyForge: "/assets/buildings/anomaly-forge.webp",
   driftBeacon: "/assets/buildings/drift-beacon.webp",
   salvageYard: "/assets/buildings/salvage-yard.webp",
+  aiConclave: "/assets/buildings/ai-conclave.webp",
 };
 
 export const SHIP_ART: Record<ShipId, string> = {
@@ -77,10 +78,10 @@ export const DEFENSE_ART: Record<DefenseId, string> = {
 };
 
 export const RESOURCE_ART = {
-  metal: "/assets/resources/metal.svg",
-  crystal: "/assets/resources/crystal.svg",
-  deuterium: "/assets/resources/deuterium.svg",
-  energy: "/assets/resources/energy.svg",
+  metal: "/assets/resources/metal.webp",
+  crystal: "/assets/resources/crystal.webp",
+  deuterium: "/assets/resources/deuterium.webp",
+  energy: "/assets/resources/energy.webp",
 } as const;
 
 export const PLANET_ART = {
@@ -104,27 +105,30 @@ export function planetArtFor(opts: {
 }
 
 export const UI_ART = {
-  emptyHangar: "/assets/ui/empty-hangar.svg",
+  emptyHangar: "/assets/ui/empty-hangar.webp",
+  emptyMessages: "/assets/ui/empty-messages.webp",
+  emptyAlliances: "/assets/ui/empty-alliances.webp",
+  emptyOrbit: "/assets/ui/empty-orbit.webp",
 } as const;
 
 export const RESEARCH_ART: Record<ResearchId, string> = {
-  energyTech: "/assets/research/power-discipline.svg",
-  combustionDrive: "/assets/research/pulse-drive.svg",
-  weaponsTech: "/assets/research/ordnance-doctrine.svg",
-  armourTech: "/assets/research/hull-weave.svg",
-  shieldingTech: "/assets/research/aegis-lattice.svg",
-  espionageTech: "/assets/research/shadow-optics.svg",
-  astrophysics: "/assets/research/stellar-cartography.svg",
-  computerTech: "/assets/research/fleet-os.svg",
-  queueLogistics: "/assets/research/yard-logistics.svg",
-  swarmHold: "/assets/research/swarm-hold.svg",
-  gravityWell: "/assets/research/well-binding.svg",
-  metallurgistTech: "/assets/research/metallurgist.svg",
-  crystalizerTech: "/assets/research/crystal-refining.svg",
-  deutSynthesisTech: "/assets/research/deut-synthesis.svg",
-  researchNetwork: "/assets/research/research-network.svg",
-  cargoHoldTech: "/assets/research/cargo-hold.svg",
-  fleetSpeedTech: "/assets/research/fleet-thrusters.svg",
+  energyTech: "/assets/research/power-discipline.webp",
+  combustionDrive: "/assets/research/pulse-drive.webp",
+  weaponsTech: "/assets/research/ordnance-doctrine.webp",
+  armourTech: "/assets/research/hull-weave.webp",
+  shieldingTech: "/assets/research/aegis-lattice.webp",
+  espionageTech: "/assets/research/shadow-optics.webp",
+  astrophysics: "/assets/research/stellar-cartography.webp",
+  computerTech: "/assets/research/fleet-os.webp",
+  queueLogistics: "/assets/research/yard-logistics.webp",
+  swarmHold: "/assets/research/swarm-hold.webp",
+  gravityWell: "/assets/research/well-binding.webp",
+  metallurgistTech: "/assets/research/metallurgist.webp",
+  crystalizerTech: "/assets/research/crystal-refining.webp",
+  deutSynthesisTech: "/assets/research/deut-synthesis.webp",
+  researchNetwork: "/assets/research/research-network.webp",
+  cargoHoldTech: "/assets/research/cargo-hold.webp",
+  fleetSpeedTech: "/assets/research/fleet-thrusters.webp",
 };
 
 /** Full-bleed backgrounds. Not used as HUD icons. */

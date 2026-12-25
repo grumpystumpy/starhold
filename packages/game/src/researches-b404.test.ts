@@ -48,7 +48,7 @@ describe("B4-04 Metallurgist / Crystalizer / Deut Synthesis Researches", () => {
   });
 
   it("level N gives +5% * N on mine output only; base income stays flat", () => {
-    const universe = createUniverse("Mine Boost Test", 1);
+    const universe = createUniverse("Mine Boost Test", 1, 1, { now: 1_700_000_000_000 });
     const { planet } = joinUniverse(universe, "Bob", 100_000);
     planet.buildings.metalMine = 10;
     planet.buildings.crystalMine = 8;
