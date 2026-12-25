@@ -156,7 +156,7 @@ describe("catalog tiles", () => {
     assert.match(tech, /Energy output \+0% → \+5%/);
     assert.match(tech, /data-testid="item-prereqs-research-energyTech"/);
     assert.match(tech, /data-prereq="met"/);
-    assert.match(tech, /class="tip-icon" src="\/assets\/research\/power-discipline\.svg"/);
+    assert.match(tech, /class="tip-icon" src="\/assets\/research\/power-discipline\.webp"/);
 
     const hull = shipRow("scout", planet(), false);
     assert.match(hull, /\[max /);

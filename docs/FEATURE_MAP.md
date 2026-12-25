@@ -606,7 +606,7 @@ The Credits page is an account route, `/credits`, linked from the side nav (`dat
 
 Plates are mapped in `apps/web/src/ui/assets.ts` (`BUILDING_ART`, `SHIP_ART`, `DEFENSE_ART`, `RESOURCE_ART`, `PLANET_ART`, `planetArtFor`, `UI_ART`, `RESEARCH_ART`, `BACKGROUND_ART`). Research rows use `RESEARCH_ART`. Ship, defense, building, and hangar thumbs use the existing img slots. Signed-in pages, including Galaxy, use the original `/assets/backgrounds/starhold-space.svg` starfield (`body[data-starhold-bg="space"]` from `syncBackdrop` in `apps/web/src/ui/render-app.ts`). The join screen still uses the NASA photograph as a full-bleed backdrop. Galaxy slot discs stay on `/planet-art/`.
 
-Every referenced file is listed in `docs/ART_CREDITS.md`. game-icons.net lines on the Credits page use the required CC BY 3.0 credit. Late hulls, swarm ships, shield defenses, and Starhold buildings use original painted plates. The deuterium chip and officer portraits stay on the original plates. No save fields were added.
+Every referenced file is listed in `docs/ART_CREDITS.md`. Catalog plates, resource chips, planet roster plates, and empty-state pictures are original Starhold art in the Nano Production family (three-quarter painted steel, one small amber lamp). Kenney, Wenrexa, and game-icons.net plates are not in use. Cyan and violet lamps on Moon Bridge, the shield domes, and Graviton Barrier were kept and are called out as borderline. The signed-in space backdrop and officer portraits stay on the original plates. No save fields were added.
 
 ## Research tree map
 

@@ -1412,7 +1412,7 @@ function reportIndexHtml(view: PlayerView, busy: boolean): string {
   ).slice().sort(compareReportRows);
   const body =
     visible.length === 0
-      ? `<div class="empty-hangar" data-testid="report-table-empty"><img src="/assets/ui/empty-messages.svg" alt="" width="128" height="96" /><p class="hint">No reports in this category.</p></div>`
+      ? `<div class="empty-hangar" data-testid="report-table-empty"><img src="/assets/ui/empty-messages.webp" alt="" width="128" height="96" /><p class="hint">No reports in this category.</p></div>`
       : `<div class="report-table-wrap"><table class="report-table" data-testid="messages-report-table">
         <thead><tr>
           ${reportSortHeader("target", "Commander / Target")}
@@ -1456,7 +1456,7 @@ export function messagesPageHtml(
   const emptyFilter = !emptyAll && visible.length === 0;
 
   const list = emptyAll
-    ? `<div class="empty-hangar" data-testid="messages-empty"><img src="/assets/ui/empty-messages.svg" alt="" width="128" height="96" /><p class="hint">No mail yet. Combat reports and empire alerts appear here.</p><p><a href="/galaxy" data-nav="galaxy" data-testid="messages-empty-galaxy">Open Galaxy</a></p></div>`
+    ? `<div class="empty-hangar" data-testid="messages-empty"><img src="/assets/ui/empty-messages.webp" alt="" width="128" height="96" /><p class="hint">No mail yet. Combat reports and empire alerts appear here.</p><p><a href="/galaxy" data-nav="galaxy" data-testid="messages-empty-galaxy">Open Galaxy</a></p></div>`
     : emptyFilter
       ? `<p class="hint" data-testid="messages-empty">Nothing in this filter.</p>`
       : `<ul class="reports messages-inbox" data-testid="messages-inbox">

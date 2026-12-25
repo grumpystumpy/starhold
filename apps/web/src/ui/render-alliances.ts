@@ -452,7 +452,7 @@ function directoryHtml(
 ): string {
   const rows: DirectoryRow[] = page?.directory ?? view.allianceDirectory ?? [];
   if (rows.length === 0) {
-    return `<div class="empty-hangar" data-testid="alliance-directory-empty"><img src="/assets/ui/empty-alliances.svg" alt="" width="128" height="96" /><p class="hint">No alliances yet — create the first.</p><p><a href="#alliance-create-form" data-testid="alliance-empty-create">Create alliance</a></p></div>`;
+    return `<div class="empty-hangar" data-testid="alliance-directory-empty"><img src="/assets/ui/empty-alliances.webp" alt="" width="128" height="96" /><p class="hint">No alliances yet — create the first.</p><p><a href="#alliance-create-form" data-testid="alliance-empty-create">Create alliance</a></p></div>`;
   }
   return `
     <ul class="alliance-directory" data-testid="alliance-directory">
