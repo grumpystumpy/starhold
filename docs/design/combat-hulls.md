@@ -39,7 +39,7 @@ Build times: Cruiser ~70s base, Bomber ~95s base (scaled by universe speed like 
 ## UI / art
 
 - Hull bay + fleet composer pick up `SHIP_ORDER` automatically.
-- Original SVG plates under `public/assets/ships/{cruiser,bomber}.svg`.
+- Original painted WebP plates under `public/assets/ships/`.
 
 ## Out of scope (later)
 

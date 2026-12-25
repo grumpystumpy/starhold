@@ -111,7 +111,7 @@ describe("offline and updates", () => {
   it("registers a worker only for the production hashed bundle", () => {
     assert.equal(shouldRegisterServiceWorker("/assets/index-abc.js"), true);
     assert.equal(shouldRegisterServiceWorker("/src/main.ts"), false);
-    assert.equal(shouldRegisterServiceWorker("/assets/ships/scout.svg"), false);
+    assert.equal(shouldRegisterServiceWorker("/assets/ships/scout.webp"), false);
   });
 
   it("parks the install note under the join title only on a narrow join screen", () => {
@@ -167,7 +167,7 @@ describe("service worker allowlist", () => {
     assert.equal(classifyRequest(`${ORIGIN}/icons/icon-192.png`, ORIGIN), "cache-first");
     assert.equal(classifyRequest(`${ORIGIN}/assets/index-abc123.js`, ORIGIN), "cache-first");
     assert.equal(classifyRequest(`${ORIGIN}/assets/index-abc123.css`, ORIGIN), "cache-first");
-    assert.equal(classifyRequest(`${ORIGIN}/assets/ships/scout.svg`, ORIGIN), "bypass");
+    assert.equal(classifyRequest(`${ORIGIN}/assets/ships/scout.webp`, ORIGIN), "bypass");
     assert.equal(documentCacheUrl(ORIGIN), `${ORIGIN}/index.html`);
     assert.equal(CACHE_NAME.startsWith(CACHE_PREFIX), true);
     assert.deepEqual(obsoleteCacheNames(["starhold-shell-v0", CACHE_NAME, "other-app"]), [

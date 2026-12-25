@@ -123,21 +123,32 @@ describe("art credits", () => {
     }
   });
 
-  it("prints the game-icons.net CC BY credit on the Credits page", () => {
+  it("credits original plates and does not credit retired packs as in use", () => {
     const html = creditsPageHtml();
     assert.match(html, /data-testid="credits-panel"/);
-    assert.match(html, /Icons made by Lorc\. Available on https:\/\/game-icons\.net/);
-    assert.match(html, /Icons made by Delapouite\. Available on https:\/\/game-icons\.net/);
-    assert.match(html, /https:\/\/creativecommons\.org\/licenses\/by\/3\.0\//);
-    assert.match(html, /CC BY 3\.0/);
-    assert.match(html, /Modified: recolored and the full-canvas background path removed/);
+    assert.match(html, /data-testid="credits-retired-packs"/);
+    assert.match(html, /are not in use/);
+    assert.doesNotMatch(html, /Icons made by Lorc\. Available on https:\/\/game-icons\.net/);
+    assert.doesNotMatch(html, /Icons made by Delapouite\. Available on https:\/\/game-icons\.net/);
+    assert.doesNotMatch(html, /https:\/\/creativecommons\.org\/licenses\/by\/3\.0\//);
+    assert.doesNotMatch(html, /CC BY 3\.0/);
+    assert.match(html, /Original Starhold art/);
     assert.match(html, /width="48"/);
     assert.match(html, /alt="Power Discipline"/);
     assert.match(html, /NASA does not endorse Starhold/);
+    const groups = new Set(ART_CREDITS.map((entry) => entry.group));
+    assert.deepEqual([...groups].sort(), ["nasa", "original"]);
     for (const entry of ART_CREDITS) {
-      if (entry.group !== "game-icons") continue;
-      assert.match(html, new RegExp(entry.attribution.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-      assert.equal(entry.license, "CC BY 3.0");
+      if (entry.group === "nasa") {
+        assert.equal(entry.author, "NASA");
+        assert.match(entry.attribution, /NASA does not endorse Starhold/);
+        continue;
+      }
+      assert.equal(entry.group, "original");
+      assert.equal(entry.author, "Starhold");
+      assert.equal(entry.attribution, "Original Starhold art.");
+      assert.doesNotMatch(entry.license, /CC BY/);
+      assert.doesNotMatch(entry.sourceUrl, /game-icons\.net|kenney\.nl|opengameart\.org/);
     }
   });
 
@@ -149,7 +160,7 @@ describe("art credits", () => {
     const joined = joinUniverse(universe, "Painter", 170_000_000);
     const view = playerView(universe, joined.player.id, 170_000_000);
     const research = researchRow("energyTech", view, false);
-    assert.match(research, /src="\/assets\/research\/power-discipline\.svg"/);
+    assert.match(research, /src="\/assets\/research\/power-discipline\.webp"/);
     assert.match(research, /alt="Power Discipline"/);
     assert.match(research, /width="48" height="48"/);
     const ship = shipRow("scout", view.planet, false);
