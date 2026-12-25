@@ -6,3 +6,4 @@ export * from "./combat-share.js";
 export * from "./world.js";
 export * from "./data/tuning.js";
 export * from "./tick-budget.js";
+export { formatDuration } from "./format-duration.js";

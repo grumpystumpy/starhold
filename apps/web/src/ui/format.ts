@@ -1,4 +1,4 @@
-import type { Resources } from "@starhold/game";
+import { formatDuration, type Resources } from "@starhold/game";
 
 /** Full number with thousands separators. No compact k/M/B rounding. */
 export function fmtExact(n: number): string {
@@ -103,11 +103,14 @@ export function remainingSeconds(completesAt: number, now: number): number {
   return Math.max(0, Math.ceil((completesAt - now) / 1000));
 }
 
+/**
+ * Shared duration formatter: only the units a duration needs, e.g.
+ * "2d, 4h, 32m, 20s" or "10s". Zero units are dropped. Fractional seconds
+ * round up, matching remainingSeconds, so a countdown never shows 0s while
+ * time remains. 0, negative, and non-finite values show "0s".
+ */
 export function fmtEta(seconds: number): string {
-  if (seconds < 60) return `${fmt(seconds)}s`;
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  return `${fmt(m)}m ${s.toString().padStart(2, "0")}s`;
+  return formatDuration(seconds);
 }
 
 /** Skill / id labels: underscores → spaces for display. */

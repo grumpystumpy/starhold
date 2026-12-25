@@ -7,7 +7,7 @@ import {
   type MerchantResource,
   type PlayerView,
 } from "@starhold/game";
-import { fmt } from "./format";
+import { fmt, fmtEta } from "./format";
 import { registerLazy } from "./lazy-slots";
 import {
   marketBook,
@@ -197,7 +197,7 @@ function itemsPanel(view: PlayerView, busy: boolean): string {
       isBuffActive ||
       !targetValid;
     const activeBadge = activeBuff
-      ? `<span class="shop-buff-active">Active (${fmt(Math.ceil(activeBuff.remainingMs / (60 * 1000)))}m left)</span>`
+      ? `<span class="shop-buff-active">Active (${fmtEta(activeBuff.remainingMs / 1000)} left)</span>`
       : "";
 
     html += `<div class="shop-item-group">
@@ -224,13 +224,7 @@ function itemsPanel(view: PlayerView, busy: boolean): string {
 }
 
 function marketSpan(ms: number): string {
-  const sec = Math.max(0, Math.floor(ms / 1000));
-  if (sec < 60) return `${sec}s`;
-  const min = Math.floor(sec / 60);
-  if (min < 60) return `${min}m`;
-  const hr = Math.floor(min / 60);
-  if (hr < 72) return `${hr}h`;
-  return `${Math.floor(hr / 24)}d`;
+  return fmtEta(Math.max(0, ms) / 1000);
 }
 
 function marketPanel(view: PlayerView, busy: boolean): string {

@@ -1,3 +1,4 @@
+import { formatDuration } from "./format-duration.js";
 import {
   ALLIANCE_CREATE_MIN_POINTS,
   ALLIANCE_APPLICATION_NOTE_MAX,
@@ -532,11 +533,7 @@ const DONATE_HOSTILE_MISSIONS = new Set([
 ]);
 
 function formatDonateRemaining(ms: number): string {
-  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-  return `${hours}h ${minutes}m ${seconds}s`;
+  return formatDuration(ms / 1000);
 }
 
 /** Why this planet cannot donate right now, or null when the gift may proceed. */

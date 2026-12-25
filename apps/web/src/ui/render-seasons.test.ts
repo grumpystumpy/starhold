@@ -67,7 +67,7 @@ describe("seasonal pirate boss panel", () => {
     );
     assert.match(html, /data-testid="pirate-boss-panel"/);
     assert.match(html, /data-testid="pirate-boss-status"/);
-    assert.match(html, /Active · ends in 2d 3h/);
+    assert.match(html, /Active · ends in 2d, 3h/);
     assert.match(html, /data-testid="pirate-boss-hp"/);
     assert.match(html, /aria-valuenow="80"/);
     assert.match(html, /80% hull/);
@@ -81,9 +81,9 @@ describe("seasonal pirate boss panel", () => {
     assert.match(html, /Last strike destroyed 4.2K/);
     assert.match(html, /data-testid="pirate-boss-schedule"/);
     assert.match(html, /November Veil Hunt/);
-    assert.match(html, /Active window · ends in 2d 3h/);
+    assert.match(html, /Active window · ends in 2d, 3h/);
     assert.match(html, /Cooldown · begins when this window closes/);
-    assert.match(html, /Next spawn · 2d 3h/);
+    assert.match(html, /Next spawn · 2d, 3h/);
   });
 
   it("shows the server schedule beside the boards, including cooldown", () => {
@@ -120,9 +120,9 @@ describe("seasonal pirate boss panel", () => {
       }),
       false,
     );
-    assert.match(active, /Active window · ends in 2d 3h/);
-    assert.match(active, /Next spawn · 9d 3h/);
-    assert.match(active, /Active · ends in 2d 3h/);
+    assert.match(active, /Active window · ends in 2d, 3h/);
+    assert.match(active, /Next spawn · 9d, 3h/);
+    assert.match(active, /Active · ends in 2d, 3h/);
     const cooling = seasonsPage(
       seasonView({
         now,
@@ -152,9 +152,9 @@ describe("seasonal pirate boss panel", () => {
       false,
     );
     assert.match(cooling, /Active window · closed/);
-    assert.match(cooling, /Cooldown · ends in 5h 0m/);
-    assert.match(cooling, /Next spawn · 5h 0m/);
-    assert.match(cooling, /Cooldown · next spawn 5h 0m/);
+    assert.match(cooling, /Cooldown · ends in 5h/);
+    assert.match(cooling, /Next spawn · 5h/);
+    assert.match(cooling, /Cooldown · next spawn 5h/);
   });
 
   it("counts down to the next spawn after the mothership falls", () => {
@@ -175,7 +175,7 @@ describe("seasonal pirate boss panel", () => {
         },
       }),
     );
-    assert.match(html, /Cooldown · next spawn 5h 0m/);
+    assert.match(html, /Cooldown · next spawn 5h/);
     assert.match(html, /data-testid="pirate-boss-board-empty"/);
     assert.match(html, /Top strike/);
   });

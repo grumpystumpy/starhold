@@ -142,7 +142,7 @@ describe("B7-142 alliance donate tenure", () => {
       now + 20,
     );
     assert.equal(waited.ok, false);
-    if (!waited.ok) assert.match(waited.error, /1h 30m/);
+    if (!waited.ok) assert.match(waited.error, /1h, 30m/);
   });
 
   it("B7-142 treats a missing or non-finite joinedAt as already eligible", () => {

@@ -90,7 +90,7 @@ describe("events banner", () => {
       1_700_000_000_000,
     );
     assert.match(html, /data-testid="pirate-boss-event-card"/);
-    assert.match(html, /Active · ends in 1m 30s/);
+    assert.match(html, /Active · ends in 1m, 30s/);
     assert.match(html, /3:8:2/);
     assert.match(html, /40% hull/);
     assert.match(html, /data-testid="pirate-boss-event-me"/);
@@ -98,12 +98,12 @@ describe("events banner", () => {
     assert.match(html, /data-testid="pirate-boss-report"/);
     assert.match(html, /November Veil Hunt/);
     assert.match(html, /data-testid="pirate-boss-event-next"/);
-    assert.match(html, /Next spawn 8d 0h/);
+    assert.match(html, /Next spawn 8d/);
     assert.match(html, /data-testid="events-banner"/);
   });
 
   it("formats a compact, non-negative countdown", () => {
-    assert.equal(formatEventCountdown(1_700_000_061_000, 1_700_000_000_000), "1m 01s");
+    assert.equal(formatEventCountdown(1_700_000_061_000, 1_700_000_000_000), "1m, 1s");
     assert.equal(formatEventCountdown(1_700_000_000_000, 1_700_000_001_000), "0s");
   });
 

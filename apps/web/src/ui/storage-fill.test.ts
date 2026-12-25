@@ -26,7 +26,7 @@ describe("storageFillState", () => {
     // 2h 30m remaining: (cap-amount)/perHour * 3600 = 9000s
     const s = storageFillState(10_000, 20_000, 4_000); // 10000/4000 *3600 = 9000s = 150min
     assert.equal(s.kind, "filling");
-    assert.equal(s.text, "full in 2h 30m");
+    assert.equal(s.text, "full in 2h, 30m");
     assert.equal(s.isFull, false);
   });
 
@@ -136,7 +136,7 @@ describe("resBlock storage state", () => {
   it("renders full-in label when filling", () => {
     const html = resBlock("crystal", "Crystal", 10_000, 4_000, 20_000, "/icon.png");
     assert.match(html, /data-testid="res-full-in-crystal"/);
-    assert.match(html, /full in 2h 30m/);
+    assert.match(html, /full in 2h, 30m/);
     assert.doesNotMatch(html, /is-full/);
   });
 

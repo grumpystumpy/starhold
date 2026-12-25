@@ -436,8 +436,8 @@ describe("galaxy page rendering", () => {
     assert.match(html, /64% hull/);
     assert.match(html, />Raid boss</);
     assert.match(html, /November Veil Hunt/);
-    assert.match(html, /ends in 1d 0h/);
-    assert.match(html, /Next spawn 8d 0h/);
+    assert.match(html, /ends in 1d/);
+    assert.match(html, /Next spawn 8d/);
     const overviewCard = eventsBannerHtml(view, view.now, "overview");
     assert.match(overviewCard, /data-testid="pirate-boss-event-card"/);
     assert.doesNotMatch(overviewCard, /data-testid="galaxy-raid-boss"/);
@@ -1023,7 +1023,7 @@ describe("system scanner range overlay", () => {
     assert.doesNotMatch(hereHtml, /data-testid="galaxy-event-elsewhere"/);
     assert.match(hereHtml, /Meteor shower in galaxy 4/);
     assert.match(hereHtml, /Debris from fights in this galaxy is 50% higher/);
-    assert.match(hereHtml, /2h 15m left/);
+    assert.match(hereHtml, /2h, 15m left/);
 
     const away = {
       galaxy,

@@ -9,7 +9,7 @@ import {
   type PlayerView,
 } from "@starhold/game";
 import { RESOURCE_ART } from "./assets";
-import { fmt, fmtBonusPct, fmtCompact, fmtCoords } from "./format";
+import { fmt, fmtBonusPct, fmtCompact, fmtCoords, fmtEta } from "./format";
 import { planetDiscHtml } from "./planet-disc";
 import {
   NAV_LABELS,
@@ -590,7 +590,7 @@ export function shellHtml(
             <div class="coords" data-testid="planet-coords">${escapeHtml(planet.name)}${planet.flags?.mini ? " · Mini" : planet.kind === "moon" ? " · Moon" : ""} · ${coordLink} · ${escapeHtml(universe.name)} @ ${universe.speed}×${Number(PRODUCTION_MULT) > 1 ? ` · income ×${PRODUCTION_MULT} (test)` : ""}</div>
           </div>
         </div>
-        ${view.newbieBonusEndsAt != null && view.newbieBonusEndsAt - view.now > 0 ? `<div class="topbar-newbie-badge" data-testid="newbie-bonus-badge">Newbie bonus: +50% prod · +100% def (${Math.ceil((view.newbieBonusEndsAt - view.now) / (60 * 60 * 1000))}h left)</div>` : ""}
+        ${view.newbieBonusEndsAt != null && view.newbieBonusEndsAt - view.now > 0 ? `<div class="topbar-newbie-badge" data-testid="newbie-bonus-badge">Newbie bonus: +50% prod · +100% def (${fmtEta((view.newbieBonusEndsAt - view.now) / 1000)} left)</div>` : ""}
         <div class="topbar-progress" data-testid="player-level" title="Lifetime XP ${fmtCompact(progress.xpTotal)}">
           <span class="level-label"><span class="level-text">Lv ${fmt(progress.level)}</span> ${levelHelpTooltip(progress).html}</span>
           <div class="xp-bar" data-testid="xp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${progress.xpToNext}" aria-valuenow="${progress.xp}" aria-label="Experience">

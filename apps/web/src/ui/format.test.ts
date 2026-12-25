@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { writeExactResource } from "./exact-resources";
-import { compactExactHtml, exactResourceLine, fmt, fmtCompact, fmtCoordsLink, fmtExact, fmtLabel, fmtBonusPct } from "./format";
+import { compactExactHtml, exactResourceLine, fmt, fmtCompact, fmtCoordsLink, fmtExact, fmtLabel, fmtBonusPct, fmtEta, remainingSeconds } from "./format";
 
 describe("fmt", () => {
   it("uses compact notation for numbers >= 1000 with floored rounding", () => {
@@ -112,5 +112,46 @@ describe("fmtLabel", () => {
   it("replaces underscores with spaces for skill/id labels", () => {
     assert.equal(fmtLabel("eco_mines_1"), "eco mines 1");
     assert.equal(fmtLabel("Strip Mining I"), "Strip Mining I");
+  });
+});
+
+describe("fmtEta duration format (B7-184)", () => {
+  it("shows only the units a duration needs, separated by comma and space", () => {
+    assert.equal(fmtEta(2 * 86400 + 4 * 3600 + 32 * 60 + 20), "2d, 4h, 32m, 20s");
+    assert.equal(fmtEta(10), "10s");
+    assert.equal(fmtEta(2 * 86400 + 5 * 60), "2d, 5m");
+    assert.equal(fmtEta(3600 + 5), "1h, 5s");
+    assert.equal(fmtEta(12 * 86400 + 23 * 3600 + 59 * 60 + 59), "12d, 23h, 59m, 59s");
+  });
+
+  it("covers unit boundaries", () => {
+    assert.equal(fmtEta(0), "0s");
+    assert.equal(fmtEta(-5), "0s");
+    assert.equal(fmtEta(1), "1s");
+    assert.equal(fmtEta(59), "59s");
+    assert.equal(fmtEta(60), "1m");
+    assert.equal(fmtEta(61), "1m, 1s");
+    assert.equal(fmtEta(3599), "59m, 59s");
+    assert.equal(fmtEta(3600), "1h");
+    assert.equal(fmtEta(86399), "23h, 59m, 59s");
+    assert.equal(fmtEta(86400), "1d");
+  });
+
+  it("shows 0s for non-finite input", () => {
+    assert.equal(fmtEta(Number.NaN), "0s");
+    assert.equal(fmtEta(Number.POSITIVE_INFINITY), "0s");
+    assert.equal(fmtEta(Number.NEGATIVE_INFINITY), "0s");
+  });
+
+  it("rounds fractional seconds up so a countdown never shows 0s while time remains", () => {
+    assert.equal(fmtEta(0.2), "1s");
+    assert.equal(fmtEta(0.0001), "1s");
+    assert.equal(fmtEta(60.0000000001), "1m");
+    assert.equal(fmtEta(9.1), "10s");
+    assert.equal(fmtEta(59.5), "1m");
+    assert.equal(fmtEta(10), "10s");
+    const now = 1_700_000_000_000;
+    assert.equal(fmtEta(remainingSeconds(now + 200, now)), "1s");
+    assert.equal(remainingSeconds(now + 200, now), 1);
   });
 });

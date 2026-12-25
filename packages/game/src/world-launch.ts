@@ -1,3 +1,4 @@
+import { formatDuration } from "./format-duration.js";
 import { SHIPS, SHIP_ORDER } from "./catalog.js";
 import {
   canAfford,
@@ -241,7 +242,7 @@ export function launchFleet(
       const wait = Math.ceil(((origin.jumpReadyAt ?? 0) - now) / 1000);
       return {
         ok: false,
-        error: `Moon Bridge cooling down (${wait}s remaining).`,
+        error: `Moon Bridge cooling down (${formatDuration(wait)} remaining).`,
       };
     }
   }

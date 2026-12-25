@@ -103,7 +103,7 @@ describe("countdown visibility", () => {
     const dom = install({ hidden: true });
     startCountdownTick();
     dom.fire(false);
-    assert.equal(dom.afford.textContent, "Affordable in 2h 14m");
+    assert.equal(dom.afford.textContent, "Affordable in 2h, 14m");
     assert.equal(dom.ticks.length, 1);
     Date.now = () => 1_700_008_040_000;
     dom.ticks[0]!();
@@ -121,7 +121,7 @@ describe("countdown visibility", () => {
     assert.doesNotThrow(() => startCountdownTick());
     assert.equal(dom.ticks.length, 1);
     dom.ticks[0]!();
-    assert.equal(dom.afford.textContent, "Affordable in 2h 14m");
+    assert.equal(dom.afford.textContent, "Affordable in 2h, 14m");
     stopCountdownTick();
     assert.equal(dom.removed, 0);
   });

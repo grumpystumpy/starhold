@@ -1,3 +1,4 @@
+import { formatDuration } from "./format-duration.js";
 import {
   ALLIANCE_CHAT_MAX_CHARS,
   ALLIANCE_CHAT_MAX_MESSAGES,
@@ -435,10 +436,7 @@ export function proposeAllianceStrike(
 function spyAgeLabel(createdAt: number, now: number): string {
   const minutes = Math.floor(Math.max(0, now - createdAt) / 60_000);
   if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 48) return `${hours}h ago`;
-  return `${Math.floor(hours / 24)}d ago`;
+  return `${formatDuration(Math.floor(Math.max(0, now - createdAt) / 1000))} ago`;
 }
 
 function intelSummaryLine(stamp: AllianceIntelStamp, now: number): string {

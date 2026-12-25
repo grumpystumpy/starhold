@@ -215,7 +215,7 @@ describe("fleet send review", () => {
       input({ mission: "occupy", missionLabel: "Occupation (Mothership)" }),
     );
     assert.equal(occupy.returnClock, null);
-    assert.match(occupy.returnText, /2 days/);
+    assert.match(occupy.returnText, /2d,/);
     assert.equal(OCCUPATION_DURATION_MS, 2 * 24 * 60 * 60 * 1000);
 
     const raid = buildFleetSendReview(
@@ -229,8 +229,8 @@ describe("fleet send review", () => {
       input({ mission: "raid", missionLabel: "Raid / attack", openAcs: true }),
     );
     assert.equal(strike.returnClock, null);
-    assert.match(strike.holdText, /15 minutes/);
-    assert.match(strike.holdText, /30 minutes/);
+    assert.match(strike.holdText, /15m/);
+    assert.match(strike.holdText, /30m/);
     assert.equal(ACS_JOIN_WINDOW_MS, 15 * 60 * 1000);
     assert.equal(ACS_HOLD_MAX_MS, 30 * 60 * 1000);
   });
@@ -336,7 +336,7 @@ describe("fleet send review", () => {
       }),
     );
     assert.match(joined, /value="acs_join_1" selected/);
-    assert.match(joined, /15 minutes/);
+    assert.match(joined, /15m/);
     assert.match(joined, /No guaranteed return/);
   });
 
