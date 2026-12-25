@@ -206,17 +206,33 @@ async function assertCatalogTiles(page, tag, grids) {
 
 async function assertMessagesFit(page, tag) {
   const fit = await page.evaluate(() => {
-    const wrap = document.querySelector(".report-table-wrap");
+    // The report table was replaced by uniform message cards. Fit is the
+    // inbox list, each card, and the title/body text — same overflow rules.
+    const wrap = document.querySelector('[data-testid="messages-inbox"].message-cards');
     const problems = [];
     if (!(wrap instanceof HTMLElement)) return { missing: true, problems };
     if (wrap.scrollWidth > wrap.clientWidth + 1) {
       problems.push({
-        issue: "table overflow",
+        issue: "inbox overflow",
         scrollWidth: wrap.scrollWidth,
         clientWidth: wrap.clientWidth,
       });
     }
-    for (const el of document.querySelectorAll(".message-title, .message-body, .report-table td")) {
+    const cards = wrap.querySelectorAll(".message-card");
+    if (cards.length < 1) problems.push({ issue: "no message cards" });
+    for (const el of cards) {
+      if (!(el instanceof HTMLElement) || el.offsetHeight <= 0) continue;
+      if (el.scrollWidth > el.clientWidth + 1) {
+        problems.push({
+          issue: "card overflow",
+          cls: String(el.className).slice(0, 80),
+          text: (el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 80),
+          scrollWidth: el.scrollWidth,
+          clientWidth: el.clientWidth,
+        });
+      }
+    }
+    for (const el of wrap.querySelectorAll(".message-title, .message-body, .message-figures")) {
       if (!(el instanceof HTMLElement) || el.offsetHeight <= 0) continue;
       if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 2) {
         problems.push({
@@ -237,9 +253,9 @@ async function assertMessagesFit(page, tag) {
       problems,
     };
   });
-  assert(!fit.missing, `${tag} report table missing`);
+  assert(!fit.missing, `${tag} messages inbox missing`);
   assert(fit.problems.length === 0, `${tag} messages ${JSON.stringify(fit.problems.slice(0, 8))}`);
-  console.log(`${tag} messages table ${fit.scrollWidth}<=${fit.clientWidth}`);
+  console.log(`${tag} messages inbox ${fit.scrollWidth}<=${fit.clientWidth}`);
 }
 
 async function logResearchWaitFailure(page, tag, error) {
@@ -570,15 +586,14 @@ async function runViewport(browser, viewport, ids) {
     const messagesUrl = `${WEB}/messages?playerId=${encodeURIComponent(ids.spy.player.id)}`;
     await page.goto(messagesUrl, { waitUntil: "domcontentloaded" });
     await page.waitForSelector('[data-testid^="spy-detail-"]');
-    await page.waitForSelector('[data-testid="messages-report-table"]');
+    await page.waitForSelector('[data-testid="messages-inbox"]');
     await assertMessagesFit(page, tag);
     const summary = await page.locator('[data-testid="messages-summary"]').innerText();
-    const combatCount = Number(summary.match(/(\d+) combat/)?.[1] ?? "0");
-    const spyCount = Number(summary.match(/(\d+) spy/)?.[1] ?? "0");
+    const spyCount = Number(summary.match(/(\d+) message/)?.[1] ?? "0");
     assert(spyCount >= 1, `${tag} spy count: ${summary}`);
-    assert(combatCount === 0, `${tag} spy counted as combat: ${summary}`);
+    assert(summary.includes("Spy"), `${tag} spy tab summary: ${summary}`);
     const beforeCombat = await page.locator('[data-testid^="message-spy-"]').count();
-    await page.click('[data-testid="inbox-filter-combat"]');
+    await page.click('[data-testid="report-tab-combat"]');
     await page.waitForSelector(
       '[data-testid="messages-panel"][data-inbox-filter="combat"]',
     );
@@ -586,7 +601,7 @@ async function runViewport(browser, viewport, ids) {
       (await page.locator('[data-testid^="message-spy-"]').count()) === 0,
       `${tag} spy row still in combat filter`,
     );
-    await page.click('[data-testid="inbox-filter-spy"]');
+    await page.click('[data-testid="report-tab-espionage"]');
     await page.waitForSelector(
       '[data-testid="messages-panel"][data-inbox-filter="spy"]',
     );

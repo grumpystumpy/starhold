@@ -24,6 +24,7 @@ import {
   activateOfficer,
   burnWreckField,
   buyShopItem,
+  deletePlayerMessageIds,
   deletePlayerMessages,
   isMessageCategory,
   activityStampDue,
@@ -1404,8 +1405,20 @@ export function createApp(): Hono {
     const body = (await c.req.json().catch(() => ({}))) as {
       playerId?: string;
       category?: string;
+      ids?: unknown;
     };
-    if (!body.playerId || !body.category || !isMessageCategory(body.category)) {
+    if (!body.playerId) {
+      return c.json({ error: "playerId and category required." }, 400);
+    }
+    if (Array.isArray(body.ids)) {
+      const ids = body.ids.filter((id): id is string => typeof id === "string").slice(0, 2000);
+      return withUniverse((universe) => {
+        const result = deletePlayerMessageIds(universe, body.playerId!, ids);
+        if (!result.ok) return c.json({ error: result.error }, 400);
+        return c.json({ ok: true as const, removed: result.removed });
+      }, { playerIds: [body.playerId] });
+    }
+    if (!body.category || !isMessageCategory(body.category)) {
       return c.json({ error: "playerId and category required." }, 400);
     }
     return withUniverse((universe) => {

@@ -360,7 +360,12 @@ describe("playtest fixes", () => {
     } as unknown as PlayerView;
 
     const html = messagesPageHtml(view, { filter: "all" });
-    assert.match(html, /0 combat · 1 spy/);
+    assert.match(html, /Fleet · Spy — 1 message/);
+    assert.match(html, /data-kind="spy"/);
+    assert.match(html, /data-bucket="spy"/);
+    assert.match(html, /data-message-sub="spy"/);
+    assert.doesNotMatch(html, /data-kind="combat"/);
+    assert.doesNotMatch(html, /message-combat-/);
     assert.match(html, /data-testid="spy-detail-s1"/);
     assert.match(html, /Full report/);
     assert.match(html, /Solar Array L3/);
@@ -369,7 +374,9 @@ describe("playtest fixes", () => {
     assert.doesNotMatch(html, /solarPlant|energyTech|fieldsCap/);
 
     const combat = messagesPageHtml(view, { filter: "combat" });
-    assert.match(combat, /Nothing in this filter/);
+    assert.match(combat, /No messages here\./);
+    assert.match(combat, /data-message-sub="combat"/);
+    assert.doesNotMatch(combat, /data-kind="spy"/);
     assert.doesNotMatch(combat, /spy-detail-s1/);
 
     const spyFilter = messagesPageHtml(view, { filter: "spy" });
@@ -404,8 +411,12 @@ describe("playtest fixes", () => {
       expeditionReports: [],
     } as unknown as PlayerView);
     assert.match(html, /data-testid="message-spy-s9"/);
+    assert.match(html, /data-kind="spy"/);
+    assert.doesNotMatch(html, /data-kind="combat"/);
     assert.match(html, /data-testid="spy-detail-s9"/);
     assert.match(html, /Resource scan/);
+    assert.match(html, /Your probes scanned Newbie at/);
+    assert.match(html, /found 100 deuterium/);
     assert.match(html, /spy-share">&nbsp;<button/);
     assert.match(html, /Share with alliance/);
     assert.doesNotMatch(html, /100Share/);

@@ -174,8 +174,13 @@ async function main() {
 
   await page.reload({ waitUntil: "networkidle" });
   // Combat reports live in Messages after #47; Fleet only links to the inbox.
+  // The redesigned inbox opens on Fleet → Spy, so the raid card is on Combat.
   await page.getByTestId("nav-messages").click();
   await page.getByTestId("messages-panel").waitFor({ timeout: 15_000 });
+  await page.getByTestId("report-tab-combat").click();
+  await page
+    .locator('[data-testid="messages-panel"][data-message-sub="combat"]')
+    .waitFor({ timeout: 10_000 });
   await page.getByTestId("messages-inbox").waitFor({ timeout: 10_000 });
   await page
     .getByTestId(`message-combat-${report.id}`)

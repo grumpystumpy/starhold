@@ -203,8 +203,12 @@ function badgeCount(row: Element | null, testId: string): number {
   return row?.querySelectorAll(`[data-testid="${testId}"]`).length ?? -1;
 }
 
-function badgeText(row: Element | null, testId: string): string {
-  return row?.querySelector(`[data-testid="${testId}"]`)?.firstChild?.textContent ?? "";
+function visibleText(node: Node | null): string {
+  if (!node) return "";
+  if (node.nodeType === 3) return node.textContent ?? "";
+  let text = "";
+  for (const child of node.childNodes) text += visibleText(child);
+  return text;
 }
 
 describe("message badge morph", () => {
@@ -265,7 +269,15 @@ describe("message badge morph", () => {
         },
       ],
     } as unknown as PlayerView;
-    const html = messagesPageHtml(view, { filter: "all" });
+    const page = (sub: "combat" | "expeditions" | "other") =>
+      messagesPageHtml(view, { sub });
+    const cardList = (sub: "combat" | "expeditions" | "other") => {
+      const html = page(sub);
+      const list = html.match(/<ul class="reports messages-inbox message-cards"[\s\S]*?<\/ul>/);
+      assert.ok(list, sub);
+      return list[0];
+    };
+    const html = `${cardList("combat")}${cardList("expeditions")}${cardList("other")}`;
     const host = document.createElement("main");
     document.body.append(host);
     host.innerHTML = html;
@@ -274,28 +286,48 @@ describe("message badge morph", () => {
       const combat = host.querySelector("#msg-combat-c1");
       assert.equal(combat?.getAttribute("data-kind"), "combat");
       assert.equal(combat?.getAttribute("data-bucket"), "combat");
-      assert.equal(badgeCount(combat, "message-category"), 1);
+      assert.equal(combat?.getAttribute("data-message-sub"), "combat");
+      assert.equal(combat?.querySelectorAll(".message-title").length, 1);
+      assert.equal(combat?.querySelectorAll(".message-kind-icon").length, 1);
       assert.equal(badgeCount(combat, "message-kind"), 0);
-      assert.equal(badgeText(combat, "message-category"), "Combat");
+      assert.match(visibleText(combat?.querySelector(".message-title") ?? null), /Raid at 1:22:8/);
       const expedition = host.querySelector("#msg-expedition-e1");
       assert.equal(expedition?.getAttribute("data-kind"), "expedition");
       assert.equal(expedition?.getAttribute("data-bucket"), "combat");
-      assert.equal(badgeCount(expedition, "message-category"), 1);
-      assert.equal(badgeCount(expedition, "message-kind"), 1);
-      assert.equal(badgeText(expedition, "message-category"), "Combat");
-      assert.equal(badgeText(expedition, "message-kind"), "Expedition");
+      assert.equal(expedition?.getAttribute("data-message-sub"), "expeditions");
+      assert.notEqual(expedition?.getAttribute("data-kind"), expedition?.getAttribute("data-message-sub"));
+      assert.equal(expedition?.querySelectorAll(".message-title").length, 1);
+      assert.equal(expedition?.querySelectorAll(".message-kind-icon").length, 1);
+      assert.equal(visibleText(expedition?.querySelector(".message-title") ?? null), "Expedition returned");
       const fleet = host.querySelector("#msg-fleetReturn-evt2");
+      assert.equal(fleet?.getAttribute("data-kind"), "fleetReturn");
       assert.equal(fleet?.getAttribute("data-bucket"), "alerts");
-      assert.equal(badgeCount(fleet, "message-category"), 1);
-      assert.equal(badgeCount(fleet, "message-kind"), 1);
-      assert.equal(badgeText(fleet, "message-category"), "Alerts");
-      assert.equal(badgeText(fleet, "message-kind"), "Fleet");
+      assert.equal(fleet?.getAttribute("data-message-sub"), "other");
+      assert.notEqual(fleet?.getAttribute("data-kind"), fleet?.getAttribute("data-message-sub"));
+      assert.equal(fleet?.querySelectorAll(".message-title").length, 1);
+      assert.equal(fleet?.querySelectorAll(".message-kind-icon").length, 1);
+      assert.match(visibleText(fleet?.querySelector(".message-title") ?? null), /Fleet returned/);
+      assert.equal(host.querySelectorAll(".message-card").length, 3);
     };
 
     morphHtml(host, html);
     assertBadges();
-    morphHtml(host, messagesPageHtml(view, { filter: "all" }));
+    morphHtml(host, `${cardList("combat")}${cardList("expeditions")}${cardList("other")}`);
     assertBadges();
+
+    const combatPage = page("combat");
+    host.innerHTML = combatPage;
+    morphHtml(host, combatPage);
+    morphHtml(host, page("combat"));
+    assert.equal(host.querySelectorAll("#msg-combat-c1").length, 1);
+    assert.equal(
+      [...host.querySelectorAll("button[aria-pressed='true']")].filter((button) =>
+        visibleText(button).includes("Combat"),
+      ).length,
+      1,
+    );
+    assert.equal(host.querySelector("#msg-expedition-e1"), null);
+    assert.equal(host.querySelector("#msg-fleetReturn-evt2"), null);
     host.remove();
   });
 });

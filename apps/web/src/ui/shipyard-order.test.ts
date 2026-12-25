@@ -114,7 +114,7 @@ describe("Shipyard and Defenses owned count and weakest-first ordering", () => {
       reports: [oldReport],
       spyReports: [],
       expeditionReports: [],
-    });
+    }, { filter: "combat" });
 
     assert.match(html, /Legacy report/);
     assert.doesNotMatch(html, /Armor/);

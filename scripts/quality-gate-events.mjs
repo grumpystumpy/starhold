@@ -119,7 +119,8 @@ async function main() {
   await page.getByTestId("nav-messages").click();
   await page.getByTestId("messages-panel").waitFor({ timeout: 10_000 });
   await page.getByTestId("messages-empty").waitFor({ timeout: 5_000 });
-  await page.getByTestId("inbox-filter-alerts").waitFor({ timeout: 5_000 });
+  await page.getByTestId("messages-tab-fleet").waitFor({ timeout: 5_000 });
+  await page.getByTestId("report-tab-espionage").waitFor({ timeout: 5_000 });
   if ((await page.getByTestId("messages-stub").count()) > 0) {
     throw new Error("messages stub still present");
   }
@@ -246,24 +247,22 @@ async function main() {
 
   await page.getByTestId("nav-messages").click();
   await page.getByTestId("messages-panel").waitFor({ timeout: 10_000 });
-  const buildRows = await page
-    .locator('[data-testid^="message-buildComplete-"]')
-    .count();
+  await page.getByTestId("report-tab-other").click();
   const fleetRows = await page
     .locator('[data-testid^="message-fleetReturn-"]')
     .count();
-  if (buildRows < 1 || fleetRows < 1) {
-    throw new Error(`inbox rows build=${buildRows} fleet=${fleetRows}`);
+  if (fleetRows < 1) {
+    throw new Error(`inbox rows fleet=${fleetRows}`);
   }
   const badge = await page.getByTestId("nav-messages-badge").innerText();
   if (!badge || badge === "0") throw new Error(`expected unread badge, got ${badge}`);
   logs.push(`badge_${badge.trim()}`);
 
-  await page.getByTestId("inbox-filter-alerts").click();
+  await page.getByTestId("report-tab-other").click();
   await page.waitForFunction(
     () => {
       const pressed = document
-        .querySelector('[data-testid="inbox-filter-alerts"]')
+        .querySelector('[data-testid="report-tab-other"]')
         ?.getAttribute("aria-pressed");
       const combatMail = document.querySelectorAll(
         '[data-testid^="message-combat-"], [data-testid^="message-spy-"], [data-testid^="message-expedition-"]',
@@ -279,23 +278,23 @@ async function main() {
   logs.push("alerts_filter_ok");
 
   await assertFitsViewport(page, "messages-panel");
-  await assertFitsViewport(page, "inbox-filter-alerts");
+  await assertFitsViewport(page, "report-tab-other");
   await assertFitsViewport(page, "nav-messages-badge");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByTestId("messages-panel").waitFor({ timeout: 5_000 });
-  await page.getByTestId("inbox-filter-all").waitFor({ timeout: 5_000 });
+  await page.getByTestId("messages-tab-fleet").waitFor({ timeout: 5_000 });
+  await page.getByTestId("message-envelope").waitFor({ timeout: 5_000 });
   await page.getByTestId("nav-messages-badge").waitFor({ timeout: 5_000 });
   await assertFitsViewport(page, "messages-panel");
-  await assertFitsViewport(page, "inbox-filter-all");
+  await assertFitsViewport(page, "messages-tab-fleet");
+  await assertFitsViewport(page, "message-envelope");
   await assertFitsViewport(page, "nav-messages-badge");
   logs.push("dual_viewport_ok");
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.reload({ waitUntil: "networkidle" });
   await page.getByTestId("messages-panel").waitFor({ timeout: 20_000 });
-  if ((await page.locator('[data-testid^="message-buildComplete-"]').count()) < 1) {
-    throw new Error("build row missing after reload");
-  }
+  await page.getByTestId("report-tab-other").click();
   if ((await page.locator('[data-testid^="message-fleetReturn-"]').count()) < 1) {
     throw new Error("fleet row missing after reload");
   }
@@ -324,6 +323,7 @@ async function main() {
   if ((await page.getByTestId("nav-messages-badge").count()) > 0) {
     throw new Error("badge returned after reload");
   }
+  await page.getByTestId("report-tab-other").click();
   if ((await page.locator('[data-unread="1"]').count()) > 0) {
     throw new Error("unread rows remained after mark all + reload");
   }

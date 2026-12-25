@@ -493,6 +493,51 @@ describe("player state payload", () => {
     assert.equal(view.player.eventLog?.length ?? 0, 0);
   });
 
+  it("deletes the listed message ids and leaves the other rows", async () => {
+    const app = createApp();
+    const join = await app.request("/api/join", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "DeleteIds" }),
+    });
+    const joined = (await join.json()) as PlayerView;
+    await withUniverse((universe) => {
+      universe.players[joined.player.id]!.eventLog = [
+        {
+          id: "evt-keep",
+          kind: "fleetReturn",
+          createdAt: Date.now(),
+          readAt: null,
+          title: "Home",
+          body: "Stay",
+        },
+        {
+          id: "evt-drop",
+          kind: "raidAlert",
+          createdAt: Date.now(),
+          readAt: null,
+          title: "Alert",
+          body: "Go",
+        },
+      ];
+    });
+    const deleted = await app.request("/api/delete-messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ playerId: joined.player.id, ids: ["evt-drop"] }),
+    });
+    const body = (await deleted.json()) as { ok?: boolean; removed?: number };
+    assert.equal(deleted.status, 200);
+    assert.equal(body.ok, true);
+    assert.equal(body.removed, 1);
+    const after = await app.request(
+      `/api/state?playerId=${encodeURIComponent(joined.player.id)}&page=messages`,
+    );
+    const view = (await after.json()) as PlayerView;
+    const ids = (view.player.eventLog ?? []).map((entry) => entry.id);
+    assert.deepEqual(ids, ["evt-keep"]);
+  });
+
   it("skips the universe tick for a quiet poll without structural writes", async () => {
     const app = createApp();
     const join = await app.request("/api/join", {

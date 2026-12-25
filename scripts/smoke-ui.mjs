@@ -1071,6 +1071,12 @@ async function uiSmoke() {
   await page.waitForSelector('[data-testid="messages-panel"]', {
     timeout: 10_000,
   });
+  // Combat reports live on Fleet → Combat, not the default Spy tab.
+  await page.click('[data-testid="report-tab-combat"]');
+  await page.waitForSelector(
+    '[data-testid="messages-panel"][data-message-sub="combat"]',
+    { timeout: 10_000 },
+  );
   const inboxCombat = await page.locator('[data-testid^="message-combat-"]').count();
   if (inboxCombat < 1) {
     throw new Error("messages inbox missing combat report after raid");

@@ -11,6 +11,7 @@ import {
 import {
   activateOfficer,
   createUniverse,
+  deletePlayerMessageIds,
   deletePlayerMessages,
   ensureUniverseShape,
   highscoresBoard,
@@ -190,6 +191,68 @@ describe("playtest 11–17", () => {
     const spy = deletePlayerMessages(universe, player.id, "spy");
     assert.equal(spy.ok, true);
     assert.equal(universe.spyReports.spy1, undefined);
+  });
+
+  it("deletes one message id and hides a shared combat report until the other commander deletes it", () => {
+    const universe = createUniverse("Inbox ids", 8);
+    const a = joinUniverse(universe, "Alpha", 171_100_000);
+    const b = joinUniverse(universe, "Bravo", 171_100_001);
+    const player = universe.players[a.player.id]!;
+    const other = universe.players[b.player.id]!;
+    player.eventLog = [
+      {
+        id: "evt-keep",
+        kind: "fleetReturn",
+        createdAt: 1,
+        readAt: null,
+        title: "Fleet returned to Home",
+        body: "Home",
+      },
+      {
+        id: "evt-drop",
+        kind: "raidAlert",
+        createdAt: 2,
+        readAt: null,
+        title: "Hostile",
+        body: "Incoming",
+      },
+    ];
+    const report: CombatReport = {
+      id: "combat-one",
+      at: 3,
+      missionId: "m",
+      attackerPlayerId: player.id,
+      defenderPlayerId: other.id,
+      attackerName: player.name,
+      defenderName: other.name,
+      targetCoords: { galaxy: 1, system: 1, slot: 4 },
+      attackerBefore: emptyFleetShips(),
+      attackerAfter: emptyFleetShips(),
+      defenderBefore: emptyFleetShips(),
+      defenderAfter: emptyFleetShips(),
+      defensesBefore: emptyDefenses(),
+      defensesAfter: emptyDefenses(),
+      loot: { metal: 0, crystal: 0, deuterium: 0 },
+      debrisCreated: { metal: 0, crystal: 0, deuterium: 0 },
+      outcome: "draw",
+      rounds: 1,
+      summary: "Drill",
+    };
+    universe.reports[report.id] = report;
+    const none = deletePlayerMessageIds(universe, player.id, []);
+    assert.equal(none.ok, true);
+    assert.equal(none.ok ? none.removed : 0, 0);
+    assert.equal(player.eventLog?.length, 2);
+    const dropped = deletePlayerMessageIds(universe, player.id, ["evt-drop", "combat-one", "missing"]);
+    assert.equal(dropped.ok, true);
+    assert.equal(player.eventLog?.some((entry) => entry.id === "evt-keep"), true);
+    assert.equal(player.eventLog?.some((entry) => entry.id === "evt-drop"), false);
+    assert.ok(universe.reports[report.id]);
+    assert.ok(player.hiddenReportIds?.includes(report.id));
+    const hidden = playerView(universe, player.id, 171_100_100);
+    assert.equal(hidden.reports.some((row) => row.id === report.id), false);
+    const still = playerView(universe, other.id, 171_100_100);
+    assert.equal(still.reports.some((row) => row.id === report.id), true);
   });
 
   it("migrates owned skills and officers to level 1 without wiping the save", () => {

@@ -111,6 +111,18 @@ export const UI_ART = {
   emptyOrbit: "/assets/ui/empty-orbit.webp",
 } as const;
 
+/** Original message-kind icons. Nano plate, not a copied glyph set. */
+export const MESSAGE_ICONS = {
+  spy: "/assets/ui/msg-spy.webp",
+  combat: "/assets/ui/msg-combat.webp",
+  expedition: "/assets/ui/msg-expedition.webp",
+  transport: "/assets/ui/msg-transport.webp",
+  system: "/assets/ui/msg-system.webp",
+  mail: "/assets/ui/msg-mail.webp",
+  star: "/assets/ui/msg-star.webp",
+  envelope: "/assets/ui/msg-envelope.webp",
+} as const;
+
 export const RESEARCH_ART: Record<ResearchId, string> = {
   energyTech: "/assets/research/power-discipline.webp",
   combustionDrive: "/assets/research/pulse-drive.webp",

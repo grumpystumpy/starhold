@@ -15,6 +15,7 @@ import {
   RESOURCE_ART,
   SHIP_ART,
   UI_ART,
+  MESSAGE_ICONS,
   planetArtFor,
 } from "./assets";
 import { accountMenuFromPath } from "./nav";
@@ -39,6 +40,7 @@ function referencedPaths(): string[] {
     ...Object.values(RESEARCH_ART),
     ...Object.values(BACKGROUND_ART),
     ...Object.values(UI_ART),
+    ...Object.values(MESSAGE_ICONS),
     planetArtFor({ isMini: true }),
     planetArtFor({ kind: "moon" }),
     planetArtFor({ variant: "chip" }),

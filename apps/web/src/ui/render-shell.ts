@@ -8,7 +8,7 @@ import {
   levelBonuses,
   type PlayerView,
 } from "@starhold/game";
-import { RESOURCE_ART } from "./assets";
+import { MESSAGE_ICONS, RESOURCE_ART } from "./assets";
 import { fmt, fmtBonusPct, fmtCompact, fmtCoords, fmtEta } from "./format";
 import { planetDiscHtml } from "./planet-disc";
 import {
@@ -579,6 +579,9 @@ export function shellHtml(
   );
 
   const coordLink = `<a href="/galaxy?galaxy=${planet.coords.galaxy}&amp;system=${planet.coords.system}" class="coord-link" data-galaxy-coords="${fmtCoords(planet.coords)}">${fmtCoords(planet.coords)}</a>`;
+  const unreadMessages = inboxUnreadCount(view);
+  const envelopeLabel =
+    unreadMessages > 0 ? `Messages, ${fmt(unreadMessages)} unread` : "Messages";
   return `
     <div class="game-shell" data-testid="game-shell" data-page="${activePage}" data-account-menu="${session.accountMenu ?? ""}" data-planet-id="${escapeAttr(planet.id)}" data-busy="${state.busy ? "1" : "0"}">
       <header class="topbar shell-top">
@@ -598,7 +601,13 @@ export function shellHtml(
             <span class="xp-text">${fmt(progress.xp)} / ${fmt(progress.xpToNext)}</span>
           </div>
         </div>
-        ${quickJumpChromeHtml(view)}
+        <div class="topbar-tools">
+          ${quickJumpChromeHtml(view)}
+          <a class="message-envelope" href="${hrefForPage("messages")}" data-nav="messages" data-testid="message-envelope" aria-label="${escapeAttr(envelopeLabel)}">
+            <img src="${MESSAGE_ICONS.envelope}" alt="" width="28" height="28" />
+            <span class="nav-badge" data-testid="message-envelope-count"${unreadMessages > 0 ? "" : " hidden"}>${fmt(unreadMessages)}</span>
+          </a>
+        </div>
       </header>
       ${vacationBannerHtml(view)}
       <button type="button" class="idle-pause" data-testid="idle-pause"${session.idlePaused ? "" : " hidden"}>Paused, tap to resume</button>

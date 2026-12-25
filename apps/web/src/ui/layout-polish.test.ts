@@ -88,10 +88,10 @@ describe("layout polish", () => {
     const html = messagesPageHtml(overviewView(), { filter: "all" });
     const combatTabs = [...html.matchAll(/<button\b[^>]*>Combat/g)];
     assert.equal(combatTabs.length, 1);
-    assert.match(html, /data-testid="inbox-filter-all"/);
-    assert.match(html, /data-testid="inbox-filter-combat"/);
-    assert.match(html, /data-testid="inbox-filter-spy"/);
-    assert.match(html, /data-testid="inbox-filter-alerts"/);
+    assert.match(html, /data-testid="messages-tab-fleet"/);
+    assert.match(html, /data-testid="report-tab-combat"/);
+    assert.match(html, /data-testid="report-tab-espionage"/);
+    assert.match(html, /data-testid="report-tab-other"/);
     assert.match(html, /data-testid="report-tab-expeditions"/);
     assert.match(html, /data-testid="report-tab-transport"/);
     setReportCategory("expeditions");

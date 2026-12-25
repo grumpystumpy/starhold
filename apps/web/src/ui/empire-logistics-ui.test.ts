@@ -177,7 +177,7 @@ describe("B7-173 delivery in Transport/Other", () => {
     const items = collectInbox(deliveryView);
     assert.equal(items.some((item) => item.kind === "delivery" && item.unread), true);
     const html = messagesPageHtml(deliveryView, { busy: false });
-    assert.match(html, /Transport\/Other/);
+    assert.match(html, /data-testid="report-tab-transport"/);
     assert.match(html, /Delivery arrived at Colony/);
     assert.match(html, /1,200 metal, 340 crystal, 50 deuterium from Home/);
     setReportCategory("all");

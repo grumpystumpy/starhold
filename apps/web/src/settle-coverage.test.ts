@@ -16,7 +16,10 @@ const nonPostActions = new Set([
 ]);
 
 // These call another covered POST action that settles.
-const delegatingActions = new Map([["doGalaxySpy", "doLaunchFleet"]]);
+const delegatingActions = new Map([
+  ["doGalaxySpy", "doLaunchFleet"],
+  ["doDeleteOpenTab", "doDeleteMessageIds"],
+]);
 
 // These POSTs create or end credentials or sessions; recovery is the user retrying.
 // doLogout must not settle a failed request as success: the player stays signed in.
@@ -64,7 +67,7 @@ function argsFor(name: string): unknown[] {
   if (name === "doClaimAnonymous" || name === "doDeleteFleetPreset") return [];
   if (name === "doLaunchFleet") return [{ mission: "transport", target: { galaxy: 1, system: 4, slot: 2 }, ships: { smallCargo: 1 } }];
   if (name === "doCreateAlliance") return ["Test alliance"];
-  if (name === "doDeleteMessages" || name === "doMarkEventsRead") return [["id-1"]];
+  if (name === "doDeleteMessages" || name === "doMarkEventsRead" || name === "doDeleteMessageIds" || name === "doDeleteCommanderMailIds") return [["id-1"]];
   if (name === "doClaimSeason") return ["combat", "season-1"];
   if (name === "doTradeResources") return ["buy"];
   if (name === "doRelocateFortress") return [2, 8];

@@ -145,7 +145,8 @@ import {
   doScanSystem,
   doClaimSeason,
   doSelectPlanet,
-  doDeleteMessages,
+  doDeleteOpenTab,
+  doDeleteMessageIds,
   doAcceptFriend,
   doCancelFriendRequest,
   doDeclineFriend,
@@ -238,18 +239,24 @@ import { isHighscoreTab, setHighscoreTab } from "./ui/render-pages";
 import { applyPendingNavAnchor, setPendingNavAnchor } from "./ui/nav-anchor";
 import {
   closeReportWindow,
+  currentMessageSub,
   isInboxFilter,
   isReportCategory,
   isReportSortKey,
   openReportWindow,
   setConfirmDelete,
   setInboxFilter,
+  setMessagePage,
+  setMessageSection,
+  selectMessageSub,
   setReportCategory,
   toggleCompareSpy,
+  toggleMessageStar,
   toggleReportSort,
   setMailReplyTo,
   setMessagesTab,
 } from "./ui/render-messages";
+import { isMessageSection, isMessageSub } from "./ui/message-board";
 import {
   notifyBattleReplayPaint,
   pauseBattleReplay,
@@ -1012,6 +1019,64 @@ export function bindClickHandlers(): void {
       if (closestActionEl(target, "[data-claim-anonymous]")) {
         ev.preventDefault();
         void doClaimAnonymous();
+        return;
+      }
+
+      const sectionBtn = closestActionEl(target, "button[data-message-section]");
+      if (sectionBtn) {
+        ev.preventDefault();
+        const raw = sectionBtn.getAttribute("data-message-section");
+        if (raw && isMessageSection(raw)) {
+          setMessageSection(raw);
+          schedulePaint();
+          if (currentMessageSub() === "mail") ensureBlockedCommanders();
+          if (currentMessageSub() === "friends") void loadFriendsList();
+        }
+        return;
+      }
+
+      const subBtn = closestActionEl(target, "button[data-message-sub]");
+      if (subBtn) {
+        ev.preventDefault();
+        const raw = subBtn.getAttribute("data-message-sub");
+        if (raw && isMessageSub(raw)) {
+          selectMessageSub(raw);
+          schedulePaint();
+          if (raw === "friends") void loadFriendsList();
+          if (raw === "mail") ensureBlockedCommanders();
+        }
+        return;
+      }
+
+      const pageBtn = closestActionEl(target, "button[data-message-page]");
+      if (pageBtn) {
+        ev.preventDefault();
+        const raw = Number(pageBtn.getAttribute("data-message-page"));
+        if (Number.isFinite(raw)) {
+          setMessagePage(raw);
+          schedulePaint();
+        }
+        return;
+      }
+
+      const starBtn = closestActionEl(target, "button[data-message-star]");
+      if (starBtn) {
+        ev.preventDefault();
+        const id = starBtn.getAttribute("data-message-star");
+        const playerId = session.view?.player.id;
+        if (id && playerId) {
+          toggleMessageStar(playerId, id);
+          schedulePaint();
+        }
+        return;
+      }
+
+      const deleteOne = closestActionEl(target, "button[data-message-delete]");
+      if (deleteOne) {
+        ev.preventDefault();
+        const raw = deleteOne.getAttribute("data-message-delete") ?? "";
+        const id = raw.includes(":") ? raw.slice(raw.indexOf(":") + 1) : raw;
+        if (id) void doDeleteMessageIds([id]);
         return;
       }
 
@@ -2239,7 +2304,7 @@ export function bindClickHandlers(): void {
       if (deleteMessages) {
         ev.preventDefault();
         const category = deleteMessages.getAttribute("data-delete-messages");
-        if (isInboxFilter(category)) {
+        if (category) {
           setConfirmDelete(category);
           schedulePaint();
         }
@@ -2252,11 +2317,9 @@ export function bindClickHandlers(): void {
       );
       if (confirmDelete) {
         ev.preventDefault();
-        const category = confirmDelete.getAttribute(
-          "data-delete-messages-confirm",
-        );
+        const playerId = session.view?.player.id;
         setConfirmDelete(null);
-        if (isInboxFilter(category)) void doDeleteMessages(category);
+        if (playerId) void doDeleteOpenTab(playerId);
         else schedulePaint();
         return;
       }
@@ -2265,6 +2328,17 @@ export function bindClickHandlers(): void {
         ev.preventDefault();
         setConfirmDelete(null);
         schedulePaint();
+        return;
+      }
+
+      const openedCard = target instanceof Element ? target.closest("[data-message-open]") : null;
+      if (
+        openedCard &&
+        target instanceof Element &&
+        !target.closest("button, a")
+      ) {
+        const id = openedCard.getAttribute("data-message-open");
+        if (id) void doMarkEventsRead([id]);
         return;
       }
 

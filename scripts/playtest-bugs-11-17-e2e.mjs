@@ -177,27 +177,31 @@ async function runViewport(browser, viewport) {
     await page.goto(`${WEB}/messages?playerId=${encodeURIComponent(playerId)}`, {
       waitUntil: "domcontentloaded",
     });
-    await page.click('[data-testid="inbox-filter-alerts"]');
-    await page.waitForSelector('[data-testid="delete-all-alerts"]');
+    await page.click('[data-testid="messages-tab-fleet"]');
+    await page.click('[data-testid="report-tab-other"]');
+    await page.waitForSelector('[data-testid="delete-all-other"]');
     const deleteAll = await page.locator('button:has-text("Delete all")').count();
     assert(deleteAll === 1, `${tag} expected one Delete all, saw ${deleteAll}`);
-    await page.click('[data-testid="delete-all-alerts"]');
-    await page.waitForSelector('[data-testid="delete-confirm-alerts"]');
+    await page.click('[data-testid="delete-all-other"]');
+    await page.waitForSelector('[data-testid="delete-confirm-other"]');
     assert(
       (await page.locator('[data-testid="message-fleetReturn-evt"], [data-testid^="message-fleetReturn-"]').count()) > 0,
       `${tag} alert vanished before confirm`,
     );
-    await page.click('[data-testid="delete-all-alerts-confirm"]');
+    await page.click('[data-testid="delete-all-other-confirm"]');
     await page.waitForFunction(
       () => document.querySelectorAll('[data-testid^="message-fleetReturn-"]').length === 0,
     );
+    await page.click('[data-testid="report-tab-combat"]');
     assert(
       (await page.locator('[data-testid^="message-combat-"]').count()) > 0,
       `${tag} combat removed with alerts`,
     );
     const afterDelete = await api(`/api/state?playerId=${encodeURIComponent(playerId)}`);
-    const alertsLeft = (afterDelete.body.player.eventLog ?? []).length;
-    assert(alertsLeft === 0, `${tag} alerts still on server (${alertsLeft})`);
+    const fleetLeft = (afterDelete.body.player.eventLog ?? []).filter(
+      (entry) => entry.kind === "fleetReturn",
+    ).length;
+    assert(fleetLeft === 0, `${tag} fleet returns still on server (${fleetLeft})`);
     assert(
       (afterDelete.body.reports ?? []).length > 0,
       `${tag} combat report deleted with alerts`,
