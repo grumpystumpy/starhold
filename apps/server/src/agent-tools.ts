@@ -234,13 +234,15 @@ export function getAgentOptions(
     lab = Math.max(lab, universe.planets[id]?.buildings.researchLab ?? 0);
   }
   const localLab = planet.buildings.researchLab ?? 0;
+  const localConclave = planet.buildings.aiConclave ?? 0;
   const linkedLab = localLab;
+  const linkedConclave = localConclave;
   const research: Record<string, unknown>[] = [];
   for (const id of RESEARCH_ORDER) {
-    const preview = previewResearchUpgrade(player, planet, id, lab, now, localLab);
+    const preview = previewResearchUpgrade(player, planet, id, lab, now, localLab, localConclave);
     if (!preview.ok && affordableOnly) continue;
     const seconds =
-      researchUpgradeSeconds(id, preview.current, linkedLab) / universe.speed;
+      researchUpgradeSeconds(id, preview.current, linkedLab, linkedConclave) / universe.speed;
     research.push(
       optionRow(id, preview.cost, seconds, {
         lv: preview.current + 1,
