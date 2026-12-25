@@ -78,11 +78,12 @@ function agentKeysHtml(
   keys: readonly AgentKeyListItem[] | null,
   freshKey: string | null,
   busy: boolean,
+  available: boolean,
 ): string {
   const live = (keys ?? []).filter((row) => row.revokedAt == null);
-  const rows =
+  const list =
     live.length === 0
-      ? `<p class="hint" data-testid="agent-keys-empty">No agent keys yet.</p>`
+      ? ""
       : `<ul data-testid="agent-keys-list">${live
           .map(
             (row) => `<li data-testid="agent-key-${escapeHtml(row.id)}">
@@ -91,6 +92,14 @@ function agentKeysHtml(
             </li>`,
           )
           .join("")}</ul>`;
+  if (!available) {
+    if (live.length === 0) return "";
+    return list;
+  }
+  const empty =
+    live.length === 0
+      ? `<p class="hint" data-testid="agent-keys-empty">No agent keys yet.</p>`
+      : list;
   const once = freshKey
     ? `<p data-testid="agent-key-once">Copy this key now. It will not be shown again.</p>
        <p><code data-testid="agent-key-plaintext">${escapeHtml(freshKey)}</code></p>`
@@ -100,7 +109,7 @@ function agentKeysHtml(
       <h3>Agent keys</h3>
       <p class="hint">A key lets a Grok Bot play this commander through the MCP connector. It cannot change your password, email, or account. Revoke a key to cut that bot off.</p>
       ${once}
-      ${rows}
+      ${empty}
       <form id="agent-key-form" data-testid="agent-key-form">
         <div class="join-row" style="flex-wrap:wrap;gap:0.5rem">
           <input type="text" maxlength="40" placeholder="Label" data-testid="agent-key-label" ${busy ? "disabled" : ""} />
@@ -118,10 +127,12 @@ export function securityPageHtml(
   timeZone?: string,
   agentKeys: readonly AgentKeyListItem[] | null = null,
   freshAgentKey: string | null = null,
+  agentKeysAvailable = false,
 ): string {
   const vacation = vacationModeHtml(vacationOn, busy);
+  const keys = agentKeysHtml(agentKeys, freshAgentKey, busy, agentKeysAvailable);
   if (!status) {
-    return `<section class="panel" data-testid="security-panel"><h2>Security</h2><p>Loading security…</p>${agentKeysHtml(agentKeys, freshAgentKey, busy)}${vacation}${logoutThisDeviceHtml(busy)}</section>`;
+    return `<section class="panel" data-testid="security-panel"><h2>Security</h2><p>Loading security…</p>${keys}${vacation}${logoutThisDeviceHtml(busy)}</section>`;
   }
   const codeBlock =
     codes && codes.length > 0
@@ -157,7 +168,7 @@ export function securityPageHtml(
         </div>
       </form>
       ${codeBlock}
-      ${agentKeysHtml(agentKeys, freshAgentKey, busy)}
+      ${keys}
       ${vacation}
       ${logoutThisDeviceHtml(busy)}
     </section>`;

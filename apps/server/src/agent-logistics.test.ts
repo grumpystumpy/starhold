@@ -100,6 +100,12 @@ describe("agent connector logistics", () => {
     });
     assert.equal(join.status, 200);
     const view = (await join.json()) as PlayerView;
+    await withUniverse((universe) => {
+      const player = universe.players[view.player.id];
+      if (!player) return;
+      const home = universe.planets[player.homePlanetId];
+      if (home) home.buildings.aiConclave = 15;
+    });
     return { cookie, playerId: view.player.id, planetId: view.planet.id };
   }
 

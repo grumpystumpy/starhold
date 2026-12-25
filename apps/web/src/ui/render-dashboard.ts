@@ -39,6 +39,7 @@ export function mainColumnHtml(
         undefined,
         session.agentKeys,
         session.newAgentKey,
+        session.agentKeysAvailable,
       );
     case "credits":
       return creditsColumnHtml();

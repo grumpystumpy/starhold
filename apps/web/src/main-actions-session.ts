@@ -1085,6 +1085,7 @@ export async function doLogout(): Promise<void> {
   session.securityFor = null;
   session.recoveryCodes = null;
   session.agentKeys = null;
+  session.agentKeysAvailable = false;
   session.newAgentKey = null;
   session.accountMenu = null;
   session.saveProgressOpen = false;
@@ -1221,6 +1222,7 @@ export async function loadSecurity(): Promise<void> {
     session.security = await fetchSecurity();
     const listed = await fetchAgentKeys();
     session.agentKeys = listed.keys;
+    session.agentKeysAvailable = listed.available === true;
   } catch (err) {
     setFlash("error", err instanceof Error ? err.message : "Could not load security.");
   } finally {
@@ -1238,6 +1240,7 @@ export async function doCreateAgentKey(label: string): Promise<void> {
     session.newAgentKey = created.key;
     const listed = await fetchAgentKeys();
     session.agentKeys = listed.keys;
+    session.agentKeysAvailable = listed.available === true;
     setFlash("notice", "Agent key created. Copy it now.");
   } catch (err) {
     setFlash("error", authFlashMessage(err, "Could not create agent key."));
@@ -1257,6 +1260,7 @@ export async function doRevokeAgentKey(id: string): Promise<void> {
     session.newAgentKey = null;
     const listed = await fetchAgentKeys();
     session.agentKeys = listed.keys;
+    session.agentKeysAvailable = listed.available === true;
     setFlash("notice", "Agent key revoked.");
   } catch (err) {
     setFlash("error", authFlashMessage(err, "Could not revoke agent key."));
