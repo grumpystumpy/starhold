@@ -134,6 +134,7 @@ export const BUILDING_ORDER: BuildingId[] = [
   "anomalyForge",
   "driftBeacon",
   "salvageYard",
+  "aiConclave",
 ];
 
 /** Buildings shown / allowed on normal planets. */
@@ -151,6 +152,7 @@ export const PLANET_BUILDING_ORDER: BuildingId[] = [
   "mantleLoom",
   "chronoLathe",
   "salvageYard",
+  "aiConclave",
 ];
 
 /** Buildings shown / allowed on moons. */
@@ -326,6 +328,12 @@ export {
   CHRONO_LATHE_TIME_BASE,
   CHRONO_LATHE_SHIPYARD_REQ,
   CHRONO_LATHE_RIG_FOUNDRY_REQ,
+  AI_CONCLAVE_NANO_REQ,
+  AI_CONCLAVE_MANUFACTURE_REQ,
+  AI_CONCLAVE_TIME_PER_LEVEL,
+  AI_CONCLAVE_TIME_CAP,
+  AI_CONCLAVE_COST_PER_LEVEL,
+  AI_CONCLAVE_COST_CAP,
   RIG_FOUNDRY_TIME_PER_LEVEL,
   RIG_FOUNDRY_TIME_FLOOR,
   RIG_FOUNDRY_SHIPYARD_REQ,

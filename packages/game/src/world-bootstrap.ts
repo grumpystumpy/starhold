@@ -55,6 +55,7 @@ export function emptyBuildings(): PlanetState["buildings"] {
     anomalyForge: 0,
     driftBeacon: 0,
     salvageYard: 0,
+    aiConclave: 0,
   };
 }
 
@@ -270,6 +271,8 @@ export function ensureUniverseShape(universe: UniverseState): void {
     if (!planet.buildings.echoVault) planet.buildings.echoVault = 0;
     if (!planet.buildings.anomalyForge) planet.buildings.anomalyForge = 0;
     if (!planet.buildings.driftBeacon) planet.buildings.driftBeacon = 0;
+    if (!planet.buildings.salvageYard) planet.buildings.salvageYard = 0;
+    if (!planet.buildings.aiConclave) planet.buildings.aiConclave = 0;
     if (planet.flags?.mini && !planet.discoveredBy) planet.discoveredBy = [];
     if (
       planet.kind !== "moon" &&
@@ -413,6 +416,26 @@ export function linkedResearchLabLevel(
         candidate !== undefined && candidate.kind !== "moon",
     )
     .map((candidate) => candidate.buildings.researchLab ?? 0)
+    .sort((a, b) => b - a)
+    .slice(0, networkLevel + 1)
+    .reduce((total, level) => total + level, 0);
+}
+
+export function linkedAiConclaveLevel(
+  universe: UniverseState,
+  player: PlayerState,
+  planet: PlanetState,
+): number {
+  const networkLevel = player.research?.researchNetwork ?? 0;
+  if (networkLevel < 1) return planet.buildings.aiConclave ?? 0;
+
+  return (player.planetIds ?? [])
+    .map((id) => universe.planets[id])
+    .filter(
+      (candidate): candidate is PlanetState =>
+        candidate !== undefined && candidate.kind !== "moon",
+    )
+    .map((candidate) => candidate.buildings.aiConclave ?? 0)
     .sort((a, b) => b - a)
     .slice(0, networkLevel + 1)
     .reduce((total, level) => total + level, 0);

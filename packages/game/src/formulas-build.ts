@@ -44,6 +44,12 @@ import {
   veinAnchorMineMult,
 } from "./formulas-round3.js";
 import { BASE_INCOME_PER_HOUR } from "./data/tuning.js";
+import {
+  AI_CONCLAVE_COST_CAP,
+  AI_CONCLAVE_COST_PER_LEVEL,
+  AI_CONCLAVE_TIME_CAP,
+  AI_CONCLAVE_TIME_PER_LEVEL,
+} from "./data/tuning.js";
 
 export function isMoon(planet: PlanetState): boolean {
   return planet.kind === "moon";
@@ -301,15 +307,29 @@ export function defenseBuildSeconds(
   );
 }
 
+export function aiConclaveTimeFactor(level: number): number {
+  const l = Math.max(0, Math.floor(level));
+  if (l <= 0) return 1;
+  return Math.max(1 - AI_CONCLAVE_TIME_CAP, 1 - AI_CONCLAVE_TIME_PER_LEVEL * l);
+}
+
+export function aiConclaveCostFactor(level: number): number {
+  const l = Math.max(0, Math.floor(level));
+  if (l <= 0) return 1;
+  return Math.max(1 - AI_CONCLAVE_COST_CAP, 1 - AI_CONCLAVE_COST_PER_LEVEL * l);
+}
+
 export function researchUpgradeCost(
   researchId: ResearchId,
   currentLevel: number,
   labLevel = 0,
+  conclaveLevel = 0,
 ): Resources {
   const def = RESEARCH[researchId];
+  const labFactor = Math.max(0, 1 - 0.01 * Math.max(0, labLevel));
+  const conclaveFactor = aiConclaveCostFactor(conclaveLevel);
   const factor =
-    Math.pow(def.costGrowth, currentLevel) *
-    Math.max(0, 1 - 0.01 * Math.max(0, labLevel));
+    Math.pow(def.costGrowth, currentLevel) * labFactor * conclaveFactor;
   return {
     metal: Math.max(0, Math.floor(def.baseCost.metal * factor)),
     crystal: Math.max(0, Math.floor(def.baseCost.crystal * factor)),
@@ -321,14 +341,17 @@ export function researchUpgradeSeconds(
   researchId: ResearchId,
   currentLevel: number,
   labLevel: number,
+  conclaveLevel = 0,
 ): number {
   const def = RESEARCH[researchId];
+  const conclaveFactor = aiConclaveTimeFactor(conclaveLevel);
   return Math.max(
     1,
     Math.floor(
       def.baseResearchSeconds *
         Math.pow(def.costGrowth, currentLevel) *
-        Math.pow(0.97, Math.max(0, labLevel)),
+        Math.pow(0.97, Math.max(0, labLevel)) *
+        conclaveFactor,
     ),
   );
 }

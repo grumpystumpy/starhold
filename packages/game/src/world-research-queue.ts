@@ -11,6 +11,7 @@ import {
   activePlanet,
   bestLabLevel,
   linkedResearchLabLevel,
+  linkedAiConclaveLevel,
 } from "./world-bootstrap.js";
 import { advanceUniverse } from "./world-arrival.js";
 import type { ActionResult } from "./world-queues.js";
@@ -47,7 +48,9 @@ export function queueResearch(
     return { ok: false, error: planetId ? "You do not own that planet." : "Planet missing." };
   }
   const localLab = planet.buildings.researchLab ?? 0;
+  const localConclave = planet.buildings.aiConclave ?? 0;
   const linkedLab = linkedResearchLabLevel(universe, player, planet);
+  const linkedConclave = linkedAiConclaveLevel(universe, player, planet);
 
   const preview = previewResearchUpgrade(
     player,
@@ -56,6 +59,7 @@ export function queueResearch(
     lab,
     now,
     localLab,
+    localConclave,
   );
   if (!preview.ok) return { ok: false, error: preview.error };
   const { current, cost } = preview;
@@ -69,7 +73,7 @@ export function queueResearch(
   const seconds = Math.max(
     1,
     Math.ceil(
-      (researchUpgradeSeconds(researchId, current, linkedLab) *
+      (researchUpgradeSeconds(researchId, current, linkedLab, linkedConclave) *
         lb.researchTime *
         cls.researchTime *
         astrolabe *
