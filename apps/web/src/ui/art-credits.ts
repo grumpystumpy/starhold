@@ -937,6 +937,18 @@ export const ART_CREDITS: readonly ArtCredit[] = [
     alt: "Salvage Yard",
   },
   {
+    path: "/assets/buildings/ai-conclave.webp",
+    group: "original",
+    author: "Starhold",
+    license: "Same as the Starhold repository",
+    sourceUrl: "https://github.com/grumpystumpy/starhold",
+    sourceFile: "/assets/buildings/ai-conclave.webp",
+    attribution: "Original Starhold art.",
+    modified:
+      "Painted original plate in the Nano Production family: three-quarter steel miniature, transparent background, one small amber lamp.",
+    alt: "AI Conclave",
+  },
+  {
     path: "/assets/defenses/shield-dome.webp",
     group: "original",
     author: "Starhold",

@@ -22,6 +22,7 @@ export const BUILDING_ART: Record<BuildingId, string> = {
   anomalyForge: "/assets/buildings/anomaly-forge.webp",
   driftBeacon: "/assets/buildings/drift-beacon.webp",
   salvageYard: "/assets/buildings/salvage-yard.webp",
+  aiConclave: "/assets/buildings/ai-conclave.webp",
 };
 
 export const SHIP_ART: Record<ShipId, string> = {

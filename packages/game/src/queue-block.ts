@@ -2,6 +2,8 @@ import {
   BUILDINGS,
   CHRONO_LATHE_RIG_FOUNDRY_REQ,
   CHRONO_LATHE_SHIPYARD_REQ,
+  AI_CONCLAVE_MANUFACTURE_REQ,
+  AI_CONCLAVE_NANO_REQ,
   MANTLE_LOOM_LAB_REQ,
   MANTLE_LOOM_SOLAR_REQ,
   MOON_FIELDS_BASE,
@@ -126,6 +128,20 @@ export function previewBuildingUpgrade(
       );
     }
   }
+  if (buildingId === "aiConclave") {
+    const nano = planet.buildings.chronoLathe ?? 0;
+    const foundry = planet.buildings.rigFoundry ?? 0;
+    if (nano < AI_CONCLAVE_NANO_REQ) {
+      return fail(
+        `AI Conclave needs Nano Production level ${AI_CONCLAVE_NANO_REQ} (you have ${nano}).`,
+      );
+    }
+    if (foundry < AI_CONCLAVE_MANUFACTURE_REQ) {
+      return fail(
+        `AI Conclave needs Manufacture Line level ${AI_CONCLAVE_MANUFACTURE_REQ} (you have ${foundry}).`,
+      );
+    }
+  }
 
   const cap = yardQueueCap(player, now);
   if (queue.length >= cap) {
@@ -166,6 +182,7 @@ export function previewResearchUpgrade(
   lab: number,
   now = Date.now(),
   bonusLab = lab,
+  bonusConclave = 0,
 ): QueuePreview {
   const empty: Resources = { metal: 0, crystal: 0, deuterium: 0 };
   const def = RESEARCH[researchId];
@@ -175,7 +192,7 @@ export function previewResearchUpgrade(
   const queue = player.researchQueue ?? [];
   const pendingSame = queue.filter((q) => q.researchId === researchId).length;
   const current = (player.research?.[researchId] ?? 0) + pendingSame;
-  const cost = researchUpgradeCost(researchId, current, bonusLab);
+  const cost = researchUpgradeCost(researchId, current, bonusLab, bonusConclave);
   const fail = (error: string): QueuePreview => ({
     ok: false,
     error,

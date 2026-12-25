@@ -1791,6 +1791,11 @@ export interface PlayerView {
       sensorArrayLevel?: number;
       /** Research Lab level on this body (empire research uses the best). */
       researchLab: number;
+      /**
+       * AI Conclave level on this body. Omitted at 0 so a quiet poll stays
+       * the same size. Research time links these the same way as labs.
+       */
+      aiConclave?: number;
       resources: Resources;
       buildQueueHead:
         | (Pick<BuildQueueItem, "buildingId" | "targetLevel"> & {
