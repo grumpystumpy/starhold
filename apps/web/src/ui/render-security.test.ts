@@ -50,7 +50,7 @@ describe("security page", () => {
   });
 
   it("renders the password form, revoke control, and remaining codes", () => {
-    const html = securityPageHtml(status, null, false);
+    const html = securityPageHtml(status, null, false, false, undefined, null, null, true);
     assert.match(html, /data-testid="security-password-form"/);
     assert.match(html, /data-testid="security-revoke-others"/);
     assert.match(html, /Sign out other devices/);
@@ -64,6 +64,60 @@ describe("security page", () => {
     assert.match(html, /Recovery codes left: 3/);
     assert.match(html, /pilot@starhold\.test/);
     assert.doesNotMatch(html, /data-testid="security-recovery-codes"/);
+  });
+
+  it("hides agent keys when the server says they are unavailable", () => {
+    const html = securityPageHtml(status, null, false);
+    assert.doesNotMatch(html, /data-testid="agent-keys"/);
+    assert.doesNotMatch(html, /agent-key-form/);
+    assert.doesNotMatch(html, /Create agent key/);
+    assert.doesNotMatch(html, /Agent keys/);
+    assert.doesNotMatch(html, /conclave/i);
+    assert.doesNotMatch(html, /unlock/i);
+    assert.doesNotMatch(html, /level/i);
+  });
+
+  it("shows only an existing key and Revoke when locked with a live key", () => {
+    const html = securityPageHtml(
+      status,
+      null,
+      false,
+      false,
+      undefined,
+      [
+        {
+          id: "agk_old",
+          prefix: "shk_abcd",
+          label: "PlayerKiller",
+          createdAt: 1,
+          lastUsedAt: null,
+          revokedAt: null,
+        },
+      ],
+      null,
+      false,
+    );
+    assert.match(html, /data-testid="agent-key-agk_old"/);
+    assert.match(html, /data-testid="agent-key-revoke-agk_old"/);
+    assert.match(html, />Revoke</);
+    assert.doesNotMatch(html, /data-testid="agent-keys"/);
+    assert.doesNotMatch(html, /data-testid="agent-key-form"/);
+    assert.doesNotMatch(html, /data-testid="agent-key-create"/);
+    assert.doesNotMatch(html, /Create agent key/);
+    assert.doesNotMatch(html, /No agent keys yet/);
+    assert.doesNotMatch(html, /A key lets a Grok Bot/);
+    assert.doesNotMatch(html, /conclave/i);
+    assert.doesNotMatch(html, /unlock/i);
+  });
+
+  it("shows the full agent key block when the server says it is available", () => {
+    const html = securityPageHtml(status, null, false, false, undefined, null, null, true);
+    assert.match(html, /data-testid="agent-keys"/);
+    assert.match(html, /data-testid="agent-key-form"/);
+    assert.match(html, /data-testid="agent-key-create"/);
+    assert.match(html, /Create agent key/);
+    assert.doesNotMatch(html, /conclave/i);
+    assert.doesNotMatch(html, /unlock/i);
   });
 
   it("toggles vacation copy on the security page", () => {

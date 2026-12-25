@@ -489,9 +489,13 @@ export interface AgentKeyRow {
   revokedAt: number | null;
 }
 
-export async function fetchAgentKeys(): Promise<{ keys: AgentKeyRow[]; cap: number }> {
+export async function fetchAgentKeys(): Promise<{
+  keys: AgentKeyRow[];
+  cap: number;
+  available: boolean;
+}> {
   const res = await credFetch("/api/account/agent-keys");
-  return parse<{ keys: AgentKeyRow[]; cap: number }>(res);
+  return parse<{ keys: AgentKeyRow[]; cap: number; available: boolean }>(res);
 }
 
 export async function createAgentKey(label: string): Promise<{ key: string; record: AgentKeyRow }> {

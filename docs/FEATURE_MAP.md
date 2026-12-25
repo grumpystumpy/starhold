@@ -797,7 +797,7 @@ The Expeditions category shows `data-testid="expedition-summary"` (`expeditionSu
 
 ## Agent connector
 
-A signed-in commander creates, lists, and revokes agent API keys on Security (`/security`, `data-testid="agent-keys"`). Plaintext (`shk_…`) is shown once. D1 stores only a hash in `agent_keys` (`migrations/0005_agent_keys.sql`). A key acts only as that commander. It cannot change password, email, payments, or delete the account. Cookie session routes stay cookie-only.
+A signed-in commander creates, lists, and revokes agent API keys on Security (`/security`, `data-testid="agent-keys"`) only after any owned planet, including a mini, has `buildings.aiConclave` of at least 15. A missing field counts as 0, so an older save stays locked. No new save field. `GET /api/account/agent-keys` returns `available`. While locked it lists nothing unless a live key already exists, and the page then shows only that key and Revoke, not the create form, heading, or hint. `POST /api/account/agent-keys` answers 403 `{ error: "Agent keys are not available." }` and saves nothing. That string does not name the building. Revoke stays allowed. `/mcp` still accepts a key minted earlier. Plaintext (`shk_…`) is shown once. D1 stores only a hash in `agent_keys` (`migrations/0005_agent_keys.sql`). A key acts only as that commander. It cannot change password, email, payments, or delete the account. Cookie session routes stay cookie-only.
 
 | Route | Who |
 | --- | --- |

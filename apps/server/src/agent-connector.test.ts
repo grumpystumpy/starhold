@@ -49,6 +49,14 @@ async function signupJoin(app: ReturnType<typeof createApp>, email: string, name
     player: { id: string };
     planet: { id: string; coords: { galaxy: number; system: number; slot: number } };
   };
+  await withUniverse((universe) => {
+    const player = universe.players[view.player.id];
+    if (!player) return;
+    for (const id of new Set([...(player.planetIds ?? []), player.homePlanetId])) {
+      const planet = universe.planets[id];
+      if (planet) planet.buildings.aiConclave = 15;
+    }
+  });
   return { cookie, playerId: view.player.id, planet: view.planet };
 }
 
@@ -662,3 +670,142 @@ describe("agent connector", () => {
     );
   });
 });
+
+describe("AI Conclave connector gate", () => {
+  beforeEach(() => {
+    resetMemoryAccounts();
+    resetMemoryUniverse();
+    resetAgentStoreForTests();
+    delete process.env.STARHOLD_E2E;
+  });
+
+  async function joinLocked(email: string, name: string) {
+    const app = createApp();
+    const signup = await app.request("/api/auth/signup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password: "starhold-agent" }),
+    });
+    assert.equal(signup.status, 200);
+    const cookie = (signup.headers.get("set-cookie") ?? "").split(";")[0]!;
+    const join = await app.request("/api/auth/join", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ name }),
+    });
+    assert.equal(join.status, 200);
+    const view = (await join.json()) as { player: { id: string } };
+    return { app, cookie, playerId: view.player.id };
+  }
+
+  async function setConclave(playerId: string, level: number | undefined): Promise<void> {
+    await withUniverse((universe) => {
+      const player = universe.players[playerId];
+      if (!player) throw new Error("missing player");
+      for (const id of new Set([...(player.planetIds ?? []), player.homePlanetId])) {
+        const planet = universe.planets[id];
+        if (!planet) continue;
+        if (level == null) delete planet.buildings.aiConclave;
+        else planet.buildings.aiConclave = level;
+      }
+    });
+  }
+
+  async function giveOwnedMini(playerId: string, level: number): Promise<void> {
+    await withUniverse((universe) => {
+      const player = universe.players[playerId];
+      if (!player) throw new Error("missing player");
+      const miniId = (universe.miniPlanetIds ?? []).find((id) => universe.planets[id]);
+      if (!miniId) throw new Error("seeded mini missing");
+      const mini = universe.planets[miniId]!;
+      mini.ownerPlayerId = playerId;
+      if (!player.planetIds.includes(mini.id)) player.planetIds.push(mini.id);
+      mini.buildings.aiConclave = level;
+    });
+  }
+
+  async function postKey(
+    app: ReturnType<typeof createApp>,
+    cookie: string,
+    extra: Record<string, unknown> = {},
+  ) {
+    return app.request("/api/account/agent-keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ label: "bot", ...extra }),
+    });
+  }
+
+  it("refuses a new key below AI Conclave 15 and reports available false", async () => {
+    const { app, cookie, playerId } = await joinLocked("locked@example.com", "Locked");
+    await setConclave(playerId, undefined);
+    const before = memoryAgentKeyHashesForTests().length;
+    const created = await postKey(app, cookie, { aiConclave: 15, enable: true, level: 15 });
+    assert.equal(created.status, 403);
+    const body = (await created.json()) as { error: string };
+    assert.equal(body.error, "Agent keys are not available.");
+    assert.doesNotMatch(body.error, /conclave/i);
+    assert.doesNotMatch(body.error, /unlock/i);
+    assert.doesNotMatch(body.error, /level/i);
+    assert.equal(memoryAgentKeyHashesForTests().length, before);
+    const listed = await app.request("/api/account/agent-keys", { headers: { Cookie: cookie } });
+    const list = (await listed.json()) as { keys: unknown[]; available: boolean };
+    assert.equal(list.available, false);
+    assert.equal(list.keys.length, 0);
+  });
+
+  it("lets a commander at AI Conclave 15 create and list a key", async () => {
+    const { app, cookie, playerId } = await joinLocked("open@example.com", "Open");
+    await setConclave(playerId, 15);
+    const created = await postKey(app, cookie);
+    assert.equal(created.status, 200);
+    const listed = await app.request("/api/account/agent-keys", { headers: { Cookie: cookie } });
+    const list = (await listed.json()) as { keys: unknown[]; available: boolean };
+    assert.equal(list.available, true);
+    assert.equal(list.keys.length, 1);
+  });
+
+  it("unlocks the connector from a mini planet at level 15", async () => {
+    const { app, cookie, playerId } = await joinLocked("mini@example.com", "Mini");
+    await setConclave(playerId, 0);
+    await giveOwnedMini(playerId, 15);
+    const created = await postKey(app, cookie);
+    assert.equal(created.status, 200);
+  });
+
+  it("stays locked when every owned body is AI Conclave 14", async () => {
+    const { app, cookie, playerId } = await joinLocked("fourteen@example.com", "Fourteen");
+    await setConclave(playerId, 14);
+    await giveOwnedMini(playerId, 14);
+    const created = await postKey(app, cookie);
+    assert.equal(created.status, 403);
+    const listed = await app.request("/api/account/agent-keys", { headers: { Cookie: cookie } });
+    const list = (await listed.json()) as { available: boolean };
+    assert.equal(list.available, false);
+  });
+
+  it("keeps a key minted before the unlock working on /mcp and revocable while locked", async () => {
+    const { app, cookie, playerId } = await joinLocked("prior@example.com", "Prior");
+    await setConclave(playerId, 15);
+    const created = await postKey(app, cookie);
+    assert.equal(created.status, 200);
+    const { key, record } = (await created.json()) as { key: string; record: { id: string } };
+    await setConclave(playerId, undefined);
+    const listed = await app.request("/api/account/agent-keys", { headers: { Cookie: cookie } });
+    const list = (await listed.json()) as { keys: Array<{ id: string }>; available: boolean };
+    assert.equal(list.available, false);
+    assert.equal(list.keys.some((row) => row.id === record.id), true);
+    const mcpRes = await mcp(app, key, "tools/list");
+    assert.equal(mcpRes.status, 200);
+    const revoked = await app.request("/api/account/agent-keys/revoke", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ id: record.id }),
+    });
+    assert.equal(revoked.status, 200);
+    const again = await postKey(app, cookie);
+    assert.equal(again.status, 403);
+    assert.equal(memoryAgentKeyHashesForTests().length, 1);
+  });
+});
+
