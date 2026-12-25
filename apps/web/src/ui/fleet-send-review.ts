@@ -103,20 +103,7 @@ export function formatFleetClock(epochMs: number, timeZone: string): string {
 }
 
 function spanLabel(ms: number): string {
-  const seconds = Math.round(ms / 1000);
-  if (seconds > 0 && seconds % 86_400 === 0) {
-    const days = seconds / 86_400;
-    return `${days} day${days === 1 ? "" : "s"}`;
-  }
-  if (seconds > 0 && seconds % 3_600 === 0) {
-    const hours = seconds / 3_600;
-    return `${hours} hour${hours === 1 ? "" : "s"}`;
-  }
-  if (seconds > 0 && seconds % 60 === 0) {
-    const minutes = seconds / 60;
-    return `${minutes} minute${minutes === 1 ? "" : "s"}`;
-  }
-  return fmtEta(Math.max(0, seconds));
+  return fmtEta(Math.max(0, ms) / 1000);
 }
 
 function acsHoldText(): string {

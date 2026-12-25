@@ -37,7 +37,7 @@ import {
 export { WEAKEST_FIRST_DEFENSES, WEAKEST_FIRST_SHIPS };
 import { SHIP_ART, UI_ART } from "./assets";
 import { iconFrame } from "./icon-frame";
-import { fmt, fmtCompact, fmtCoords, fmtCoordsLink, fmtExact } from "./format";
+import { fmt, fmtCompact, fmtCoords, fmtCoordsLink, fmtEta, fmtExact } from "./format";
 import { livingPlanetHtml, livingPlanetState, orbitalDebrisFor, planetDiscHtml } from "./planet-disc";
 import type { NavPage } from "./nav";
 import { classPanelHtml } from "./render-class";
@@ -287,7 +287,7 @@ function colonyRelocateHtml(view: PlayerView, busy: boolean): string {
   return `
     <form id="colony-relocate-form" class="inline-form colony-relocate" data-testid="colony-relocate">
       <p class="hint" data-testid="colony-relocate-cost">Move this colony and its moon to an empty slot for ${fmtExact(COLONY_RELOCATE_DEUT)} deuterium. Cooldown ${fmtExact(COLONY_RELOCATE_COOLDOWN_MS / 3_600_000)}h. Stock ${fmtExact(deut)} deuterium.</p>
-      ${cooling ? `<p class="hint" data-testid="colony-relocate-cooldown">Colony relocation is on cooldown for ${wait}s.</p>` : ""}
+      ${cooling ? `<p class="hint" data-testid="colony-relocate-cooldown">Colony relocation is on cooldown for ${fmtEta(wait)}.</p>` : ""}
       ${short && !cooling ? `<p class="hint" data-testid="colony-relocate-short">Need ${fmtExact(COLONY_RELOCATE_DEUT)} deuterium on the colony.</p>` : ""}
       <label>Galaxy <input id="colony-relocate-galaxy" name="galaxy" type="number" min="1" max="${MAP_GALAXIES}" value="${planet.coords.galaxy}" ${disabled} /></label>
       <label>System <input id="colony-relocate-system" name="system" type="number" min="1" max="${MAP_SYSTEMS}" value="${planet.coords.system}" ${disabled} /></label>

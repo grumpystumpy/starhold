@@ -7,6 +7,7 @@ import {
   playerForAccount,
   playerView,
   resolveInviteCoords,
+  formatDuration,
 } from "@starhold/game";
 import {
   authenticateEmailPassword,
@@ -166,7 +167,7 @@ export function mountAuthRoutes(app: Hono): void {
     if (rate.limited) {
       return c.json(
         {
-          error: `Too many signup attempts. Try again in ${rate.retryAfterSec}s.`,
+          error: `Too many signup attempts. Try again in ${formatDuration(rate.retryAfterSec)}.`,
         },
         429,
       );
@@ -220,7 +221,7 @@ export function mountAuthRoutes(app: Hono): void {
     if (rate.limited) {
       return c.json(
         {
-          error: `Too many login attempts. Try again in ${rate.retryAfterSec}s.`,
+          error: `Too many login attempts. Try again in ${formatDuration(rate.retryAfterSec)}.`,
         },
         429,
       );

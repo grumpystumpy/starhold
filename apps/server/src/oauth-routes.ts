@@ -1,3 +1,4 @@
+import { formatDuration } from "@starhold/game";
 import type { Context, Hono } from "hono";
 import {
   appBaseUrl,
@@ -42,7 +43,7 @@ async function limited(c: Context, bucket: string): Promise<Response | null> {
   const rate = await checkAuthRateLimit("login", bucket, clientIp(c.req.raw.headers));
   if (!rate.limited) return null;
   return c.json(
-    { error: `Too many login attempts. Try again in ${rate.retryAfterSec}s.` },
+    { error: `Too many login attempts. Try again in ${formatDuration(rate.retryAfterSec)}.` },
     429,
   );
 }

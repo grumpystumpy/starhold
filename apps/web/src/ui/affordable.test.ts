@@ -11,8 +11,8 @@ describe("fmtAffordableDuration", () => {
   it("formats seconds, minutes, hours, and days", () => {
     assert.equal(fmtAffordableDuration(12), "12s");
     assert.equal(fmtAffordableDuration(45 * 60), "45m");
-    assert.equal(fmtAffordableDuration(2 * 3600 + 14 * 60), "2h 14m");
-    assert.equal(fmtAffordableDuration(86400 + 2 * 3600), "1d 2h");
+    assert.equal(fmtAffordableDuration(2 * 3600 + 14 * 60), "2h, 14m");
+    assert.equal(fmtAffordableDuration(86400 + 2 * 3600), "1d, 2h");
   });
 });
 
@@ -36,8 +36,8 @@ describe("computeAffordability", () => {
     );
     assert.equal(result.affordable, false);
     if (result.affordable) return;
-    assert.equal(result.label, "Affordable in 1h 0m");
-    assert.equal(result.reason, "Affordable in 1h 0m");
+    assert.equal(result.label, "Affordable in 1h");
+    assert.equal(result.reason, "Affordable in 1h");
     assert.equal(result.secondsRemaining, 3600);
   });
 
@@ -122,7 +122,7 @@ describe("affordable countdown tick", () => {
       startCountdownTick();
       assert.ok(tick);
       tick();
-      assert.equal(afford.textContent, "Affordable in 2h 14m");
+      assert.equal(afford.textContent, "Affordable in 2h, 14m");
       Date.now = () => 1_700_008_040_000;
       tick();
       assert.equal(afford.textContent, "Affordable soon");

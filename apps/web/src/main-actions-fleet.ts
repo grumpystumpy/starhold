@@ -43,7 +43,7 @@ import {
   resetFleetComposer,
 } from "./ui/render-fleets-draft";
 import { navigateTo } from "./ui/router";
-import { fmt } from "./ui/format";
+import { fmt, fmtEta } from "./ui/format";
 
 export const GALAXY_SPY_PROBES = 1;
 
@@ -68,7 +68,7 @@ function intentMission(intent: FleetPresetIntent): MissionType {
 function fleetNotice(view: NonNullable<typeof session.view>, mission: MissionType): string {
   const live = view.fleets?.[0];
   return live
-    ? `Fleet ${live.mission} launched · ETA ${fmt(Math.ceil((live.arrivesAt - view.now) / 1000))}s.`
+    ? `Fleet ${live.mission} launched · ETA ${fmtEta(Math.ceil((live.arrivesAt - view.now) / 1000))}.`
     : `Fleet ${mission} launched.`;
 }
 

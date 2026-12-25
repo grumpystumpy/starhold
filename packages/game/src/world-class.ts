@@ -1,3 +1,4 @@
+import { formatDuration } from "./format-duration.js";
 import {
   CLASS_CHANGE_BASE_COST,
   CLASS_CHANGE_COOLDOWN_MS,
@@ -85,10 +86,9 @@ export function changePlayerClass(
     now - state.lastChangeAt < CLASS_CHANGE_COOLDOWN_MS
   ) {
     const left = CLASS_CHANGE_COOLDOWN_MS - (now - state.lastChangeAt);
-    const days = Math.ceil(left / (24 * 60 * 60 * 1000));
     return {
       ok: false,
-      error: `Class change on cooldown (${days}d remaining).`,
+      error: `Class change on cooldown (${formatDuration(left / 1000)} remaining).`,
     };
   }
   const cost = classChangeCost(state.changeCount);

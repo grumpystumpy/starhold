@@ -1,4 +1,5 @@
 import type { Resources } from "@starhold/game";
+import { fmtEta } from "./format";
 
 export type AffordabilityResult =
   | { affordable: true }
@@ -9,25 +10,9 @@ export type AffordabilityResult =
       secondsRemaining: number | null;
     };
 
-/**
- * Format duration into "Xh Ym", e.g. "2h 14m", "45m", "1d 2h", "12s".
- */
+/** Affordable-in duration, via the shared fmtEta format. */
 export function fmtAffordableDuration(totalSeconds: number): string {
-  const secs = Math.max(0, Math.ceil(totalSeconds));
-  if (secs < 60) {
-    return `${secs}s`;
-  }
-  const days = Math.floor(secs / 86400);
-  const hours = Math.floor((secs % 86400) / 3600);
-  const minutes = Math.floor((secs % 3600) / 60);
-
-  if (days > 0) {
-    return `${days}d ${hours}h`;
-  }
-  if (hours > 0) {
-    return `${hours}h ${minutes}m`;
-  }
-  return `${minutes}m`;
+  return fmtEta(totalSeconds);
 }
 
 /**

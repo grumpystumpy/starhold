@@ -1,3 +1,4 @@
+import { formatDuration } from "@starhold/game";
 import type { Hono } from "hono";
 import {
   checkAuthRateLimit,
@@ -82,7 +83,7 @@ export function mountResetRoutes(app: Hono): void {
     );
     if (rate.limited) {
       return c.json(
-        { error: `Too many reset attempts. Try again in ${rate.retryAfterSec}s.` },
+        { error: `Too many reset attempts. Try again in ${formatDuration(rate.retryAfterSec)}.` },
         429,
       );
     }
@@ -132,7 +133,7 @@ export function mountResetRoutes(app: Hono): void {
     );
     if (rate.limited) {
       return c.json(
-        { error: `Too many reset attempts. Try again in ${rate.retryAfterSec}s.` },
+        { error: `Too many reset attempts. Try again in ${formatDuration(rate.retryAfterSec)}.` },
         429,
       );
     }

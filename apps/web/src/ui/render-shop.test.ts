@@ -166,7 +166,7 @@ describe("render-shop items tab", () => {
     assert.match(html, /Buyer receives 9k metal\. You receive 3\.6k crystal\./);
     assert.match(html, /data-testid="market-offer-trd_ui"/);
     assert.match(html, /data-testid="market-offer-when-trd_ui"/);
-    assert.match(html, /Posted 0s ago\. Expires in 48h\./);
+    assert.match(html, /Posted 0s ago\. Expires in 2d\./);
     assert.match(html, /data-testid="market-accept-trd_ui"/);
     assert.match(html, /data-testid="market-cancel-trd_ui"/);
     assert.match(html, /Not enough crystal on this planet\./);

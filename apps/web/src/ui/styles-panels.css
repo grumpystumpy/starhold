@@ -3812,6 +3812,10 @@ code {
   white-space: nowrap;
 }
 
+.res .sub .res-sub-fill {
+  white-space: normal;
+}
+
 @media (max-width: 420px) {
   .galaxy-thumb,
   .galaxy-slots .planet-disc,

@@ -1,4 +1,4 @@
-import { fmt } from "./format";
+import { fmt, fmtEta } from "./format";
 
 export type StorageFillKind = "full" | "filling" | "none";
 
@@ -86,12 +86,7 @@ export function storageFillState(
 
 function formatFullIn(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds <= 0) return "Full";
-  const totalMin = Math.max(1, Math.ceil(seconds / 60));
-  if (totalMin < 60) return `full in ${totalMin}m`;
-  const h = Math.floor(totalMin / 60);
-  const m = totalMin % 60;
-  if (m === 0) return `full in ${h}h`;
-  return `full in ${h}h ${m}m`;
+  return `full in ${fmtEta(seconds)}`;
 }
 
 /** CSS classes for the tile. */

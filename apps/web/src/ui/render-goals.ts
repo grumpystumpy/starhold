@@ -8,7 +8,7 @@ import {
   type GoalView,
   type PlayerView,
 } from "@starhold/game";
-import { fmt } from "./format";
+import { fmt, fmtEta } from "./format";
 import { escapeAttr, escapeHtml } from "./render-escape";
 import { onboardingGoalsHtml } from "./render-onboarding";
 
@@ -283,14 +283,7 @@ function manualUtcClock(ts: number): GoalClock {
 }
 
 function formatResetLead(ms: number): string {
-  const secs = Math.max(0, Math.ceil(ms / 1000));
-  const days = Math.floor(secs / 86400);
-  const hours = Math.floor((secs % 86400) / 3600);
-  const minutes = Math.floor((secs % 3600) / 60);
-  if (days > 0) return `${days}d ${hours}h`;
-  if (hours > 0) return `${hours}h ${minutes}m`;
-  if (minutes > 0) return `${minutes}m`;
-  return `${secs}s`;
+  return fmtEta(ms / 1000);
 }
 
 /** Next UTC reset as a local clock. Pass `timeZone` and `now` to pin a test. */

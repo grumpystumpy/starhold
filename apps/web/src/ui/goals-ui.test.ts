@@ -271,7 +271,7 @@ describe("goal reset clock", () => {
     assert.equal(formatGoalResetHint("daily", friday + 30_000, "America/Chicago"), clock);
     assert.equal(
       formatGoalResetHint("daily", friday, "America/Chicago", { countdown: true }),
-      "Resets at 6:00 PM CST on Friday (your time), in 5h 30m. Progress from flights that resolve while you are away counts in the open day.",
+      "Resets at 6:00 PM CST on Friday (your time), in 5h, 30m. Progress from flights that resolve while you are away counts in the open day.",
     );
     assert.notEqual(
       formatGoalResetHint("daily", friday + 30_000, "America/Chicago", { countdown: true }),

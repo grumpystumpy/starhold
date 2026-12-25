@@ -1,3 +1,4 @@
+import { formatDuration } from "@starhold/game";
 import { randomBytes } from "node:crypto";
 import type { Context, Hono } from "hono";
 import {
@@ -100,7 +101,7 @@ export function mountSecurityRoutes(app: Hono): void {
     );
     if (rate.limited) {
       return c.json(
-        { error: `Too many password attempts. Try again in ${rate.retryAfterSec}s.` },
+        { error: `Too many password attempts. Try again in ${formatDuration(rate.retryAfterSec)}.` },
         429,
       );
     }
@@ -186,7 +187,7 @@ export function mountSecurityRoutes(app: Hono): void {
     );
     if (rate.limited) {
       return c.json(
-        { error: `Too many recovery attempts. Try again in ${rate.retryAfterSec}s.` },
+        { error: `Too many recovery attempts. Try again in ${formatDuration(rate.retryAfterSec)}.` },
         429,
       );
     }
