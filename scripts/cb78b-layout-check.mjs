@@ -24,7 +24,7 @@ async function joinAndGo(page, route) {
     await page.waitForTimeout(800);
     await page.evaluate(() => document.querySelectorAll('[data-testid="whats-new"], .whats-new-backdrop').forEach(el => el.remove()));
     await page.fill('[data-testid="alliance-name"]', "Cb78bAlly");
-    await page.fill('[data-testid="alliance-tag"]', "CB");
+    await page.fill('[data-testid="alliance-tag"]', "C" + Date.now().toString(36).slice(-2).toUpperCase());
     await page.click('[data-testid="alliance-create-btn"]', { force: true });
     await page.waitForTimeout(1500);
   }
@@ -71,14 +71,16 @@ async function main() {
   const browser = await chromium.launch({ headless: true });
   const allIssues = [];
   for (const w of WIDTHS) {
-    const page = await browser.newPage({ viewport: { width: w, height: 900 } });
-    await joinAndGo(page, "overview");
-    const resIssues = await checkResources(page);
+    const overview = await browser.newPage({ viewport: { width: w, height: 900 } });
+    await joinAndGo(overview, "overview");
+    const resIssues = await checkResources(overview);
     allIssues.push(...resIssues.map(i => `[${w}] ${i}`));
-    await joinAndGo(page, "alliances");
-    const allyIssues = await checkAlliances(page);
+    await overview.close();
+    const alliances = await browser.newPage({ viewport: { width: w, height: 900 } });
+    await joinAndGo(alliances, "alliances");
+    const allyIssues = await checkAlliances(alliances);
     allIssues.push(...allyIssues.map(i => `[${w}] ${i}`));
-    await page.close();
+    await alliances.close();
   }
   await browser.close();
   if (allIssues.length) {

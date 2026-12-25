@@ -146,4 +146,16 @@ describe("layout polish", () => {
     assert.doesNotMatch(labelRule, /overflow-wrap:\s*anywhere/);
     assert.match(shellCss, /\.resource-bar \.res-name-short \{\s*display:\s*inline;\s*white-space:\s*nowrap;/);
   });
+
+  it("pins the phone resource bar to one sticky five-column row", () => {
+    const shellCss = readFileSync(new URL("./styles-shell.css", import.meta.url), "utf8");
+    const phoneBlocks = [...shellCss.matchAll(/@media\s*\(\s*max-width:\s*639px\s*\)\s*\{/g)];
+    assert.ok(phoneBlocks.length > 0);
+    const lastOpen = phoneBlocks.at(-1);
+    assert.ok(lastOpen && lastOpen.index !== undefined);
+    const phone = shellCss.slice(lastOpen.index);
+    assert.match(phone, /\.resource-bar,\s*#app:has\(\[data-testid="galaxy-panel"\]\) \.resource-bar \{[^}]*position:\s*sticky;/);
+    assert.match(phone, /\.resource-bar,\s*#app:has\(\[data-testid="galaxy-panel"\]\) \.resource-bar \{[^}]*grid-template-columns:\s*repeat\(5,\s*minmax\(0,\s*1fr\)\);/);
+    assert.doesNotMatch(phone, /\.resource-bar,\s*#app:has\(\[data-testid="galaxy-panel"\]\) \.resource-bar \{[^}]*repeat\(2,/);
+  });
 });
