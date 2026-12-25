@@ -52,6 +52,7 @@ import {
   joinAlliance,
   kickFromAlliance,
   launchFleet,
+  launchFleetLogistics,
   launchMaxExpeditions,
   leaveAlliance,
   markEventsRead,
@@ -107,6 +108,8 @@ import {
   type DefenseId,
   type FleetShips,
   type MiniPlanetResolveChoice,
+  type LogisticsPlan,
+  type LogisticsSpreadDest,
   type MissionType,
   type OfficerId,
   type PlayerClassId,
@@ -116,6 +119,7 @@ import {
   type ShipId,
   type StrikeMission,
   type UniverseState,
+  planFleetLogistics,
 } from "@starhold/game";
 import { sendAllianceMail } from "./alliance-mail.js";
 import {
@@ -131,6 +135,7 @@ import {
   validatePushKey,
 } from "./push-store.js";
 import { readVapidMaterial } from "./push-vapid.js";
+import { parseFleetLogisticsBody } from "./fleet-logistics-body.js";
 
 export interface AgentActItem {
   a?: string;
@@ -208,15 +213,29 @@ export interface AgentActItem {
   endpoint?: string;
   keys?: { p256dh?: string; auth?: string };
   shareCode?: string;
+  mode?: string;
+  preview?: boolean;
+  planKey?: string;
+  sourcePlanetId?: string;
+  sourcePlanetIds?: string[];
+  destPlanetId?: string;
+  destinations?: LogisticsSpreadDest[];
+  splitEvenly?: boolean;
 }
 
 export interface AgentActResult {
   i: number;
   ok: boolean;
   err?: string;
+  plan?: LogisticsPlan;
+  preview?: boolean;
+  launched?: number;
+  stale?: boolean;
 }
 
-type ActionOutcome = { ok: true } | { ok: false; error: string };
+type ActionOutcome =
+  | { ok: true; plan?: LogisticsPlan; preview?: boolean; launched?: number }
+  | { ok: false; error: string; plan?: LogisticsPlan; stale?: boolean };
 
 function asCount(value: unknown): number {
   if (typeof value === "number" && Number.isInteger(value) && value >= 1) return value;
@@ -301,6 +320,35 @@ export async function runAgentActions(
             planetId,
           ),
         );
+        break;
+      }
+      case "logistics": {
+        const parsed = parseFleetLogisticsBody(item, playerId);
+        if (!parsed.ok) {
+          result = fail(parsed.error);
+          break;
+        }
+        if (parsed.preview) {
+          const planned = planFleetLogistics(universe, parsed.opts);
+          result = planned.ok
+            ? { ok: true, preview: true, plan: planned.plan }
+            : fail(planned.error);
+          break;
+        }
+        const launched = launchFleetLogistics(universe, {
+          ...parsed.opts,
+          planKey: parsed.planKey,
+        });
+        if (!launched.ok) {
+          result = {
+            ok: false,
+            error: launched.error,
+            plan: launched.plan,
+            stale: launched.stale,
+          };
+          break;
+        }
+        result = { ok: true, launched: launched.launched, plan: launched.plan };
         break;
       }
       case "fleet": {
@@ -1153,7 +1201,18 @@ export async function runAgentActions(
       default:
         result = fail("Unknown action.");
     }
-    out.push(result.ok ? { i, ok: true } : { i, ok: false, err: result.error });
+    if (result.ok) {
+      const row: AgentActResult = { i, ok: true };
+      if (result.plan) row.plan = result.plan;
+      if (result.preview) row.preview = true;
+      if (result.launched != null) row.launched = result.launched;
+      out.push(row);
+    } else {
+      const row: AgentActResult = { i, ok: false, err: result.error };
+      if (result.plan) row.plan = result.plan;
+      if (result.stale) row.stale = true;
+      out.push(row);
+    }
   }
   return out;
 }

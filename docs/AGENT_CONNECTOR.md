@@ -21,7 +21,7 @@ Revoke the key on Security to cut the bot off. A key cannot change password, ema
 | `get_state` | Compact snapshot: resources `r`, storage `s`, energy `e`, queues `q` with seconds left, own fleets `f`, unread alert count `msg`, threats `th`. Pass `since` with the last `etag` to get `{ unchanged: true, t, etag }`. Pass `include` with any of `planets`, `research`, `fleets`, `galaxy`, `highscores`, `messages`, `alliance`, `market`, `goals`, `officers` to add those sections. Each `planets` row includes hourly production `pr`. `galaxy` and `system` pick the system view. |
 | `get_view` | One extra read: `section` is `universe`, `mail`, `friends`, `blocks`, `market`, `alliance`, `allianceList`, `allianceChat`, `allianceIntel`, `allianceMarkers`, `allianceMail`, `highscores`, `classCatalog`, `lobby`, `me`, `pushConfig`, or `pushPending`. |
 | `get_options` | Affordable builds, research, ships, and defenses with cost `c` and seconds `sec`. Pass `planet` or `planetId` to price a colony. Pass `all: true` to include locked or unaffordable rows. |
-| `act` | Up to 10 actions. Each row is `{ i, ok }` or `{ i, ok: false, err }`. Optional `planet` targets that body. Same game functions as the web UI, including `selectPlanet`, `rename`, `reorder`, every fleet mission, `recall`, `preset`, `maxExpeditions`, `scan`, claims, market, merchant, salvage, officers, skills, vacation, mail, alliance, friends, and blocks. |
+| `act` | Up to 10 actions. Each row is `{ i, ok }` or `{ i, ok: false, err }`. Optional `planet` targets that body. Same game functions as the web UI, including `selectPlanet`, `rename`, `reorder`, every fleet mission, `logistics` (Gather/Spread preview and confirm), `recall`, `preset`, `maxExpeditions`, `scan`, claims, market, merchant, salvage, officers, skills, vacation, mail, alliance, friends, and blocks. A logistics preview returns `plan` and launches nothing. Confirm with the matching `planKey` launches; a stale key returns the new `plan` and launches nothing. |
 | `get_reports` | Paged battle, spy, or expedition summaries (`kind`, `page`). |
 
 Default `get_state` stays compact. Detail is opt-in so a quiet poll stays small. On a 4-planet save, compact `get_state` was 266 bytes, opt-in sections on `get_state` were 14316 bytes, and the same sections as separate tools summed to 14213 bytes. The connector keeps opt-in sections: one call, same compact default, and a 103-byte gap versus ten extra tools.
@@ -52,6 +52,16 @@ Read every colony, then switch and build:
 {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"act","arguments":{"actions":[{"a":"selectPlanet","planet":"plnt_colony"},{"a":"build","id":"solarPlant","planet":"plnt_colony"}]}}}
 ```
 
+Preview Gather, then confirm with the returned `planKey`:
+
+```json
+{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"act","arguments":{"actions":[{"a":"logistics","mode":"gather","preview":true,"destPlanetId":"plnt_colony","sourcePlanetIds":["plnt_home"]}]}}}
+```
+
+```json
+{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"act","arguments":{"actions":[{"a":"logistics","mode":"gather","preview":false,"planKey":"<planKey from preview>","destPlanetId":"plnt_colony","sourcePlanetIds":["plnt_home"]}]}}}
+```
+
 Then spend on the active planet:
 
 ```json
@@ -62,4 +72,4 @@ Cancel uses the queue item id from `get_state` (`q.b[].qid`).
 
 ## Fair play
 
-Agent actions call the same functions as the matching web routes, including `queueBuildingUpgrade`, `queueResearch`, `queueShipBuild`, `queueDefenseBuild`, `launchFleet`, `cancelQueueItem`, `setActivePlanet`, and the claim, market, alliance, and mail helpers. They are never faster or stronger than a human click.
+Agent actions call the same functions as the matching web routes, including `queueBuildingUpgrade`, `queueResearch`, `queueShipBuild`, `queueDefenseBuild`, `launchFleet`, `planFleetLogistics`, `launchFleetLogistics`, `cancelQueueItem`, `setActivePlanet`, and the claim, market, alliance, and mail helpers. They are never faster or stronger than a human click.

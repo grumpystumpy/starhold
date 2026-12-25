@@ -73,11 +73,27 @@ const TOOLS = [
   {
     name: "act",
     description:
-      "Batch of up to 10 player actions. Optional planet on every action. Includes selectPlanet, rename, reorder, fleet missions, claims, market, alliance, mail, friends. Same rules as the web UI.",
+      "Batch of up to 10 player actions. Optional planet on every action. Includes selectPlanet, rename, reorder, fleet missions, gather/spread logistics (preview then confirm with planKey), claims, market, alliance, mail, friends. Same rules as the web UI.",
     inputSchema: {
       type: "object",
       properties: {
-        actions: { type: "array" },
+        actions: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              a: { type: "string" },
+              mode: { type: "string" },
+              preview: { type: "boolean" },
+              planKey: { type: "string" },
+              sourcePlanetId: { type: "string" },
+              sourcePlanetIds: { type: "array" },
+              destPlanetId: { type: "string" },
+              destinations: { type: "array" },
+              splitEvenly: { type: "boolean" },
+            },
+          },
+        },
       },
       required: ["actions"],
     },
