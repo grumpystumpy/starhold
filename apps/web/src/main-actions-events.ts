@@ -1,7 +1,7 @@
 import type { PlayerView } from "@starhold/game";
-import { applyDeletedMessages, deleteMessages, deleteCommanderMailRequest, markEventsRead, postCommanderMail } from "./api";
+import { applyDeletedMessageIds, applyDeletedMessages, deleteCommanderMailRequest, deleteMessageIds, deleteMessages, markEventsRead, postCommanderMail } from "./api";
 import { reloadCommanderMail } from "./main-actions-session";
-import { setConfirmDelete } from "./ui/render-messages";
+import { openTabDeleteIds, openTabMailDeleteIds, setConfirmDelete } from "./ui/render-messages";
 import { clearFlash, schedulePaint, session, setFlash } from "./session";
 import { settleMutation } from "./recover-action";
 
@@ -65,7 +65,94 @@ export async function doDeleteMessages(
   }
 }
 
-/** Mark event-log rows read. Omit ids to mark every unread alert. */
+/** Delete the ids on the open tab. Starred rows are already left out of the list. */
+export async function doDeleteMessageIds(ids: readonly string[]): Promise<void> {
+  if (!session.view) return;
+  if (session.busy) {
+    setFlash("error", "Still applying the last action — try again in a moment.");
+    schedulePaint();
+    return;
+  }
+  const unique = [...new Set(ids)].slice(0, 2000);
+  if (unique.length === 0) {
+    setConfirmDelete(null);
+    schedulePaint();
+    return;
+  }
+  session.busy = true;
+  clearFlash();
+  setConfirmDelete(null);
+  schedulePaint();
+  const before = unique.length;
+  try {
+    await deleteMessageIds(session.view.player.id, unique);
+    session.view = applyDeletedMessageIds(session.view, unique);
+    setFlash("notice", unique.length === 1 ? "Message deleted." : "Messages deleted.");
+  } catch (err) {
+    await settleMutation({
+      err,
+      failureFallback: "Could not delete messages.",
+      applied: (view) => {
+        const left = new Set([
+          ...(view.player.eventLog ?? []).map((entry) => entry.id),
+          ...view.reports.map((report) => report.id),
+          ...view.spyReports.map((report) => report.id),
+          ...view.expeditionReports.map((report) => report.id),
+        ]);
+        const still = unique.filter((id) => left.has(id)).length;
+        return still < before;
+      },
+      successNotice: () => (unique.length === 1 ? "Message deleted." : "Messages deleted."),
+    });
+  } finally {
+    session.busy = false;
+    schedulePaint();
+  }
+}
+
+/** Delete commander mail rows. Used by Delete all on Mail and Starred. */
+export async function doDeleteCommanderMailIds(ids: readonly string[]): Promise<void> {
+  if (!session.view || ids.length === 0) return;
+  if (session.busy) {
+    setFlash("error", "Still applying the last action — try again in a moment.");
+    schedulePaint();
+    return;
+  }
+  session.busy = true;
+  clearFlash();
+  setConfirmDelete(null);
+  schedulePaint();
+  try {
+    for (const id of ids.slice(0, 2000)) {
+      await deleteCommanderMailRequest(id);
+    }
+    await reloadCommanderMail();
+    setFlash("notice", ids.length === 1 ? "Mail deleted." : "Mail deleted.");
+  } catch (err) {
+    await settleMutation({
+      err,
+      failureFallback: "Could not delete that mail.",
+      applied: () => false,
+      successNotice: () => "Mail deleted.",
+    });
+  } finally {
+    session.busy = false;
+    schedulePaint();
+  }
+}
+
+/** Delete every non-spared row on the tab the player confirmed. */
+export async function doDeleteOpenTab(viewPlayerId: string): Promise<void> {
+  if (!session.view) return;
+  const mailIds = openTabMailDeleteIds(viewPlayerId);
+  const messageIds = openTabDeleteIds(session.view);
+  if (mailIds.length > 0) await doDeleteCommanderMailIds(mailIds);
+  if (messageIds.length > 0) await doDeleteMessageIds(messageIds);
+  if (mailIds.length === 0 && messageIds.length === 0) {
+    setConfirmDelete(null);
+    schedulePaint();
+  }
+}
 export async function doMarkEventsRead(ids?: string[]): Promise<void> {
   if (!session.view) return;
   if (session.busy) {

@@ -143,7 +143,10 @@ export {
 } from "./main-actions-alliances.js";
 export {
   doDeleteMessages,
+  doDeleteMessageIds,
   doDeleteCommanderMail,
+  doDeleteCommanderMailIds,
+  doDeleteOpenTab,
   doMarkEventsRead,
   doSendCommanderMail,
 } from "./main-actions-events.js";

@@ -698,7 +698,7 @@ export async function fetchState(
   return view;
 }
 
-/** Drop message rows the server just deleted, without a full player view. */
+/** Drop one deleted category without a replacement view. */
 export function applyDeletedMessages(
   view: PlayerView,
   category: "all" | "combat" | "spy" | "alerts",
@@ -720,6 +720,25 @@ export function applyDeletedMessages(
     next.expeditionReports = [];
   }
   return next;
+}
+
+/** Drop specific deleted rows without a replacement view. */
+export function applyDeletedMessageIds(
+  view: PlayerView,
+  ids: readonly string[],
+): PlayerView {
+  const want = new Set(ids);
+  return {
+    ...view,
+    player: {
+      ...view.player,
+      eventLog: (view.player.eventLog ?? []).filter((entry) => !want.has(entry.id)),
+    },
+    reports: (view.reports ?? []).filter((report) => !want.has(report.id)),
+    spyReports: (view.spyReports ?? []).filter((report) => !want.has(report.id)),
+    expeditionReports: (view.expeditionReports ?? []).filter((report) => !want.has(report.id)),
+    messagesOmitted: false,
+  };
 }
 
 export async function markEventsRead(
@@ -1301,6 +1320,18 @@ export async function deleteMessages(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ playerId, category }),
+  });
+  return parse(res);
+}
+
+export async function deleteMessageIds(
+  playerId: string,
+  ids: readonly string[],
+): Promise<{ ok: true; removed: number }> {
+  const res = await credFetch("/api/delete-messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ playerId, ids: ids.slice(0, 2000) }),
   });
   return parse(res);
 }

@@ -16,6 +16,26 @@ import {
 import type { FriendActivity } from "@starhold/game";
 import { fmt, fmtCompact, fmtCoords, fmtCoordsLink } from "./format";
 import { escapeAttr, escapeHtml } from "./render-escape";
+import { MESSAGE_ICONS } from "./assets";
+import {
+  MESSAGE_SECTIONS,
+  SECTION_SUBS,
+  firstSub,
+  idsForDeleteAll,
+  isMessageSub,
+  pageCount,
+  pageSlice,
+  placementForKind,
+  readStars,
+  reportTabTestId,
+  sectionForSub,
+  sectionLabel,
+  subLabel,
+  toggleStar,
+  unreadTestId,
+  type MessageSection,
+  type MessageSub,
+} from "./message-board";
 import {
   friendCards,
   incomingFriendRequests,
@@ -97,11 +117,14 @@ export interface InboxItem {
 }
 
 let inboxFilter: InboxFilter = "all";
-let confirmDelete: InboxFilter | null = null;
+let confirmDelete: string | null = null;
 export type MessagesTab = "inbox" | "mail" | "rivals" | "friends";
 
 let messagesTab: MessagesTab = "inbox";
 let mailReplyTo = "";
+let messageSection: MessageSection = "fleet";
+let messageSub: MessageSub = "spy";
+let messagePage = 1;
 
 export type ReportCategory = "espionage" | "combat" | "expeditions" | "transport" | "all";
 
@@ -129,8 +152,76 @@ export function isReportSortKey(value: string | null): value is ReportSortKey {
   return value != null && (REPORT_SORT_KEYS as readonly string[]).includes(value);
 }
 
+export function setConfirmDelete(next: string | null): void {
+  confirmDelete = next;
+}
+
+export function currentConfirmDelete(): string | null {
+  return confirmDelete;
+}
+
+export function currentMessageSection(): MessageSection {
+  return messageSection;
+}
+
+export function currentMessageSub(): MessageSub {
+  return messageSub;
+}
+
+export function currentMessagePage(): number {
+  return messagePage;
+}
+
+export function setMessagePage(next: number): void {
+  messagePage = Number.isFinite(next) ? Math.max(1, Math.floor(next)) : 1;
+}
+
+export function setMessageSection(next: MessageSection): void {
+  messageSection = next;
+  messagePage = 1;
+  confirmDelete = null;
+  const sub = firstSub(next);
+  if (sub) messageSub = sub;
+  syncLegacyTabs();
+}
+
+export function selectMessageSub(next: MessageSub): void {
+  messageSub = next;
+  messageSection = sectionForSub(next);
+  messagePage = 1;
+  confirmDelete = null;
+  syncLegacyTabs();
+}
+
+function syncLegacyTabs(): void {
+  if (messageSub === "mail") messagesTab = "mail";
+  else if (messageSub === "rivals") messagesTab = "rivals";
+  else if (messageSub === "friends") messagesTab = "friends";
+  else messagesTab = "inbox";
+  if (messageSub === "combat") {
+    inboxFilter = "combat";
+    reportCategory = "combat";
+  } else if (messageSub === "spy") {
+    inboxFilter = "spy";
+    reportCategory = "espionage";
+  } else if (messageSub === "alerts") {
+    inboxFilter = "alerts";
+  } else if (messageSub === "expeditions") {
+    reportCategory = "expeditions";
+    inboxFilter = "all";
+  } else if (messageSub === "transport") {
+    reportCategory = "transport";
+    inboxFilter = "all";
+  }
+}
+
 export function setReportCategory(next: ReportCategory): void {
   reportCategory = next;
+  if (next === "espionage") selectMessageSub("spy");
+  else if (next === "combat") selectMessageSub("combat");
+  else if (next === "expeditions") selectMessageSub("expeditions");
+  else if (next === "transport") selectMessageSub("transport");
+  else selectMessageSub("spy");
 }
 
 export function currentReportCategory(): ReportCategory {
@@ -167,6 +258,10 @@ let commanderMailRows: CommanderMailView[] = [];
 
 export function setInboxFilter(next: InboxFilter): void {
   inboxFilter = next;
+  if (next === "combat") selectMessageSub("combat");
+  else if (next === "spy") selectMessageSub("spy");
+  else if (next === "alerts") selectMessageSub("alerts");
+  else selectMessageSub("spy");
 }
 
 export function currentInboxFilter(): InboxFilter {
@@ -175,6 +270,10 @@ export function currentInboxFilter(): InboxFilter {
 
 export function setMessagesTab(next: MessagesTab): void {
   messagesTab = next;
+  if (next === "mail") selectMessageSub("mail");
+  else if (next === "rivals") selectMessageSub("rivals");
+  else if (next === "friends") selectMessageSub("friends");
+  else selectMessageSub("spy");
 }
 
 export function currentMessagesTab(): MessagesTab {
@@ -227,14 +326,6 @@ export function setCommanderMail(rows: CommanderMailView[]): void {
 
 export function commanderMailRowsForView(): CommanderMailView[] {
   return commanderMailRows;
-}
-
-export function setConfirmDelete(next: InboxFilter | null): void {
-  confirmDelete = next;
-}
-
-export function currentConfirmDelete(): InboxFilter | null {
-  return confirmDelete;
 }
 
 function fmtWhen(at: number): string {
@@ -1164,15 +1255,23 @@ function commanderMailPanel(view: PlayerView, busy: boolean): string {
   const rows = [...commanderMailRows].sort((a, b) => a.createdAt - b.createdAt);
   const list = rows.length
     ? `<ul class="reports commander-mail-list" data-testid="commander-mail-list">${rows
-        .map(
-          (row) => `<li class="message-row" data-testid="commander-mail-${escapeAttr(row.id)}">
-            <div class="message-head"><strong>${escapeHtml(row.fromName)}</strong><time class="meta">${escapeHtml(fmtWhen(row.createdAt))}</time></div>
-            <span class="meta message-body">${escapeHtml(row.body)}</span>
-            <button type="button" class="ghost" data-mail-reply="${escapeAttr(row.fromName)}" data-testid="commander-mail-reply">Reply</button>
-            ${row.fromPlayerId ? `<button type="button" class="ghost" data-block-commander="${escapeAttr(row.fromPlayerId)}" data-blocked="${isBlockedCommander(row.fromPlayerId) ? "1" : "0"}" data-testid="commander-mail-block-${escapeAttr(row.id)}" ${busy ? "disabled" : ""}>${isBlockedCommander(row.fromPlayerId) ? "Unblock" : "Block"}</button>` : ""}
-            <button type="button" class="ghost" data-mail-delete="${escapeAttr(row.id)}" data-testid="commander-mail-delete">Delete</button>
-          </li>`,
-        )
+        .map((row) => {
+          const starred = browserStars(view.player.id).has(`mail:${row.id}`);
+          return `<li class="message-card message-row is-read" data-testid="commander-mail-${escapeAttr(row.id)}">
+            <div class="message-card-head">
+              <img class="message-kind-icon" src="${MESSAGE_ICONS.mail}" alt="" width="28" height="28" />
+              <div class="message-card-title"><strong class="message-title">${escapeHtml(row.fromName)}</strong></div>
+              <time class="message-when meta">${escapeHtml(fmtWhen(row.createdAt))}</time>
+              <button type="button" class="message-delete" data-mail-delete="${escapeAttr(row.id)}" data-testid="commander-mail-delete" aria-label="Delete">✕</button>
+            </div>
+            <p class="meta message-body">${escapeHtml(row.body)}</p>
+            <div class="message-card-actions">
+              <button type="button" class="message-star${starred ? " is-on" : ""}" data-message-star="mail:${escapeAttr(row.id)}" data-testid="message-star-mail-${escapeAttr(row.id)}" aria-pressed="${starred ? "true" : "false"}" aria-label="${starred ? "Unstar" : "Star"}"><img src="${MESSAGE_ICONS.star}" alt="" width="16" height="16" /></button>
+              <button type="button" class="ghost" data-mail-reply="${escapeAttr(row.fromName)}" data-testid="commander-mail-reply">Reply</button>
+              ${row.fromPlayerId ? `<button type="button" class="ghost" data-block-commander="${escapeAttr(row.fromPlayerId)}" data-blocked="${isBlockedCommander(row.fromPlayerId) ? "1" : "0"}" data-testid="commander-mail-block-${escapeAttr(row.id)}" ${busy ? "disabled" : ""}>${isBlockedCommander(row.fromPlayerId) ? "Unblock" : "Block"}</button>` : ""}
+            </div>
+          </li>`;
+        })
         .join("")}</ul>`
     : `<p class="hint" data-testid="commander-mail-empty">No commander mail yet.</p>`;
   const names = collectCommanderNames(view, view.player.name ?? "");
@@ -1439,139 +1538,417 @@ function reportIndexHtml(view: PlayerView, busy: boolean): string {
   return `${summary}${body}`;
 }
 
+function browserStars(playerId: string): Set<string> {
+  const storage =
+    typeof localStorage !== "undefined"
+      ? localStorage
+      : null;
+  return readStars(playerId, storage);
+}
+
+function iconForKind(kind: InboxKind): string {
+  switch (kind) {
+    case "spy":
+      return MESSAGE_ICONS.spy;
+    case "combat":
+      return MESSAGE_ICONS.combat;
+    case "expedition":
+      return MESSAGE_ICONS.expedition;
+    case "delivery":
+      return MESSAGE_ICONS.transport;
+    case "fleetReturn":
+      return MESSAGE_ICONS.transport;
+    case "buildComplete":
+      return MESSAGE_ICONS.system;
+    case "raidAlert":
+      return MESSAGE_ICONS.system;
+    case "miniNearby":
+      return MESSAGE_ICONS.system;
+    case "warEnded":
+      return MESSAGE_ICONS.system;
+    default: {
+      const unexpected: never = kind;
+      return unexpected;
+    }
+  }
+}
+
+function richText(text: string): string {
+  const parts = text.split(/(\d+:\d+:\d+)/);
+  return parts
+    .map((part, index) => {
+      if (index % 2 === 1) {
+        const [galaxy, system, slot] = part.split(":").map((piece) => Number(piece));
+        if (
+          Number.isFinite(galaxy) &&
+          Number.isFinite(system) &&
+          Number.isFinite(slot) &&
+          galaxy > 0 &&
+          system > 0 &&
+          slot > 0
+        ) {
+          return fmtCoordsLink({ galaxy, system, slot });
+        }
+      }
+      return escapeHtml(part);
+    })
+    .join("");
+}
+
+function resourceBits(
+  resources: { metal?: number; crystal?: number; deuterium?: number } | null | undefined,
+): string {
+  const parts: string[] = [];
+  if ((resources?.metal ?? 0) > 0) parts.push(`${fmt(resources?.metal ?? 0)} metal`);
+  if ((resources?.crystal ?? 0) > 0) parts.push(`${fmt(resources?.crystal ?? 0)} crystal`);
+  if ((resources?.deuterium ?? 0) > 0) parts.push(`${fmt(resources?.deuterium ?? 0)} deuterium`);
+  return parts.join(", ");
+}
+
+function combatSummaryLine(report: CombatReport, selfId: string): string {
+  const loss = combatLossSummary(report);
+  const who =
+    report.outcome === "draw"
+      ? "Neither side won"
+      : report.outcome === "attacker_win"
+        ? `${report.attackerName} won`
+        : `${report.defenderName} won`;
+  const you = viewerResult(report, selfId);
+  const youBit = you === "draw" ? "" : you === "victory" ? " You won." : " You lost.";
+  return `${who} at ${fmtCoords(report.targetCoords)}.${youBit}`;
+}
+
+function combatFigures(report: CombatReport): string {
+  const loss = combatLossSummary(report);
+  const loot = resourceBits(report.loot);
+  const debris = resourceBits(report.debrisCreated);
+  const repaired = namedCounts(DEFENSE_ORDER, DEFENSES, report.defensesRebuilt);
+  const bits = [
+    `<span class="loss-attacker" data-testid="combat-loss-attacker">${escapeHtml(report.attackerName)} lost ${fmt(loss.attackerShipsLost)}</span>`,
+    `<span class="loss-defender" data-testid="combat-loss-defender">${escapeHtml(report.defenderName)} lost ${fmt(loss.defenderShipsLost)}</span>`,
+  ];
+  if (loot) bits.push(`<span data-testid="combat-card-loot">Loot ${escapeHtml(loot)}</span>`);
+  if (debris) {
+    bits.push(
+      `<span data-testid="combat-card-debris">Debris field ${escapeHtml(debris)}. ${escapeHtml(moonChanceLabel(report.debrisCreated))}</span>`,
+    );
+  }
+  if (repaired) bits.push(`<span data-testid="combat-card-repaired">Repaired ${escapeHtml(repaired)}</span>`);
+  return `<p class="message-figures">${bits.join(" ")}</p>`;
+}
+
+function plainSentence(item: InboxItem, view: PlayerView): string {
+  if (item.kind === "combat") {
+    const report = (view.reports ?? []).find((row) => row.id === item.id);
+    if (!report) return item.body;
+    return combatSummaryLine(report, view.player.id);
+  }
+  if (item.kind === "spy") {
+    const report = (view.spyReports ?? []).find((row) => row.id === item.id);
+    if (!report) return item.body;
+    const found = resourceBits(report.resources);
+    const haul = found ? ` and found ${found}` : "";
+    return `Your probes scanned ${report.targetName} at ${fmtCoords(report.targetCoords)}${haul}.`;
+  }
+  if (item.kind === "expedition") {
+    const report = (view.expeditionReports ?? []).find((row) => row.id === item.id);
+    if (!report) return item.body;
+    const cargo = resourceBits(report.cargoGained);
+    const haul = cargo ? ` and brought back ${cargo}` : "";
+    const debris = resourceBits(report.debrisCreated);
+    const debrisAt = debris
+      ? ` Debris field ${debris} at ${fmtCoords({
+          galaxy: report.targetCoords.galaxy,
+          system: report.targetCoords.system,
+          slot: 16,
+        })}.`
+      : "";
+    return `Your expedition to ${fmtCoords(report.targetCoords)} ${report.summary}${haul}.${debrisAt}`;
+  }
+  if (item.kind === "delivery") {
+    return `Your fleet reached its colony and unloaded. ${item.body}`;
+  }
+  if (item.kind === "fleetReturn" && item.title.trim().toLowerCase() === "market refund") {
+    return `A market refund could not all fit in storage. ${item.body}`;
+  }
+  if (item.kind === "fleetReturn") {
+    const place = item.title.replace(/^Fleet returned to\s+/i, "").trim() || "home";
+    const hulls = item.body && item.body !== item.title ? ` ${item.body}.` : "";
+    return `Your fleet returned to ${place}.${hulls}`;
+  }
+  if (item.body && item.body !== item.title) return `${item.title}. ${item.body}`;
+  return item.body || item.title;
+}
+
+function deleteAllControl(id: string, count: number, busy: boolean): string {
+  if (count < 1 && confirmDelete !== id) {
+    return `<button type="button" class="ghost" data-delete-messages="${escapeAttr(id)}" data-testid="delete-all-${escapeAttr(id)}" disabled>Delete all in this tab</button>`;
+  }
+  if (confirmDelete === id) {
+    const question = id === "alerts" ? "Delete every alert?" : "Delete all in this tab? Starred messages stay.";
+    return `<span class="inbox-delete-confirm" data-testid="delete-confirm-${escapeAttr(id)}">${escapeHtml(question)} <button type="button" data-delete-messages-confirm="${escapeAttr(id)}" data-testid="delete-all-${escapeAttr(id)}-confirm" ${busy ? "disabled" : ""}>Confirm</button> <button type="button" class="ghost" data-delete-messages-cancel data-testid="delete-all-cancel" ${busy ? "disabled" : ""}>Cancel</button></span>`;
+  }
+  return `<button type="button" class="ghost" data-delete-messages="${escapeAttr(id)}" data-testid="delete-all-${escapeAttr(id)}" ${busy ? "disabled" : ""}>Delete all in this tab</button>`;
+}
+
+function pagerHtml(page: number, pages: number, place: "top" | "bottom"): string {
+  if (pages <= 1) return "";
+  const dis = (off: boolean) => (off ? " disabled" : "");
+  return `<nav class="message-pager" data-testid="message-pager-${place}" aria-label="Message pages">
+    <button type="button" data-message-page="1" data-testid="message-page-first-${place}"${dis(page <= 1)}>«</button>
+    <button type="button" data-message-page="${page - 1}" data-testid="message-page-prev-${place}"${dis(page <= 1)}>‹</button>
+    <span data-testid="message-page-label-${place}">${fmt(page)}/${fmt(pages)}</span>
+    <button type="button" data-message-page="${page + 1}" data-testid="message-page-next-${place}"${dis(page >= pages)}>›</button>
+    <button type="button" data-message-page="${pages}" data-testid="message-page-last-${place}"${dis(page >= pages)}>»</button>
+  </nav>`;
+}
+
+function tabButton(
+  pressed: boolean,
+  attrs: string,
+  label: string,
+  testId: string,
+  unread = 0,
+  unreadId = "",
+): string {
+  const badge =
+    unread > 0 && unreadId
+      ? `<span class="nav-badge" data-testid="${escapeAttr(unreadId)}">${fmt(unread)}</span>`
+      : "";
+  return `<button type="button" class="ghost inbox-filter${pressed ? " active" : ""}" ${attrs} data-testid="${escapeAttr(testId)}" aria-pressed="${pressed ? "true" : "false"}">${escapeHtml(label)}${badge}</button>`;
+}
+
+function activeSelection(opts?: { filter?: InboxFilter; sub?: MessageSub }): {
+  section: MessageSection;
+  sub: MessageSub;
+} {
+  if (opts?.sub && isMessageSub(opts.sub)) {
+    return { section: sectionForSub(opts.sub), sub: opts.sub };
+  }
+  if (opts?.filter === "combat") return { section: "fleet", sub: "combat" };
+  if (opts?.filter === "spy") return { section: "fleet", sub: "spy" };
+  if (opts?.filter === "alerts") return { section: "system", sub: "alerts" };
+  return { section: messageSection, sub: messageSub };
+}
+
 export function messagesPageHtml(
   view: PlayerView,
-  opts?: { busy?: boolean; filter?: InboxFilter },
+  opts?: { busy?: boolean; filter?: InboxFilter; sub?: MessageSub },
 ): string {
-  const filter = opts?.filter ?? currentInboxFilter();
   const busy = Boolean(opts?.busy);
+  const picked = activeSelection(opts);
+  const section = picked.section;
+  const sub = picked.sub;
   const items = collectInbox(view);
-  const visible =
-    filter === "all" ? items : items.filter((item) => inboxBucket(item.kind) === filter);
-  const combatCount = items.filter((item) => inboxBucket(item.kind) === "combat").length;
-  const spyCount = items.filter((item) => inboxBucket(item.kind) === "spy").length;
-  const alertCount = items.filter((item) => inboxBucket(item.kind) === "alerts").length;
-  const unread = items.filter((item) => item.unread).length;
-  const emptyAll = items.length === 0;
-  const emptyFilter = !emptyAll && visible.length === 0;
+  const stars = browserStars(view.player.id);
+  const placed = items.map((item) => ({
+    item,
+    ...placementForKind(item.kind, item.title),
+  }));
+  const inSub = (row: { item: InboxItem; sub: MessageSub }) =>
+    section === "starred" ? stars.has(row.item.id) : row.sub === sub;
+  const visibleAll = placed.filter(inSub);
+  const pages = pageCount(visibleAll.length);
+  const page = Math.min(messagePage, pages);
+  const visible = pageSlice(visibleAll, page);
+  const unreadOf = (target: MessageSub) =>
+    placed.filter((row) => row.sub === target && row.item.unread).length;
 
-  const list = emptyAll
-    ? `<div class="empty-hangar" data-testid="messages-empty"><img src="/assets/ui/empty-messages.webp" alt="" width="128" height="96" /><p class="hint">No mail yet. Combat reports and empire alerts appear here.</p><p><a href="/galaxy" data-nav="galaxy" data-testid="messages-empty-galaxy">Open Galaxy</a></p></div>`
-    : emptyFilter
-      ? `<p class="hint" data-testid="messages-empty">Nothing in this filter.</p>`
-      : `<ul class="reports messages-inbox" data-testid="messages-inbox">
-        ${visible
-          .map((item) => {
-            const href = safeHref(item.href);
-            const title = href
-              ? `<a class="message-title" href="${escapeAttr(href)}">${escapeHtml(item.title)}</a>`
-              : `<strong class="message-title">${escapeHtml(item.title)}</strong>`;
-            const readBtn = item.unread
-              ? `<button type="button" class="ghost message-read" data-event-read="${escapeAttr(item.id)}" data-testid="mark-read-${escapeAttr(item.id)}" ${busy ? "disabled" : ""}>Mark read</button>`
-              : "";
-            const report =
-              item.kind === "combat"
-                ? (view.reports ?? []).find((r) => r.id === item.id)
-                : undefined;
-            let combatClasses = "";
-            let combatAttr = "";
-            let shareBtn = "";
-            let combatDetails = "";
-            if (report) {
-              const res = viewerResult(report, view.player.id);
-              const pres = resultPresentation(res);
-              combatClasses = ` ${pres.className}`;
-              combatAttr = ` data-combat-result="${pres.resultAttr}"`;
-              shareBtn = combatBattleExtrasHtml(report);
-              combatDetails = `<details class="inbox-combat-details" data-testid="inbox-combat-details-${escapeAttr(report.id)}"><summary>Battle details</summary>${combatReadoutHtml(report, view.player.id)}${shipTotalsTable("Attacker", report.attackerBefore, report.attackerAfter)}${shipTotalsTable("Defender", report.defenderBefore, report.defenderAfter)}</details>`;
-            }
-            const spy =
-              item.kind === "spy"
-                ? (view.spyReports ?? []).find((r) => r.id === item.id)
-                : undefined;
-            const spyDetail = spy ? spyReportDetailsHtml(spy) : "";
-            const previousSpy = spy
-              ? previousSpyReport(view.spyReports ?? [], spy.id)
-              : null;
-            const compareBtn = spy && previousSpy ? spyCompareButton(spy.id, "inbox") : "";
-            const comparePanel = spy
-              ? spyComparePanel(view.spyReports ?? [], spy.id, "inbox")
-              : "";
-            const spyShareBtn =
-              spy && view.alliance
-                ? `<span class="spy-share">&nbsp;<button type="button" data-share-intel="${escapeAttr(spy.id)}" data-testid="share-intel-${escapeAttr(spy.id)}">Share with alliance</button></span>`
-                : "";
-            const openReportBtn =
-              item.kind === "combat" || item.kind === "spy" || item.kind === "expedition"
-                ? `<button type="button" class="ghost open-report-btn" data-open-report="${escapeAttr(item.kind)}:${escapeAttr(item.id)}" data-testid="open-report-${escapeAttr(item.kind)}-${escapeAttr(item.id)}">Open report</button>`
-                : "";
-            const spyActions = spy ? spyReportActionsHtml(spy, view, busy) : "";
-            const bucket = inboxBucket(item.kind);
-            const expedition =
-              item.kind === "expedition"
-                ? (view.expeditionReports ?? []).find((report) => report.id === item.id)
-                : undefined;
-            const story = expedition?.firstLaunch
-              ? `<div class="first-expedition-story" data-testid="first-expedition-story"><p class="coming-next-kicker">Derelict cache</p><p>${escapeHtml(expedition.summary)}</p></div>`
-              : "";
-            return `<li class="message-row${item.unread ? " message-unread" : ""}${combatClasses}${expedition?.firstLaunch ? " first-expedition-row" : ""}" id="msg-${escapeAttr(item.kind)}-${escapeAttr(item.id)}" data-testid="message-${escapeAttr(item.kind)}-${escapeAttr(item.id)}" data-kind="${escapeAttr(item.kind)}" data-bucket="${bucket}"${combatAttr}${item.unread ? ' data-unread="1"' : ""}>
-              <div class="message-head">
-                <span class="message-badges">${messageBadgesHtml(item.kind)}</span>
-                <time class="message-when meta" datetime="${escapeAttr(new Date(item.at).toISOString())}">${escapeHtml(fmtWhen(item.at))}</time>
-              </div>
-              ${title}
-              ${story || `<span class="meta message-body">${escapeHtml(item.body)}</span>`}
-              ${openReportBtn}
-              ${spyActions}
-              ${shareBtn}
-              ${spyShareBtn}
-              ${compareBtn}
-              ${combatDetails}
-              ${spyDetail}
-              ${comparePanel}
-              ${readBtn}
-            </li>`;
-          })
-          .join("")}
-      </ul>`;
+  const sectionTabs = MESSAGE_SECTIONS.map((id) => {
+    const unread =
+      id === "starred"
+        ? placed.filter((row) => stars.has(row.item.id) && row.item.unread).length
+        : SECTION_SUBS[id].reduce((sum, child) => sum + unreadOf(child), 0);
+    return tabButton(
+      section === id,
+      `data-message-section="${id}"`,
+      sectionLabel(id),
+      id === "fleet" ? "messages-tab-fleet" : `messages-tab-${id}`,
+      unread,
+      `message-section-unread-${id}`,
+    );
+  }).join("");
 
-  const markAll =
-    unread > 0
-      ? `<button type="button" class="ghost" data-event-read-all data-testid="mark-all-read" ${busy ? "disabled" : ""}>Mark all read</button>`
-      : "";
+  const subs = section === "starred" ? [] : SECTION_SUBS[section];
+  const subTabs = subs
+    .map((id) =>
+      tabButton(
+        sub === id,
+        `data-message-sub="${id}"`,
+        subLabel(id),
+        reportTabTestId(id),
+        unreadOf(id),
+        unreadTestId(id),
+      ),
+    )
+    .join("");
+
+  const panelTab =
+    sub === "mail" || sub === "rivals" || sub === "friends" ? sub : messagesTab;
+  const legacyFilter =
+    sub === "combat" ? "combat" : sub === "spy" ? "spy" : sub === "alerts" ? "alerts" : inboxFilter;
+
+  const mailStarred = commanderMailRows.filter((row) => stars.has(`mail:${row.id}`));
+  const listBody = (() => {
+    if (section === "comms" && sub === "mail") return commanderMailPanel(view, busy);
+    if (section === "comms" && sub === "rivals") return rivalsLedgerHtml(view, busy);
+    if (section === "comms" && sub === "friends") return friendsPanel(busy);
+    const mailCards =
+      section === "starred"
+        ? mailStarred
+            .map((row) => {
+              return `<li class="message-card message-row is-read" data-testid="commander-mail-${escapeAttr(row.id)}">
+            <div class="message-card-head">
+              <img class="message-kind-icon" src="${MESSAGE_ICONS.mail}" alt="" width="28" height="28" />
+              <div class="message-card-title"><strong class="message-title">${escapeHtml(row.fromName)}</strong></div>
+              <time class="message-when meta">${escapeHtml(fmtWhen(row.createdAt))}</time>
+              <button type="button" class="message-delete" data-mail-delete="${escapeAttr(row.id)}" data-testid="commander-mail-delete" aria-label="Delete">✕</button>
+            </div>
+            <p class="meta message-body">${escapeHtml(row.body)}</p>
+            <div class="message-card-actions">
+              <button type="button" class="message-star is-on" data-message-star="mail:${escapeAttr(row.id)}" data-testid="message-star-mail-${escapeAttr(row.id)}" aria-pressed="true" aria-label="Unstar"><img src="${MESSAGE_ICONS.star}" alt="" width="16" height="16" /></button>
+            </div>
+          </li>`;
+            })
+            .join("")
+        : "";
+    if (visibleAll.length === 0 && mailCards === "") {
+      return `<p class="hint" data-testid="messages-empty">No messages here.</p>`;
+    }
+    const cards = visible
+      .map(({ item }) => messageCardHtml(item, view, busy, stars.has(item.id)))
+      .join("");
+    return `${pagerHtml(page, pages, "top")}<ul class="reports messages-inbox message-cards" data-testid="messages-inbox">${cards}${mailCards}</ul>${pagerHtml(page, pages, "bottom")}`;
+  })();
+
+  const showDelete = !(section === "comms" && (sub === "rivals" || sub === "friends"));
+  const deleteId = section === "starred" ? "starred" : sub;
   const deleteCount =
-    filter === "all"
-      ? items.length
-      : filter === "combat"
-        ? combatCount
-        : filter === "spy"
-          ? spyCount
-          : alertCount;
+    section === "starred"
+      ? placed.filter((row) => stars.has(row.item.id)).length + mailStarred.length
+      : visibleAll.length;
+  const summary =
+    section === "comms" && (sub === "mail" || sub === "rivals" || sub === "friends")
+      ? ""
+      : `<p class="hint" data-testid="messages-summary">${escapeHtml(sectionLabel(section))}${section === "starred" ? "" : ` · ${escapeHtml(subLabel(sub))}`} — ${fmt(visibleAll.length)} message${visibleAll.length === 1 ? "" : "s"}.</p>`;
+  const markAll = placed.some((row) => row.item.unread)
+    ? `<button type="button" class="ghost" data-event-read-all data-testid="mark-all-read" ${busy ? "disabled" : ""}>Mark all read</button>`
+    : "";
+  const expedition =
+    section === "fleet" && sub === "expeditions" ? expeditionSummaryHtml(view) : "";
 
   return `
-    <section class="panel" data-testid="messages-panel" data-inbox-filter="${filter}" data-report-category="${reportCategory}" data-messages-tab="${messagesTab}">
+    <section class="panel" data-testid="messages-panel" data-inbox-filter="${legacyFilter}" data-report-category="${reportCategory}" data-messages-tab="${panelTab}" data-message-section="${section}" data-message-sub="${sub}">
       <h2>Messages</h2>
-      <div class="inbox-filters" role="tablist" aria-label="Messages sections">
-        <button type="button" class="ghost inbox-filter${messagesTab === "inbox" ? " active" : ""}" data-messages-tab="inbox" data-testid="messages-tab-inbox" aria-pressed="${messagesTab === "inbox" ? "true" : "false"}">Inbox</button>
-        <button type="button" class="ghost inbox-filter${messagesTab === "mail" ? " active" : ""}" data-messages-tab="mail" data-testid="messages-tab-mail" aria-pressed="${messagesTab === "mail" ? "true" : "false"}">Mail</button>
-        <button type="button" class="ghost inbox-filter${messagesTab === "rivals" ? " active" : ""}" data-messages-tab="rivals" data-testid="messages-tab-rivals" aria-pressed="${messagesTab === "rivals" ? "true" : "false"}">Rivals</button>
-        <button type="button" class="ghost inbox-filter${messagesTab === "friends" ? " active" : ""}" data-messages-tab="friends" data-testid="messages-tab-friends" aria-pressed="${messagesTab === "friends" ? "true" : "false"}">Friends</button>
-      </div>
-      ${messagesTab === "mail"
-        ? commanderMailPanel(view, busy)
-        : messagesTab === "rivals"
-          ? rivalsLedgerHtml(view, busy)
-          : messagesTab === "friends"
-            ? friendsPanel(busy)
-          : `<p class="hint" data-testid="messages-summary">All · Combat · Spy · Alerts — ${fmt(items.length)} item${items.length === 1 ? "" : "s"} (${fmt(combatCount)} combat · ${fmt(spyCount)} spy · ${fmt(alertCount)} alerts${unread > 0 ? ` · ${fmt(unread)} unread` : ""}).</p>
-      ${inboxCategoryTabsHtml(filter, collectReportIndex(view, busy))}
+      <div class="inbox-filters message-sections" role="tablist" aria-label="Message sections">${sectionTabs}</div>
+      ${
+        subTabs
+          ? `<div class="inbox-filters report-categories" role="tablist" aria-label="Message categories" data-testid="report-categories">${subTabs}</div>`
+          : ""
+      }
+      ${summary}
+      ${expedition}
       <div class="inbox-filters inbox-actions">
         ${markAll}
-        ${deleteControl(filter, deleteCount, busy)}
+        ${showDelete ? deleteAllControl(deleteId, deleteCount, busy) : ""}
       </div>
-      ${reportIndexHtml(view, busy)}
-      <h3 class="subhead">Inbox detail</h3>
-      ${list}`}
+      ${listBody}
       ${renderReportSubwindow(view, busy)}
     </section>`;
+}
+
+function messageCardHtml(
+  item: InboxItem,
+  view: PlayerView,
+  busy: boolean,
+  starred: boolean,
+): string {
+  const report =
+    item.kind === "combat" ? (view.reports ?? []).find((row) => row.id === item.id) : undefined;
+  let combatClasses = "";
+  let combatAttr = "";
+  if (report) {
+    const res = viewerResult(report, view.player.id);
+    const pres = resultPresentation(res);
+    combatClasses = ` ${pres.className}`;
+    combatAttr = ` data-combat-result="${pres.resultAttr}"`;
+  }
+  const spy =
+    item.kind === "spy" ? (view.spyReports ?? []).find((row) => row.id === item.id) : undefined;
+  const expedition =
+    item.kind === "expedition"
+      ? (view.expeditionReports ?? []).find((row) => row.id === item.id)
+      : undefined;
+  const story = expedition?.firstLaunch
+    ? `<div class="first-expedition-story" data-testid="first-expedition-story"><p class="coming-next-kicker">Derelict cache</p><p>${escapeHtml(expedition.summary)}</p></div>`
+    : "";
+  const openReportBtn =
+    item.kind === "combat" || item.kind === "spy" || item.kind === "expedition"
+      ? `<button type="button" class="ghost open-report-btn" data-open-report="${escapeAttr(item.kind)}:${escapeAttr(item.id)}" data-testid="open-report-${escapeAttr(item.kind)}-${escapeAttr(item.id)}">Details</button>`
+      : "";
+  const readBtn = item.unread
+    ? `<button type="button" class="ghost message-read" data-event-read="${escapeAttr(item.id)}" data-testid="mark-read-${escapeAttr(item.id)}" ${busy ? "disabled" : ""}>Mark read</button>`
+    : "";
+  const combatDetails = report
+    ? `<details class="inbox-combat-details" data-testid="inbox-combat-details-${escapeAttr(report.id)}"><summary>Battle details</summary>${combatMailBody(report)}${combatReadoutHtml(report, view.player.id)}${shipTotalsTable("Attacker", report.attackerBefore, report.attackerAfter)}${shipTotalsTable("Defender", report.defenderBefore, report.defenderAfter)}${combatBattleExtrasHtml(report)}</details>`
+    : "";
+  const figures = report ? combatFigures(report) : "";
+  const previousSpy = spy ? previousSpyReport(view.spyReports ?? [], spy.id) : null;
+  const compareBtn = spy && previousSpy ? spyCompareButton(spy.id, "inbox") : "";
+  const comparePanel = spy ? spyComparePanel(view.spyReports ?? [], spy.id, "inbox") : "";
+  const spyShareBtn =
+    spy && view.alliance
+      ? `<span class="spy-share">&nbsp;<button type="button" data-share-intel="${escapeAttr(spy.id)}" data-testid="share-intel-${escapeAttr(spy.id)}">Share with alliance</button></span>`
+      : "";
+  const spyActions = spy ? spyReportActionsHtml(spy, view, busy) : "";
+  const spyDetail = spy ? spyReportDetailsHtml(spy) : "";
+  const bucket = inboxBucket(item.kind);
+  const sentence = plainSentence(item, view);
+  return `<li class="message-card message-row${item.unread ? " message-unread" : " is-read"}${combatClasses}${expedition?.firstLaunch ? " first-expedition-row" : ""}" id="msg-${escapeAttr(item.kind)}-${escapeAttr(item.id)}" data-testid="message-${escapeAttr(item.kind)}-${escapeAttr(item.id)}" data-kind="${escapeAttr(item.kind)}" data-bucket="${bucket}" data-message-sub="${placementForKind(item.kind, item.title).sub}"${combatAttr}${item.unread ? ` data-unread="1" data-message-open="${escapeAttr(item.id)}"` : ""}>
+    <div class="message-card-head">
+      <img class="message-kind-icon" src="${iconForKind(item.kind)}" alt="" width="28" height="28" />
+      <div class="message-card-title"><strong class="message-title">${richText(item.title)}</strong></div>
+      <time class="message-when meta" datetime="${escapeAttr(new Date(item.at).toISOString())}">${escapeHtml(fmtWhen(item.at))}</time>
+      <button type="button" class="message-delete" data-message-delete="${escapeAttr(item.kind)}:${escapeAttr(item.id)}" data-testid="message-delete-${escapeAttr(item.id)}" aria-label="Delete">✕</button>
+    </div>
+    ${story || `<p class="meta message-body">${richText(sentence)}</p>`}
+    ${figures}
+    <div class="message-card-actions">
+      <button type="button" class="message-star${starred ? " is-on" : ""}" data-message-star="${escapeAttr(item.id)}" data-testid="message-star-${escapeAttr(item.id)}" aria-pressed="${starred ? "true" : "false"}" aria-label="${starred ? "Unstar" : "Star"}"><img src="${MESSAGE_ICONS.star}" alt="" width="16" height="16" /></button>
+      ${openReportBtn}
+      ${readBtn}
+    </div>
+    ${spyActions}
+    ${spyShareBtn}
+    ${compareBtn}
+    ${combatDetails}
+    ${spyDetail}
+    ${comparePanel}
+  </li>`;
+}
+
+/** Ids the open tab's Delete all confirm will remove. Starred rows are spared except on Starred. */
+export function openTabDeleteIds(view: PlayerView): string[] {
+  const stars = browserStars(view.player.id);
+  const rows = collectInbox(view).map((item) => ({
+    id: item.id,
+    sub: placementForKind(item.kind, item.title).sub,
+  }));
+  return idsForDeleteAll(rows, messageSection, messageSub, stars);
+}
+
+/** Mail ids Delete all will remove. Starred mail is spared except on Starred. */
+export function openTabMailDeleteIds(playerId: string): string[] {
+  const stars = browserStars(playerId);
+  if (messageSection === "starred") {
+    return commanderMailRows.filter((row) => stars.has(`mail:${row.id}`)).map((row) => row.id);
+  }
+  if (messageSub !== "mail") return [];
+  return commanderMailRows.filter((row) => !stars.has(`mail:${row.id}`)).map((row) => row.id);
+}
+
+/** Star or unstar one card. Missing storage counts as not starred. */
+export function toggleMessageStar(playerId: string, messageId: string): boolean {
+  const storage = typeof localStorage !== "undefined" ? localStorage : null;
+  return toggleStar(playerId, messageId, storage);
 }

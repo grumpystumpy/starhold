@@ -570,15 +570,14 @@ async function runViewport(browser, viewport, ids) {
     const messagesUrl = `${WEB}/messages?playerId=${encodeURIComponent(ids.spy.player.id)}`;
     await page.goto(messagesUrl, { waitUntil: "domcontentloaded" });
     await page.waitForSelector('[data-testid^="spy-detail-"]');
-    await page.waitForSelector('[data-testid="messages-report-table"]');
+    await page.waitForSelector('[data-testid="messages-inbox"]');
     await assertMessagesFit(page, tag);
     const summary = await page.locator('[data-testid="messages-summary"]').innerText();
-    const combatCount = Number(summary.match(/(\d+) combat/)?.[1] ?? "0");
-    const spyCount = Number(summary.match(/(\d+) spy/)?.[1] ?? "0");
+    const spyCount = Number(summary.match(/(\d+) message/)?.[1] ?? "0");
     assert(spyCount >= 1, `${tag} spy count: ${summary}`);
-    assert(combatCount === 0, `${tag} spy counted as combat: ${summary}`);
+    assert(summary.includes("Spy"), `${tag} spy tab summary: ${summary}`);
     const beforeCombat = await page.locator('[data-testid^="message-spy-"]').count();
-    await page.click('[data-testid="inbox-filter-combat"]');
+    await page.click('[data-testid="report-tab-combat"]');
     await page.waitForSelector(
       '[data-testid="messages-panel"][data-inbox-filter="combat"]',
     );
@@ -586,7 +585,7 @@ async function runViewport(browser, viewport, ids) {
       (await page.locator('[data-testid^="message-spy-"]').count()) === 0,
       `${tag} spy row still in combat filter`,
     );
-    await page.click('[data-testid="inbox-filter-spy"]');
+    await page.click('[data-testid="report-tab-espionage"]');
     await page.waitForSelector(
       '[data-testid="messages-panel"][data-inbox-filter="spy"]',
     );

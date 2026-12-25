@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import type { CombatReport, EspionageReport, PlayerView } from "@starhold/game";
+import { createUniverse, joinUniverse, playerView } from "@starhold/game";
 import {
   categoryLabel,
   closeReportWindow,
@@ -22,14 +23,17 @@ import {
   setMessagesTab,
   spyReportActionsHtml,
   setInboxFilter,
+  setMessagePage,
+  setMessageSection,
+  openTabDeleteIds,
+  toggleMessageStar,
   spyCompareSections,
-  setMessagesTab,
   setReportCategory,
   setReportSort,
-  spyReportActionsHtml,
 } from "./render-messages";
 import { fmt, fmtCompact } from "./format";
 import { combatBattleExtrasHtml } from "./render-fleets-panels";
+import { placementForKind, resetMessageBoardForTests } from "./message-board";
 
 function baseView(overrides: Partial<PlayerView> = {}): PlayerView {
   return {
@@ -58,9 +62,8 @@ function inboxRow(html: string, id: string): string {
 }
 
 function badgeLabels(row: string): string[] {
-  return [...row.matchAll(/data-testid="message-(?:category|kind)">([^<]*)</g)].map(
-    (match) => match[1] ?? "",
-  );
+  const sub = row.match(/data-message-sub="([^"]+)"/);
+  return sub ? [sub[1] ?? ""] : [];
 }
 
 describe("messages inbox", () => {
@@ -287,10 +290,11 @@ describe("messages inbox", () => {
     const empty = messagesPageHtml(baseView(), { filter: "all" });
     assert.match(empty, /data-testid="messages-panel"/);
     assert.match(empty, /data-testid="messages-empty"/);
-    assert.match(empty, /data-testid="inbox-filter-all"/);
-    assert.match(empty, /data-testid="inbox-filter-combat"/);
-    assert.match(empty, /data-testid="inbox-filter-spy"/);
-    assert.match(empty, /data-testid="inbox-filter-alerts"/);
+    assert.match(empty, /No messages here\./);
+    assert.match(empty, /data-testid="messages-tab-fleet"/);
+    assert.match(empty, /data-testid="report-tab-espionage"/);
+    assert.match(empty, /data-testid="report-tab-combat"/);
+    assert.match(empty, /data-testid="report-tab-expeditions"/);
     assert.doesNotMatch(empty, /messages-stub/);
 
     const filled = messagesPageHtml(
@@ -333,7 +337,7 @@ describe("messages inbox", () => {
           },
         ] as PlayerView["reports"],
       }),
-      { filter: "alerts" },
+      { sub: "other" },
     );
     assert.match(filled, /data-testid="message-fleetReturn-evt9"/);
     assert.match(filled, /data-unread="1"/);
@@ -341,8 +345,8 @@ describe("messages inbox", () => {
     assert.match(filled, /data-testid="mark-read-evt9"/);
     assert.doesNotMatch(filled, /message-combat-c9/);
     assert.match(filled, /Fleet returned to Home/);
-    assert.match(filled, /<span class="message-category message-category-alerts" data-testid="message-category">Alerts<\/span>/);
-    assert.match(filled, /<span class="message-kind" data-testid="message-kind">Fleet<\/span>/);
+    assert.match(filled, /data-message-sub="other"/);
+    assert.match(filled, /Your fleet returned to Home/);
 
     const combat = messagesPageHtml(
       baseView({
@@ -372,10 +376,10 @@ describe("messages inbox", () => {
       }),
       { filter: "combat" },
     );
-    assert.match(combat, /Raid at 2:3:4 — victory/);
+    assert.match(combat, /Raid at <a[^>]*>2:3:4<\/a> — victory/);
     assert.match(combat, /message-combat-c9/);
-    assert.match(combat, /<span class="message-category message-category-combat" data-testid="message-category">Combat<\/span>/);
-    assert.deepEqual(badgeLabels(inboxRow(combat, "msg-combat-c9")), ["Combat"]);
+    assert.match(combat, /data-message-sub="combat"/);
+    assert.deepEqual(badgeLabels(inboxRow(combat, "msg-combat-c9")), ["combat"]);
   });
 
   it("renders visible category badges matching filter buckets for all message kinds", () => {
@@ -474,7 +478,15 @@ describe("messages inbox", () => {
       } as PlayerView["player"],
     });
 
-    const htmlAll = messagesPageHtml(view, { filter: "all" });
+    const htmlAll = [
+      messagesPageHtml(view, { sub: "spy" }),
+      messagesPageHtml(view, { sub: "combat" }),
+      messagesPageHtml(view, { sub: "expeditions" }),
+      messagesPageHtml(view, { sub: "production" }),
+      messagesPageHtml(view, { sub: "other" }),
+      messagesPageHtml(view, { sub: "alerts" }),
+      messagesPageHtml(view, { sub: "events" }),
+    ].join("\n");
 
     // Category label function
     assert.equal(categoryLabel("combat"), "Combat");
@@ -494,7 +506,7 @@ describe("messages inbox", () => {
     // Expedition row (kind = expedition, bucket = combat)
     assert.match(
       htmlAll,
-      /id="msg-expedition-e1"[^>]*data-bucket="combat"[^>]*>[\s\S]*?<span class="message-category message-category-combat" data-testid="message-category">Combat<\/span>[\s\S]*?<span class="message-kind" data-testid="message-kind">Expedition<\/span>/,
+      /id="msg-expedition-e1"[^>]*data-bucket="combat"[^>]*data-message-sub="expeditions"/,
     );
 
     // Combat row (kind = combat, bucket = combat) — one badge when the labels match
@@ -503,9 +515,9 @@ describe("messages inbox", () => {
     assert.match(combatRow, /data-kind="combat"/);
     assert.match(
       combatRow,
-      /<span class="message-badges">\s*<span class="message-category message-category-combat" data-testid="message-category">Combat<\/span>\s*<\/span>/,
+      /data-message-sub="combat"/,
     );
-    assert.deepEqual(badgeLabels(combatRow), ["Combat"]);
+    assert.deepEqual(badgeLabels(combatRow), ["combat"]);
 
     // Spy row (kind = spy, bucket = spy) — one badge when the labels match
     const spyRow = inboxRow(htmlAll, "msg-spy-s1");
@@ -513,38 +525,38 @@ describe("messages inbox", () => {
     assert.match(spyRow, /data-kind="spy"/);
     assert.match(
       spyRow,
-      /<span class="message-badges">\s*<span class="message-category message-category-spy" data-testid="message-category">Spy<\/span>\s*<\/span>/,
+      /data-message-sub="spy"/,
     );
-    assert.deepEqual(badgeLabels(spyRow), ["Spy"]);
+    assert.deepEqual(badgeLabels(spyRow), ["spy"]);
 
     // Build row (kind = buildComplete, bucket = alerts)
     assert.match(
       htmlAll,
-      /id="msg-buildComplete-evt1"[^>]*data-bucket="alerts"[^>]*>[\s\S]*?<span class="message-category message-category-alerts" data-testid="message-category">Alerts<\/span>[\s\S]*?<span class="message-kind" data-testid="message-kind">Build<\/span>/,
+      /id="msg-buildComplete-evt1"[^>]*data-bucket="alerts"[^>]*data-message-sub="production"/,
     );
 
     // Fleet row (kind = fleetReturn, bucket = alerts)
     assert.match(
       htmlAll,
-      /id="msg-fleetReturn-evt2"[^>]*data-bucket="alerts"[^>]*>[\s\S]*?<span class="message-category message-category-alerts" data-testid="message-category">Alerts<\/span>[\s\S]*?<span class="message-kind" data-testid="message-kind">Fleet<\/span>/,
+      /id="msg-fleetReturn-evt2"[^>]*data-bucket="alerts"[^>]*data-message-sub="other"/,
     );
 
     // Raid alert row (kind = raidAlert, bucket = alerts)
     assert.match(
       htmlAll,
-      /id="msg-raidAlert-evt3"[^>]*data-bucket="alerts"[^>]*>[\s\S]*?<span class="message-category message-category-alerts" data-testid="message-category">Alerts<\/span>[\s\S]*?<span class="message-kind" data-testid="message-kind">Raid<\/span>/,
+      /id="msg-raidAlert-evt3"[^>]*data-bucket="alerts"[^>]*data-message-sub="alerts"/,
     );
 
     // Mini nearby row (kind = miniNearby, bucket = alerts)
     assert.match(
       htmlAll,
-      /id="msg-miniNearby-evt4"[^>]*data-bucket="alerts"[^>]*>[\s\S]*?<span class="message-category message-category-alerts" data-testid="message-category">Alerts<\/span>[\s\S]*?<span class="message-kind" data-testid="message-kind">Mini<\/span>/,
+      /id="msg-miniNearby-evt4"[^>]*data-bucket="alerts"[^>]*data-message-sub="events"/,
     );
 
     // Test filter views isolate the expected buckets
     const combatFilterHtml = messagesPageHtml(view, { filter: "combat" });
     assert.match(combatFilterHtml, /id="msg-combat-c1"/);
-    assert.match(combatFilterHtml, /id="msg-expedition-e1"/);
+    assert.doesNotMatch(combatFilterHtml, /id="msg-expedition-e1"/);
     assert.doesNotMatch(combatFilterHtml, /id="msg-spy-s1"/);
     assert.doesNotMatch(combatFilterHtml, /id="msg-buildComplete-evt1"/);
 
@@ -555,23 +567,22 @@ describe("messages inbox", () => {
     assert.doesNotMatch(spyFilterHtml, /id="msg-buildComplete-evt1"/);
 
     const alertsFilterHtml = messagesPageHtml(view, { filter: "alerts" });
-    assert.match(alertsFilterHtml, /id="msg-buildComplete-evt1"/);
-    assert.match(alertsFilterHtml, /id="msg-fleetReturn-evt2"/);
+    assert.match(messagesPageHtml(view, { sub: "production" }), /id="msg-buildComplete-evt1"/);
+    assert.match(messagesPageHtml(view, { sub: "other" }), /id="msg-fleetReturn-evt2"/);
     assert.match(alertsFilterHtml, /id="msg-raidAlert-evt3"/);
-    assert.match(alertsFilterHtml, /id="msg-miniNearby-evt4"/);
+    assert.match(messagesPageHtml(view, { sub: "events" }), /id="msg-miniNearby-evt4"/);
     assert.doesNotMatch(alertsFilterHtml, /id="msg-combat-c1"/);
     assert.doesNotMatch(alertsFilterHtml, /id="msg-spy-s1"/);
 
-    assert.deepEqual(badgeLabels(inboxRow(htmlAll, "msg-expedition-e1")), ["Combat", "Expedition"]);
-    assert.deepEqual(badgeLabels(inboxRow(htmlAll, "msg-buildComplete-evt1")), ["Alerts", "Build"]);
-    assert.deepEqual(badgeLabels(inboxRow(htmlAll, "msg-fleetReturn-evt2")), ["Alerts", "Fleet"]);
-    assert.deepEqual(badgeLabels(inboxRow(htmlAll, "msg-raidAlert-evt3")), ["Alerts", "Raid"]);
-    assert.deepEqual(badgeLabels(inboxRow(htmlAll, "msg-miniNearby-evt4")), ["Alerts", "Mini"]);
+    assert.deepEqual(badgeLabels(inboxRow(htmlAll, "msg-expedition-e1")), ["expeditions"]);
+    assert.deepEqual(badgeLabels(inboxRow(htmlAll, "msg-buildComplete-evt1")), ["production"]);
+    assert.deepEqual(badgeLabels(inboxRow(htmlAll, "msg-fleetReturn-evt2")), ["other"]);
+    assert.deepEqual(badgeLabels(inboxRow(htmlAll, "msg-raidAlert-evt3")), ["alerts"]);
+    assert.deepEqual(badgeLabels(inboxRow(htmlAll, "msg-miniNearby-evt4")), ["events"]);
   });
 
   it("renders debris and rebuilt defenses, and still renders legacy reports", () => {
-    const combat = messagesPageHtml(
-      baseView({
+    const debrisView = baseView({
         reports: [
           {
             id: "c2",
@@ -612,16 +623,17 @@ describe("messages inbox", () => {
             summary: "Pirate ambush",
           },
         ] as PlayerView["expeditionReports"],
-      }),
-    );
+      });
+    const combat =
+      messagesPageHtml(debrisView, { sub: "combat" }) +
+      messagesPageHtml(debrisView, { sub: "expeditions" });
     assert.match(combat, /1\.2k metal, 800 crystal/);
     assert.match(combat, /Defenses destroyed: 10× Light Laser Turret/);
     assert.match(combat, /Rebuilt: 7× Light Laser Turret/);
     assert.match(combat, /Permanently lost: 3× Light Laser Turret/);
-    assert.match(combat, /400 metal, 80 crystal at 1:4:16/);
+    assert.match(combat, /400 metal, 80 crystal at <a[^>]*>1:4:16<\/a>/);
 
-    const legacy = messagesPageHtml(
-      baseView({
+    const legacyView = baseView({
         reports: [
           {
             id: "old",
@@ -658,8 +670,10 @@ describe("messages inbox", () => {
             summary: "Empty void",
           },
         ] as PlayerView["expeditionReports"],
-      }),
-    );
+      });
+    const legacy =
+      messagesPageHtml(legacyView, { sub: "combat" }) +
+      messagesPageHtml(legacyView, { sub: "expeditions" });
     assert.match(legacy, /Old report/);
     assert.match(legacy, /Empty void/);
     assert.doesNotMatch(legacy, /Defenses destroyed/);
@@ -783,7 +797,11 @@ describe("messages inbox", () => {
       expeditionReports: [expeditionReport] as PlayerView["expeditionReports"],
     });
 
-    const pageHtml = messagesPageHtml(view);
+    const pageHtml = [
+      messagesPageHtml(view, { sub: "combat" }),
+      messagesPageHtml(view, { sub: "spy" }),
+      messagesPageHtml(view, { sub: "expeditions" }),
+    ].join("\n");
     assert.match(pageHtml, /data-testid="open-report-combat-c_test_1"/);
     assert.match(pageHtml, /data-testid="open-report-spy-s_test_1"/);
     assert.match(pageHtml, /data-testid="open-report-expedition-e_test_1"/);
@@ -796,7 +814,7 @@ describe("messages inbox", () => {
 
     // Open Combat Report
     openReportWindow("combat", "c_test_1");
-    const combatWinHtml = messagesPageHtml(view);
+    const combatWinHtml = messagesPageHtml(view, { sub: "combat" });
     assert.match(combatWinHtml, /data-testid="report-subwindow"/);
     assert.match(combatWinHtml, /data-testid="close-report-window"/);
     assert.match(combatWinHtml, /combat-report-win/);
@@ -821,7 +839,7 @@ describe("messages inbox", () => {
     assert.match(combatWinHtml, /Shields absorbed: attacker 40, defender 120/);
     assert.match(combatWinHtml, /Shields absorbed: attacker 0, defender 0/);
 
-    const inboxDetails = messagesPageHtml(view);
+    const inboxDetails = messagesPageHtml(view, { sub: "combat" });
     assert.match(inboxDetails, /data-testid="inbox-combat-details-c_test_1"/);
     assert.match(inboxDetails, /<th scope="row">Recon Drone<\/th><td>10<\/td><td>8<\/td><td>2<\/td>/);
     assert.match(inboxDetails, /<th scope="row">Strike Fighter<\/th><td>5<\/td><td>0<\/td><td>5<\/td>/);
@@ -940,11 +958,12 @@ describe("messages inbox", () => {
       player: { id: "p2", name: "Bravo", eventLog: [] } as PlayerView["player"],
       reports: [win] as PlayerView["reports"],
     });
+    setMessagesTab("inbox");
     openReportWindow("combat", "c_read_win");
-    const lossHtml = messagesPageHtml(lossView);
+    const lossHtml = messagesPageHtml(lossView, { sub: "combat" });
     assert.match(lossHtml, /combat-report-loss/);
     assert.match(lossHtml, /data-combat-result="loss"/);
-    assert.match(lossHtml, /data-testid="inbox-filter-combat"/);
+    assert.match(lossHtml, /data-testid="report-tab-combat"/);
     assert.match(lossHtml, /data-copy-battle-share="c_read_win"/);
     assert.match(lossHtml, /<th>Before<\/th><th>After<\/th><th>Lost<\/th>/);
     const attacker = lossHtml.match(/data-testid="combat-side-attacker"[\s\S]*?<\/section>/)?.[0] ?? "";
@@ -995,7 +1014,7 @@ describe("messages inbox", () => {
       reports: [draw] as PlayerView["reports"],
     });
     openReportWindow("combat", "c_read_draw");
-    const drawHtml = messagesPageHtml(drawView);
+    const drawHtml = messagesPageHtml(drawView, { sub: "combat" });
     assert.match(drawHtml, /combat-report-draw/);
     assert.match(drawHtml, /data-combat-result="draw"/);
     assert.match(drawHtml, /data-testid="combat-side-attacker"[^>]*data-viewer="self"/);
@@ -1020,6 +1039,7 @@ describe("messages inbox", () => {
     openReportWindow("combat", "c_read_def");
     const defenderWinHtml = messagesPageHtml(
       baseView({ reports: [defenderWin] as PlayerView["reports"] }),
+      { sub: "combat" },
     );
     assert.match(defenderWinHtml, /combat-report-loss/);
     assert.match(defenderWinHtml, /data-combat-result="loss"/);
@@ -1092,6 +1112,7 @@ describe("messages inbox", () => {
 
     const inbox = messagesPageHtml(
       baseView({ reports: [zero, mid, cap] as PlayerView["reports"] }),
+      { sub: "combat" },
     );
     assert.match(inbox, /Debris: 249\.9k metal, 8M deuterium · moon chance 0%/);
     assert.match(inbox, /Debris: 1M metal · moon chance 4%/);
@@ -1293,7 +1314,7 @@ describe("spy report compare", () => {
   it("renders a mail tab with escaped compose, reply, and delete", () => {
     setMessagesTab("inbox");
     const inbox = messagesPageHtml(baseView());
-    assert.match(inbox, /data-testid="messages-tab-mail"/);
+    assert.match(inbox, /data-testid="messages-tab-comms"/);
     assert.match(inbox, /data-testid="messages-inbox"|data-testid="messages-empty"/);
     assert.doesNotMatch(inbox, /data-testid="commander-mail-compose"/);
 
@@ -1311,6 +1332,7 @@ describe("spy report compare", () => {
     const mail = messagesPageHtml(baseView());
     const escapedName = "&" + "lt;Admin&" + "gt;";
     const escapedBody = "&" + "lt;script&" + "gt;alert(1)&" + "lt;/script&" + "gt;";
+    assert.match(mail, /data-testid="messages-tab-mail"/);
     assert.match(mail, /data-testid="commander-mail-compose"/);
     assert.match(mail, /data-testid="commander-mail-send"/);
     assert.ok(mail.includes(`data-mail-reply="${escapedName}"`));
@@ -1379,11 +1401,12 @@ describe("commander name suggestions", () => {
     });
     setMessagesTab("inbox");
     const inbox = messagesPageHtml(view);
-    assert.match(inbox, /data-testid="messages-tab-rivals"/);
+    assert.match(inbox, /data-testid="messages-tab-comms"/);
     assert.match(inbox, /data-testid="messages-summary"/);
     assert.doesNotMatch(inbox, /data-testid="rivals-ledger"/);
     setMessagesTab("rivals");
     const rivals = messagesPageHtml(view);
+    assert.match(rivals, /data-testid="messages-tab-rivals"/);
     assert.match(rivals, /data-messages-tab="rivals"/);
     assert.match(rivals, /data-testid="rivals-ledger"/);
     assert.match(rivals, /data-testid="rival-spy-p9"/);
@@ -1414,6 +1437,7 @@ describe("first expedition story", () => {
         },
       ] as PlayerView["expeditionReports"],
     });
+    setReportCategory("expeditions");
     const html = messagesPageHtml(view);
     assert.match(html, /data-testid="first-expedition-story"/);
     assert.match(html, /Derelict cache/);
@@ -1503,52 +1527,55 @@ describe("message report categories", () => {
 
   it("filters report categories and sorts columns without dropping the inbox", () => {
     setReportCategory("all");
-    setReportSort("age", "asc");
+    setReportSort("age", "desc");
     try {
-      const all = messagesPageHtml(indexedView(), { filter: "all" });
-      assert.match(all, /data-testid="report-tab-espionage"/);
-      assert.match(all, /data-testid="report-tab-combat"/);
-      assert.match(all, /data-testid="report-tab-expeditions"/);
-      assert.match(all, /data-testid="report-tab-transport"/);
-      assert.match(all, /data-testid="report-tab-all"/);
-      assert.match(all, /data-testid="report-tab-unread-transport">1</);
-      assert.match(all, /data-testid="report-tab-unread-all">1</);
-      assert.match(all, /data-testid="messages-report-table"/);
-      assert.match(all, /data-label="Commander \/ Target"/);
-      assert.match(all, /data-label="Age \/ Time"/);
-      assert.match(all, /data-label="Resources \/ Loot"/);
-      assert.match(all, /data-label="Coordinates"/);
-      assert.match(all, /data-label="Quick actions"/);
-      assert.match(all, /Alpha Target/);
-      assert.match(all, /Metal delivered/);
-      assert.match(all, /data-testid="inbox-filter-spy"/);
-      assert.match(all, /data-testid="messages-inbox"/);
-      assert.match(all, /data-testid="open-report-combat-c-late"/);
-      const order = ["report-row-spy-s-early", "report-row-transport-haul", "report-row-expedition-e-mid", "report-row-combat-c-late"];
-      let cursor = 0;
-      for (const id of order) {
-        const at = all.indexOf(`data-testid="${id}"`);
-        assert.ok(at > cursor, id);
-        cursor = at;
-      }
-      assert.match(all, /data-testid="report-table-attack-s-early"/);
-      assert.match(all, /data-testid="report-table-message-s-early"/);
-      assert.match(all, /data-testid="report-sort-age"[^>]*aria-sort="ascending"/);
+      const fleet = messagesPageHtml(indexedView());
+      assert.match(fleet, /data-testid="report-tab-espionage"/);
+      assert.match(fleet, /data-testid="report-tab-combat"/);
+      assert.match(fleet, /data-testid="report-tab-expeditions"/);
+      assert.match(fleet, /data-testid="report-tab-transport"/);
+      assert.match(fleet, /data-testid="report-tab-other"/);
+      assert.match(fleet, /data-testid="report-tab-unread-other">1</);
+      assert.match(fleet, /data-testid="message-section-unread-fleet">1</);
+      assert.match(fleet, /data-testid="messages-inbox"/);
+      assert.match(fleet, /Alpha Target/);
+      assert.doesNotMatch(fleet, /Metal delivered/);
+      assert.match(fleet, /data-inbox-filter="spy"/);
+      assert.match(fleet, /data-testid="message-spy-s-early"/);
+      assert.doesNotMatch(fleet, /data-testid="open-report-combat-c-late"/);
+      assert.match(fleet, /data-spy-attack/);
+      assert.match(fleet, /data-spy-message/);
+      assert.ok(fleet.indexOf("message-spy-s-early") > 0);
+
+      const other = messagesPageHtml(indexedView(), { sub: "other" });
+      assert.match(other, /Metal delivered/);
+      assert.match(other, /data-testid="message-fleetReturn-haul"/);
+      assert.doesNotMatch(other, /Alpha Target/);
+
+      const combat = messagesPageHtml(indexedView(), { sub: "combat" });
+      assert.match(combat, /data-testid="open-report-combat-c-late"/);
+      assert.doesNotMatch(combat, /data-testid="message-spy-s-early"/);
 
       setReportCategory("espionage");
-      const spies = messagesPageHtml(indexedView(), { filter: "all" });
-      assert.match(spies, /data-testid="report-row-spy-s-early"/);
-      assert.doesNotMatch(spies, /data-testid="report-row-combat-c-late"/);
-      assert.match(spies, /data-testid="message-combat-c-late"/);
+      const spies = messagesPageHtml(indexedView());
+      assert.match(spies, /data-testid="message-spy-s-early"/);
+      assert.doesNotMatch(spies, /data-testid="message-combat-c-late"/);
+      assert.doesNotMatch(spies, /data-testid="message-fleetReturn-haul"/);
 
-      setReportSort("target", "asc");
-      setReportCategory("all");
-      const byName = messagesPageHtml(indexedView(), { filter: "all" });
-      const alpha = byName.indexOf('data-testid="report-row-spy-s-early"');
-      const hauler = byName.indexOf('data-testid="report-row-transport-haul"');
-      const zed = byName.indexOf('data-testid="report-row-combat-c-late"');
-      assert.ok(alpha < hauler && hauler < zed);
-      assert.match(byName, /data-testid="report-sort-target"[^>]*aria-sort="ascending"/);
+      const newer = indexedView();
+      newer.spyReports = [
+        ...newer.spyReports,
+        {
+          ...newer.spyReports[0]!,
+          id: "s-late",
+          at: 900,
+          targetName: "Zulu Target",
+        },
+      ];
+      const ordered = messagesPageHtml(newer, { sub: "spy" });
+      const late = ordered.indexOf("message-spy-s-late");
+      const early = ordered.indexOf("message-spy-s-early");
+      assert.ok(late > 0 && early > late, "newest spy card is first");
     } finally {
       setReportCategory("all");
       setReportSort("age", "desc");
@@ -1586,5 +1613,288 @@ describe("spy report Message button", () => {
     const html = spyReportActionsHtml(report, view, false);
     assert.match(html, /data-testid="spy-message-spy-1"/);
     assert.match(html, />Message</);
+  });
+});
+
+describe("B7-192 message board", () => {
+  it("places every inbox kind in exactly one sub-tab", () => {
+    const kinds = [
+      "combat",
+      "spy",
+      "expedition",
+      "buildComplete",
+      "fleetReturn",
+      "raidAlert",
+      "miniNearby",
+      "warEnded",
+      "delivery",
+    ] as const;
+    const seen = new Map<string, string>();
+    for (const kind of kinds) {
+      const place = placementForKind(kind, kind === "fleetReturn" ? "Fleet returned" : "Note");
+      const key = `${place.section}/${place.sub}`;
+      assert.equal(seen.has(key), false, key);
+      seen.set(key, kind);
+    }
+    assert.deepEqual(placementForKind("fleetReturn", "Market refund"), {
+      section: "economy",
+      sub: "market",
+    });
+    assert.deepEqual(placementForKind("fleetReturn", "Fleet returned to Home"), {
+      section: "fleet",
+      sub: "other",
+    });
+    assert.equal(seen.size, kinds.length);
+  });
+
+  it("pages 101 messages at 100 per page above and below", () => {
+    setMessageSection("fleet");
+    setMessagePage(1);
+    const spyReports = Array.from({ length: 101 }, (_, index) => ({
+      id: `s${String(index).padStart(3, "0")}`,
+      at: 1_000 + index,
+      missionId: "m",
+      spyPlayerId: "p1",
+      targetPlayerId: "p2",
+      targetName: "Bravo",
+      targetCoords: { galaxy: 1, system: 1, slot: 1 },
+      detail: 1,
+      resources: null,
+      buildings: null,
+      ships: null,
+      defenses: null,
+      research: null,
+      summary: `Scan ${index}`,
+    }));
+    const view = baseView({ spyReports: spyReports as PlayerView["spyReports"] });
+    const first = messagesPageHtml(view, { sub: "spy" });
+    assert.match(first, /data-testid="message-pager-top"/);
+    assert.match(first, /data-testid="message-pager-bottom"/);
+    assert.match(first, /data-testid="message-page-label-top">1\/2</);
+    assert.match(first, />«</);
+    assert.match(first, />‹</);
+    assert.match(first, />›</);
+    assert.equal(first.match(/data-testid="message-spy-/g)?.length, 100);
+    assert.match(first, /message-spy-s100/);
+    assert.doesNotMatch(first, /message-spy-s000/);
+    setMessagePage(2);
+    const second = messagesPageHtml(view, { sub: "spy" });
+    assert.match(second, /data-testid="message-page-label-top">2\/2</);
+    assert.match(second, /message-spy-s000/);
+    assert.equal(second.match(/data-testid="message-spy-/g)?.length, 1);
+    setMessagePage(1);
+  });
+
+  it("stars and unstars a card into the Starred tab", () => {
+    resetMessageBoardForTests();
+    const view = baseView({
+      spyReports: [
+        {
+          id: "star-spy",
+          at: 5,
+          missionId: "m",
+          spyPlayerId: "p1",
+          targetPlayerId: "p2",
+          targetName: "Bravo",
+          targetCoords: { galaxy: 1, system: 2, slot: 3 },
+          detail: 1,
+          resources: { metal: 10, crystal: 0, deuterium: 0 },
+          buildings: null,
+          ships: null,
+          defenses: null,
+          research: null,
+          summary: "Scan",
+        },
+      ] as PlayerView["spyReports"],
+    });
+    assert.equal(toggleMessageStar("p1", "star-spy"), true);
+    setMessageSection("starred");
+    const starred = messagesPageHtml(view);
+    assert.match(starred, /data-testid="message-spy-star-spy"/);
+    assert.match(starred, /data-testid="message-star-star-spy"[^>]*aria-pressed="true"/);
+    assert.equal(toggleMessageStar("p1", "star-spy"), false);
+    const cleared = messagesPageHtml(view);
+    assert.match(cleared, /No messages here\./);
+    assert.doesNotMatch(cleared, /message-spy-star-spy/);
+    setMessageSection("fleet");
+    resetMessageBoardForTests();
+  });
+
+  it("deletes one card and delete-all spares starred messages", () => {
+    resetMessageBoardForTests();
+    setMessageSection("fleet");
+    const view = baseView({
+      spyReports: [
+        {
+          id: "keep",
+          at: 2,
+          missionId: "m",
+          spyPlayerId: "p1",
+          targetPlayerId: "p2",
+          targetName: "Bravo",
+          targetCoords: { galaxy: 1, system: 1, slot: 1 },
+          detail: 1,
+          resources: null,
+          buildings: null,
+          ships: null,
+          defenses: null,
+          research: null,
+          summary: "Keep",
+        },
+        {
+          id: "drop",
+          at: 1,
+          missionId: "m",
+          spyPlayerId: "p1",
+          targetPlayerId: "p2",
+          targetName: "Bravo",
+          targetCoords: { galaxy: 1, system: 1, slot: 2 },
+          detail: 1,
+          resources: null,
+          buildings: null,
+          ships: null,
+          defenses: null,
+          research: null,
+          summary: "Drop",
+        },
+      ] as PlayerView["spyReports"],
+    });
+    const html = messagesPageHtml(view, { sub: "spy" });
+    assert.match(html, /data-message-delete="spy:drop"/);
+    assert.match(html, /data-testid="delete-all-spy"/);
+    toggleMessageStar("p1", "keep");
+    setMessageSection("fleet");
+    const ids = openTabDeleteIds(view);
+    assert.deepEqual(ids, ["drop"]);
+    setMessageSection("starred");
+    assert.deepEqual(openTabDeleteIds(view), ["keep"]);
+    setMessageSection("fleet");
+    resetMessageBoardForTests();
+  });
+
+  it("shows a one-line combat summary and a Details button for the full report", () => {
+    const html = messagesPageHtml(
+      baseView({
+        reports: [
+          {
+            id: "c-line",
+            at: 9,
+            missionId: "m",
+            attackerPlayerId: "p2",
+            defenderPlayerId: "p1",
+            attackerName: "Bravo",
+            defenderName: "Alpha",
+            targetCoords: { galaxy: 1, system: 4, slot: 8 },
+            attackerBefore: { scout: 4 },
+            attackerAfter: { scout: 1 },
+            defenderBefore: { interceptor: 2 },
+            defenderAfter: { interceptor: 2 },
+            defensesBefore: {},
+            defensesAfter: {},
+            defensesRebuilt: { laserBattery: 2 },
+            loot: { metal: 500, crystal: 0, deuterium: 0 },
+            debrisCreated: { metal: 1200, crystal: 0, deuterium: 0 },
+            outcome: "attacker_win",
+            rounds: 1,
+            summary: "Won",
+          },
+        ] as PlayerView["reports"],
+      }),
+      { sub: "combat" },
+    );
+    assert.match(html, /data-testid="combat-loss-attacker"/);
+    assert.match(html, /class="loss-attacker"/);
+    assert.match(html, /class="loss-defender"/);
+    assert.match(html, /data-testid="combat-card-loot"/);
+    assert.match(html, /data-testid="combat-card-debris"/);
+    assert.match(html, /data-testid="combat-card-repaired"/);
+    assert.match(html, /data-testid="open-report-combat-c-line"/);
+    assert.match(html, />Details</);
+    assert.match(html, /Bravo won at <a[^>]*>1:4:8<\/a>/);
+  });
+
+  it("loads an old-format save and puts every kind in its sub-tab", () => {
+    const universe = createUniverse("Old messages", 8);
+    const joined = joinUniverse(universe, "Alpha", 180_000_000);
+    const player = universe.players[joined.player.id]!;
+    player.eventLog = [
+      { id: "b1", kind: "buildComplete", createdAt: 1, readAt: null, title: "Ore Mine ready", body: "Level 2" },
+      { id: "f1", kind: "fleetReturn", createdAt: 2, readAt: null, title: "Fleet returned to Home", body: "2× Recon Drone" },
+      { id: "m1", kind: "fleetReturn", createdAt: 3, readAt: null, title: "Market refund", body: "1,000 metal could not fit" },
+      { id: "r1", kind: "raidAlert", createdAt: 4, readAt: null, title: "Hostile fleet", body: "Incoming" },
+      { id: "n1", kind: "miniNearby", createdAt: 5, readAt: null, title: "Mini spotted", body: "A mini planet" },
+      { id: "w1", kind: "warEnded", createdAt: 6, readAt: null, title: "War ended", body: "The war is over" },
+      { id: "d1", kind: "delivery", createdAt: 7, readAt: null, title: "Delivery arrived at Forge [1:60:7]", body: "12k metal, 4k crystal" },
+    ];
+    const now = 180_000_100;
+    universe.reports.oldCombat = {
+      id: "oldCombat",
+      at: now - 3_000,
+      missionId: "m",
+      attackerPlayerId: player.id,
+      defenderPlayerId: "other",
+      attackerName: "Alpha",
+      defenderName: "Bravo",
+      targetCoords: { galaxy: 1, system: 2, slot: 3 },
+      attackerBefore: {},
+      attackerAfter: {},
+      defenderBefore: {},
+      defenderAfter: {},
+      defensesBefore: {},
+      defensesAfter: {},
+      loot: { metal: 0, crystal: 0, deuterium: 0 },
+      debrisCreated: { metal: 0, crystal: 0, deuterium: 0 },
+      outcome: "draw",
+      rounds: 1,
+      summary: "Old combat",
+    };
+    universe.spyReports.oldSpy = {
+      id: "oldSpy",
+      at: now - 2_000,
+      missionId: "m",
+      spyPlayerId: player.id,
+      targetPlayerId: "other",
+      targetName: "Bravo",
+      targetCoords: { galaxy: 1, system: 22, slot: 9 },
+      detail: 1,
+      resources: { metal: 40_000, crystal: 12_000, deuterium: 3_000 },
+      buildings: null,
+      ships: null,
+      defenses: null,
+      research: null,
+      summary: "Old spy",
+    };
+    universe.expeditionReports.oldExp = {
+      id: "oldExp",
+      at: now - 1_000,
+      missionId: "m",
+      playerId: player.id,
+      targetCoords: { galaxy: 1, system: 9, slot: 16 },
+      kind: "nothing",
+      cargoGained: { metal: 0, crystal: 0, deuterium: 0 },
+      shipsDelta: {},
+      summary: "Old expedition",
+    };
+    const view = playerView(universe, player.id, now);
+    assert.equal(Object.prototype.hasOwnProperty.call(view.player, "starredMessageIds"), false);
+    const expectIn = (
+      sub: "spy" | "combat" | "expeditions" | "transport" | "other" | "market" | "production" | "alerts" | "events" | "alliance",
+      id: string,
+    ) => {
+      const html = messagesPageHtml(view, { sub });
+      assert.match(html, new RegExp(id), sub);
+    };
+    expectIn("spy", "message-spy-oldSpy");
+    expectIn("combat", "message-combat-oldCombat");
+    expectIn("expeditions", "message-expedition-oldExp");
+    expectIn("transport", "message-delivery-d1");
+    expectIn("other", "message-fleetReturn-f1");
+    expectIn("market", "message-fleetReturn-m1");
+    expectIn("production", "message-buildComplete-b1");
+    expectIn("alerts", "message-raidAlert-r1");
+    expectIn("events", "message-miniNearby-n1");
+    expectIn("alliance", "message-warEnded-w1");
+    assert.match(messagesPageHtml(view, { sub: "spy" }), /Your probes scanned Bravo at <a[^>]*>1:22:9<\/a> and found 40k metal, 12k crystal, 3k deuterium/);
+    assert.match(messagesPageHtml(view, { sub: "transport" }), /Your fleet reached its colony and unloaded/);
   });
 });

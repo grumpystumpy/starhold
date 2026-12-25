@@ -818,6 +818,133 @@ a.message-title:hover {
   padding-left: 0.45rem;
 }
 
+.message-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.message-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  background: color-mix(in srgb, var(--bg1, #141b24) 92%, transparent);
+  overflow-wrap: anywhere;
+}
+
+.message-card.is-read {
+  opacity: 0.68;
+}
+
+.message-card.message-unread {
+  opacity: 1;
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg1, #141b24));
+}
+
+.message-card-head {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto auto;
+  gap: 0.35rem 0.45rem;
+  align-items: center;
+  min-width: 0;
+}
+
+.message-card-title,
+.message-body,
+.message-figures {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.message-kind-icon {
+  display: block;
+  width: 28px;
+  height: 28px;
+}
+
+.message-when {
+  white-space: nowrap;
+}
+
+.message-delete {
+  color: #f07178;
+  background: transparent;
+  border-color: color-mix(in srgb, #f07178 45%, var(--line));
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+.message-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.loss-attacker {
+  color: #f07178;
+}
+
+.loss-defender {
+  color: #3dd68c;
+}
+
+.message-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.message-star {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.2rem;
+  background: transparent;
+  color: var(--text);
+  border-color: var(--line);
+}
+
+.message-star.is-on {
+  border-color: var(--accent);
+}
+
+.message-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.35rem 0;
+}
+
+.message-pager button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.inbox-combat-details {
+  margin-top: 0.2rem;
+}
+
+.inbox-combat-details summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+
 .message-read {
   align-self: flex-start;
   margin-top: 0.25rem;

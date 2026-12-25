@@ -564,6 +564,7 @@ export {
   unreadEventCount,
 } from "./world-event-log.js";
 export {
+  deletePlayerMessageIds,
   deletePlayerMessages,
   isMessageCategory,
   type MessageCategory,

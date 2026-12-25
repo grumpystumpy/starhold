@@ -89,6 +89,69 @@ export function deletePlayerMessages(
 }
 
 /**
+ * Remove specific inbox rows. Combat reports shared with another commander
+ * are hidden until that commander deletes them too. Missing ids are skipped.
+ * An empty list removes nothing.
+ */
+export function deletePlayerMessageIds(
+  universe: UniverseState,
+  playerId: string,
+  ids: readonly string[],
+): { ok: true; removed: number } | { ok: false; error: string } {
+  const player = universe.players[playerId];
+  if (!player) return { ok: false, error: "Unknown player." };
+  const want = new Set(ids.filter((id) => typeof id === "string" && id.length > 0));
+  if (want.size === 0) return { ok: true, removed: 0 };
+
+  let removed = 0;
+  const log = ensureEventLog(player);
+  const kept = log.filter((entry) => !want.has(entry.id));
+  removed += log.length - kept.length;
+  player.eventLog = kept;
+
+  for (const [id, report] of Object.entries(universe.spyReports ?? {})) {
+    if (!want.has(id) || report.spyPlayerId !== playerId) continue;
+    delete universe.spyReports[id];
+    removed += 1;
+  }
+
+  if (!universe.expeditionReports) universe.expeditionReports = {};
+  for (const [id, report] of Object.entries(universe.expeditionReports)) {
+    if (!want.has(id) || report.playerId !== playerId) continue;
+    delete universe.expeditionReports[id];
+    removed += 1;
+  }
+
+  if (!Array.isArray(player.hiddenReportIds)) player.hiddenReportIds = [];
+  const hidden = new Set(player.hiddenReportIds);
+  for (const [id, report] of Object.entries(universe.reports ?? {})) {
+    if (!want.has(id)) continue;
+    const involved =
+      report.attackerPlayerId === playerId || report.defenderPlayerId === playerId;
+    if (!involved || hidden.has(id)) continue;
+    const otherId =
+      report.attackerPlayerId === playerId
+        ? report.defenderPlayerId
+        : report.attackerPlayerId;
+    const other = otherId ? universe.players[otherId] : undefined;
+    const otherHidden = other?.hiddenReportIds?.includes(id) ?? false;
+    if (!other || otherHidden || otherId === playerId) {
+      delete universe.reports[id];
+      if (other?.hiddenReportIds) {
+        other.hiddenReportIds = other.hiddenReportIds.filter((row) => row !== id);
+      }
+    } else if (!hidden.has(id)) {
+      hidden.add(id);
+      player.hiddenReportIds.push(id);
+    }
+    removed += 1;
+  }
+
+  universe.players[playerId] = player;
+  return { ok: true, removed };
+}
+
+/**
  * Unread alert rows the inbox would show. Combat, spy, and expedition
  * reports are not unread. A raid alert hidden by its combat report is skipped.
  */

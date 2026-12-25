@@ -287,6 +287,22 @@ export function patchMessagesBadge(root: HTMLElement, view: PlayerView): void {
   );
   if (phone) paintUnreadBadge(phone, unread, "phone-nav-messages-badge");
 
+  const envelope = root.querySelector<HTMLElement>('[data-testid="message-envelope"]');
+  if (envelope) {
+    envelope.setAttribute(
+      "aria-label",
+      unread > 0 ? `Messages, ${fmt(unread)} unread` : "Messages",
+    );
+  }
+  const envelopeCount = root.querySelector<HTMLElement>(
+    '[data-testid="message-envelope-count"]',
+  );
+  if (envelopeCount) {
+    envelopeCount.textContent = fmt(unread);
+    if (unread > 0) envelopeCount.removeAttribute("hidden");
+    else envelopeCount.setAttribute("hidden", "");
+  }
+
   const option = root.querySelector<HTMLOptionElement>(
     '[data-testid="nav-dropdown"] option[value="messages"]',
   );
