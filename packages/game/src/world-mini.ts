@@ -8,6 +8,7 @@ import {
   MINI_DESTROY_RESOURCE_MULT,
   MINI_DRIFT_INTERVAL_MS,
   MINI_DRIFT_SYSTEM_STEP,
+  MINI_FOUND_HOLD_MS,
   MINI_FIELDS_MAX,
   MINI_FIELDS_MIN,
   MINI_FORTRESS_RELOCATE_ACCURACY,
@@ -335,6 +336,48 @@ export function playerKnowsMini(
   return Boolean(player?.discoveredMiniIds?.includes(planetId));
 }
 
+function isWarCapitalMini(universe: UniverseState, planetId: string): boolean {
+  return Object.values(universe.alliances ?? {}).some(
+    (alliance) => alliance.warCapital?.planetId === planetId,
+  );
+}
+
+/**
+ * A player found this mini: hold it in place for MINI_FOUND_HOLD_MS of real time.
+ * An active hold is never extended by a later find. War capitals keep their own rule.
+ */
+export function noteMiniFound(
+  universe: UniverseState,
+  planet: PlanetState,
+  now: number,
+): void {
+  if (!isMiniPlanet(planet)) return;
+  if (isWarCapitalMini(universe, planet.id)) return;
+  if (planet.driftHoldUntil != null && now < planet.driftHoldUntil) return;
+  planet.driftHoldUntil = now + MINI_FOUND_HOLD_MS;
+}
+
+/**
+ * Drift clock for a mini: null while a discovery hold is active, otherwise the
+ * last drift time. A hold whose end step is still pending anchors the clock one
+ * normal interval before the hold end, so exactly one step is due at the hold
+ * end and the normal interval continues from there.
+ */
+export function miniDriftClock(
+  universe: UniverseState,
+  planet: PlanetState,
+  now: number,
+): number | null {
+  const last = planet.lastDriftAt ?? planet.lastTickAt ?? now;
+  const hold = planet.driftHoldUntil;
+  if (hold == null || isWarCapitalMini(universe, planet.id)) return last;
+  if (now < hold) return null;
+  // Pending hold-end step: anchor one interval before the hold end so the
+  // mini is due exactly at the hold end and takes one step there.
+  if (last < hold) return hold - MINI_DRIFT_INTERVAL_MS;
+  return last;
+}
+
 /** Reveal a mini to the finder (coords only). Nearby empires get an alert. */
 export function discoverMiniPlanet(
   universe: UniverseState,
@@ -354,6 +397,7 @@ export function discoverMiniPlanet(
     player.discoveredMiniIds.push(planetId);
     recordMiniPlanetSighting(universe, planet.coords, playerId, now, planet.id);
   }
+  noteMiniFound(universe, planet, now);
   universe.planets[planetId] = planet;
   universe.players[playerId] = player;
   return planet;
@@ -554,6 +598,7 @@ export function captureMiniPlanet(
   if (!planet.discoveredBy.includes(attackerPlayerId)) {
     planet.discoveredBy.push(attackerPlayerId);
   }
+  noteMiniFound(universe, planet, now);
   if (planet.colonizedAt == null) planet.colonizedAt = Date.now();
   planet.buildQueue = [];
   planet.shipQueue = [];
@@ -859,8 +904,15 @@ export function tickMiniDrift(universe: UniverseState, now: number): void {
     const interval = capital
       ? WAR_CAPITAL_DRIFT_INTERVAL_MS
       : MINI_DRIFT_INTERVAL_MS;
-    const last = planet.lastDriftAt ?? planet.lastTickAt ?? now;
-    if (now - last < interval) continue;
+    const clock = miniDriftClock(universe, planet, now);
+    if (clock == null) continue;
+    const last = clock;
+    if (now - last < interval) {
+      if (last !== (planet.lastDriftAt ?? planet.lastTickAt ?? now)) {
+        planet.lastDriftAt = last;
+      }
+      continue;
+    }
 
     const steps = Math.floor((now - last) / interval);
     let system = planet.coords.system;
@@ -1040,6 +1092,7 @@ export function relocateMovingFortress(
           nextCoords.slot,
         );
         planet.lastDriftAt = now;
+        delete planet.driftHoldUntil;
         universe.planets[planet.id] = planet;
         return { ok: true, planet, landed: nextCoords, cost };
       }
@@ -1064,6 +1117,7 @@ export function relocateMovingFortress(
     nextCoords.slot,
   );
   planet.lastDriftAt = now;
+  delete planet.driftHoldUntil;
   universe.planets[planet.id] = planet;
   return { ok: true, planet, landed: nextCoords, cost };
 }

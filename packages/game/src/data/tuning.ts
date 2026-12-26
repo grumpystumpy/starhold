@@ -1278,6 +1278,8 @@ export const MINI_GALAXY_VISIBLE_AFTER_MS = 8 * 60 * 60 * 1000;
 export const MINI_DRIFT_INTERVAL_MS = 6 * 60 * 60 * 1000;
 /** Max |Δsystem| per drift step (same galaxy). */
 export const MINI_DRIFT_SYSTEM_STEP = 2;
+/** Real wall-clock time a mini stays in its system after a player finds it. */
+export const MINI_FOUND_HOLD_MS = 12 * 60 * 60 * 1000;
 
 /** Super-rare spawn: ~1 Ironwater per N systems. */
 export const MINI_IRONWATER_SYSTEMS_PER = 2000;

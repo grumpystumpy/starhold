@@ -53,6 +53,8 @@ import { resolveEspionage } from "./world-espionage.js";
 import { resolveExpeditionArrival } from "./world-expedition.js";
 import {
   captureMiniPlanet,
+  miniDriftClock,
+  noteMiniFound,
   defenseStockValue,
   isMiniPlanet,
   isUnclaimedMini,
@@ -303,6 +305,7 @@ export function resolveFleetArrival(
         if (!occupied.discoveredBy.includes(owner.id)) {
           occupied.discoveredBy.push(owner.id);
         }
+        noteMiniFound(universe, occupied, now);
         if (!owner.discoveredMiniIds) owner.discoveredMiniIds = [];
         if (!owner.discoveredMiniIds.includes(occupied.id)) {
           owner.discoveredMiniIds.push(occupied.id);
@@ -563,9 +566,14 @@ function swarmProduceDue(fleet: FleetMission, now: number): boolean {
   return elapsedSec >= unitSec;
 }
 
-function miniDriftDue(planet: PlanetState, now: number): boolean {
+function miniDriftDue(
+  universe: UniverseState,
+  planet: PlanetState,
+  now: number,
+): boolean {
   if (!isMiniPlanet(planet)) return false;
-  const last = planet.lastDriftAt ?? planet.lastTickAt ?? now;
+  const last = miniDriftClock(universe, planet, now);
+  if (last == null) return false;
   return now - last >= MINI_DRIFT_INTERVAL_MS;
 }
 
@@ -640,7 +648,7 @@ export function playerStateTickDue(
   }
   for (const id of universe.miniPlanetIds ?? []) {
     const planet = universe.planets[id];
-    if (planet && miniDriftDue(planet, now)) return true;
+    if (planet && miniDriftDue(universe, planet, now)) return true;
   }
 
   if (queueFrontDue(player.researchQueue, now)) return true;
