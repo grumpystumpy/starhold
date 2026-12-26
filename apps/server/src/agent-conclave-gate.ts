@@ -14,3 +14,12 @@ export function ownsConclaveConnector(universe: UniverseState, playerId: string)
   }
   return false;
 }
+
+export function connectorOpenForPlayer(playerId: string): boolean {
+  const raw = process.env.STARHOLD_CONNECTOR_OPEN_PLAYERS;
+  if (!raw || !playerId) return false;
+  return raw
+    .split(",")
+    .map((entry) => entry.trim())
+    .some((entry) => entry.length > 0 && entry === playerId);
+}

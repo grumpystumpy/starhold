@@ -807,5 +807,74 @@ describe("AI Conclave connector gate", () => {
     assert.equal(again.status, 403);
     assert.equal(memoryAgentKeyHashesForTests().length, 1);
   });
-});
+  async function withOpenPlayers<T>(value: string | undefined, run: () => Promise<T>): Promise<T> {
+    const saved = process.env.STARHOLD_CONNECTOR_OPEN_PLAYERS;
+    if (value === undefined) delete process.env.STARHOLD_CONNECTOR_OPEN_PLAYERS;
+    else process.env.STARHOLD_CONNECTOR_OPEN_PLAYERS = value;
+    try {
+      return await run();
+    } finally {
+      if (saved === undefined) delete process.env.STARHOLD_CONNECTOR_OPEN_PLAYERS;
+      else process.env.STARHOLD_CONNECTOR_OPEN_PLAYERS = saved;
+    }
+  }
 
+  it("keeps a player below AI Conclave 15 locked when the open-players switch is unset", async () => {
+    const { app, cookie, playerId } = await joinLocked("switch-unset@example.com", "SwitchUnset");
+    await setConclave(playerId, 0);
+    await withOpenPlayers(undefined, async () => {
+      const created = await postKey(app, cookie);
+      assert.equal(created.status, 403);
+      const body = (await created.json()) as { error: string };
+      assert.equal(body.error, "Agent keys are not available.");
+      const listed = await app.request("/api/account/agent-keys", { headers: { Cookie: cookie } });
+      const list = (await listed.json()) as { available: boolean };
+      assert.equal(list.available, false);
+    });
+  });
+
+  it("lets a listed player below AI Conclave 15 create a key", async () => {
+    const { app, cookie, playerId } = await joinLocked("switch-listed@example.com", "SwitchListed");
+    await setConclave(playerId, 0);
+    await withOpenPlayers(playerId, async () => {
+      const listed = await app.request("/api/account/agent-keys", { headers: { Cookie: cookie } });
+      const list = (await listed.json()) as { available: boolean };
+      assert.equal(list.available, true);
+      const created = await postKey(app, cookie);
+      assert.equal(created.status, 200);
+    });
+  });
+
+  it("keeps an unlisted player locked with the same refusal when other players are listed", async () => {
+    const { app, cookie, playerId } = await joinLocked("switch-unlisted@example.com", "SwitchUnlisted");
+    await setConclave(playerId, 0);
+    await withOpenPlayers("someone-else," + playerId + "-suffix,prefix-" + playerId, async () => {
+      const created = await postKey(app, cookie);
+      assert.equal(created.status, 403);
+      const body = (await created.json()) as { error: string };
+      assert.equal(body.error, "Agent keys are not available.");
+      assert.doesNotMatch(body.error, /conclave|unlock|level|switch|open/i);
+      const listed = await app.request("/api/account/agent-keys", { headers: { Cookie: cookie } });
+      const list = (await listed.json()) as { keys: unknown[]; available: boolean };
+      assert.equal(list.available, false);
+      assert.equal(list.keys.length, 0);
+    });
+  });
+
+  it("ignores whitespace and empty entries in the open-players switch", async () => {
+    const { app, cookie, playerId } = await joinLocked("switch-space@example.com", "SwitchSpace");
+    await setConclave(playerId, 0);
+    await withOpenPlayers(" other ,  " + playerId + " , , ", async () => {
+      const created = await postKey(app, cookie);
+      assert.equal(created.status, 200);
+    });
+    await withOpenPlayers("  , ,", async () => {
+      const listed = await app.request("/api/account/agent-keys", { headers: { Cookie: cookie } });
+      const list = (await listed.json()) as { available: boolean };
+      assert.equal(list.available, false);
+      const again = await postKey(app, cookie);
+      assert.equal(again.status, 403);
+    });
+  });
+
+});

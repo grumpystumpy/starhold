@@ -2,6 +2,7 @@ import type { Context, Hono } from "hono";
 import { getAccountById, getSession } from "./accounts.js";
 import {
   AGENT_KEY_UNAVAILABLE,
+  connectorOpenForPlayer,
   ownsConclaveConnector,
 } from "./agent-conclave-gate.js";
 import {
@@ -25,6 +26,7 @@ async function sessionAccount(c: Context) {
 
 async function connectorAvailable(playerId: string | null): Promise<boolean> {
   if (!playerId) return false;
+  if (connectorOpenForPlayer(playerId)) return true;
   return withUniverseRead((universe) => ownsConclaveConnector(universe, playerId));
 }
 
