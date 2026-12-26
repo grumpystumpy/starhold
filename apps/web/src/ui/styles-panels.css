@@ -4778,3 +4778,14 @@ code {
 [data-testid="alliances-panel"] .alliance-tab {
   white-space: normal;
 }
+
+/* B7-206: the Recruiting checkbox kept a wide minimum and squeezed its label on phones. */
+.alliance-recruiting-form input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 1.25rem;
+  min-width: 0;
+  height: 1.25rem;
+}
+.alliance-form label.alliance-recruiting-check {
+  white-space: nowrap;
+}
