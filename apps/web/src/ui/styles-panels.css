@@ -1173,11 +1173,11 @@ a.message-title:hover {
 
 .alliance-tabs {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 0;
   margin: 0.45rem 0 0.75rem;
   max-width: 100%;
-  overflow-x: auto;
+  overflow-x: visible;
   background: color-mix(in srgb, var(--bg1) 96%, black);
   border-bottom: 1px solid var(--line);
 }
@@ -4752,4 +4752,29 @@ code {
 .logistics-preview {
   overflow-x: auto;
   max-width: 100%;
+}
+
+
+/* B7-206: alliance content stays inside the page at phone and desktop widths. */
+[data-testid="alliances-panel"],
+[data-testid="alliances-panel"] * {
+  min-width: 0;
+}
+[data-testid="alliances-panel"] {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+[data-testid="alliances-panel"] table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+[data-testid="alliances-panel"] input,
+[data-testid="alliances-panel"] select,
+[data-testid="alliances-panel"] textarea {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+[data-testid="alliances-panel"] .alliance-tab {
+  white-space: normal;
 }

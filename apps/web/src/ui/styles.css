@@ -926,3 +926,34 @@ button.commander-name {
   font-size: 0.86rem;
   font-variant-numeric: tabular-nums;
 }
+
+
+/* B7-207: the page-enter animation leaves a transform on #page-main, which traps
+   the fixed report window inside the column and pushes it off the top. */
+#page-main:has(.report-subwindow-backdrop) {
+  animation: none;
+  transform: none;
+}
+.report-subwindow-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel-bg, #181c24);
+}
+.report-subwindow-close {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 1.5rem;
+  border: 1px solid var(--border-color, #2a3242);
+  border-radius: 6px;
+}
+.report-subwindow,
+.report-subwindow * {
+  min-width: 0;
+  max-width: 100%;
+}
+.report-subwindow table {
+  display: block;
+  overflow-x: auto;
+}

@@ -239,6 +239,7 @@ import { isHighscoreTab, setHighscoreTab } from "./ui/render-pages";
 import { applyPendingNavAnchor, setPendingNavAnchor } from "./ui/nav-anchor";
 import {
   closeReportWindow,
+  currentOpenReport,
   currentMessageSub,
   isInboxFilter,
   isReportCategory,
@@ -403,6 +404,12 @@ function trapGalaxySheetTab(ev: KeyboardEvent): boolean {
 
 export function onShellKeydown(ev: { key: string; preventDefault(): void }): void {
   if (ev.key !== "Escape") return;
+  if (currentOpenReport()) {
+    ev.preventDefault();
+    closeReportWindow();
+    schedulePaint();
+    return;
+  }
   if (commanderDossierOpenId()) {
     ev.preventDefault();
     closeCommanderDossier();
@@ -1822,6 +1829,7 @@ export function bindClickHandlers(): void {
         if (id && (dir === "up" || dir === "down") && session.view) {
           moveOwnedColony(session.view.ownedPlanets, id, dir);
           applyColonyListToDom(root, session.view);
+          schedulePaint();
         }
         return;
       }

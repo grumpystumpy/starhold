@@ -265,9 +265,10 @@ describe("Round 3 content + engine (11–19)", () => {
       false,
     );
 
-    universe.players[player.id].starshards = 500;
+    universe.players[player.id].starshards = 500_000;
     const cost = classChangeCost(0);
-    assert.equal(cost, 200);
+    assert.equal(cost, 200_000);
+    assert.equal(classChangeCost(1), 300_000);
     const changed = changePlayerClass(
       universe,
       player.id,
@@ -276,7 +277,7 @@ describe("Round 3 content + engine (11–19)", () => {
     );
     assert.equal(changed.ok, true);
     assert.equal(universe.players[player.id].playerClass?.classId, "fleeter");
-    assert.equal(universe.players[player.id].starshards, 500 - cost);
+    assert.equal(universe.players[player.id].starshards, 500_000 - cost);
     assert.equal(universe.players[player.id].playerClass?.changeCount, 1);
 
     universe.players[player.id].starshards = 1000;

@@ -342,7 +342,7 @@ describe("player class explorer and expansionist", () => {
     assert.equal(universe.planets[colony.id]!.fieldsCap, 10);
     assert.equal(universe.planets[colony.id]!.buildings.metalMine, 30);
 
-    player.starshards = 500;
+    player.starshards = 500_000;
     assert.equal(
       changePlayerClass(universe, player.id, "miner", now + 5).ok,
       true,
