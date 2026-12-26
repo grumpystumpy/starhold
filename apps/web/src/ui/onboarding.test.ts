@@ -111,7 +111,7 @@ describe("onboarding ui", () => {
     assert.doesNotMatch(shown, /data-testid="recommended-next"/);
     assert.doesNotMatch(shown, /data-testid="next-goal"/);
     assert.doesNotMatch(shown, /Shadow Optics/);
-    assert.match(shown, /data-testid="overview-daily-missions-ready"/);
+    assert.doesNotMatch(shown, /data-testid="overview-daily-missions-ready"/);
     assert.doesNotMatch(shown, /Metal ×1\.20/);
     assert.match(shown, /data-testid="position-mult"/);
     assert.match(shown, /data-testid="position-mult-tip"/);
@@ -124,8 +124,8 @@ describe("onboarding ui", () => {
       null,
     );
     assert.doesNotMatch(hidden, /data-testid="onboarding-panel"/);
-    assert.match(hidden, /data-testid="recommended-next"/);
-    assert.match(hidden, /raise the Research Lab, then start Power Discipline/);
+    assert.doesNotMatch(hidden, /data-testid="recommended-next"/);
+    assert.doesNotMatch(hidden, /raise the Research Lab, then start Power Discipline/);
 
     const done = pageHtml(
       "overview",
@@ -138,7 +138,7 @@ describe("onboarding ui", () => {
     const legacy = pageHtml("overview", overviewView(undefined), false, null);
     assert.doesNotMatch(legacy, /data-testid="onboarding-panel"/);
     assert.match(legacy, /data-testid="overview-panel"/);
-    assert.match(legacy, /data-testid="recommended-next"/);
+    assert.doesNotMatch(legacy, /data-testid="recommended-next"/);
   });
 
   it("restores a dismissed briefing from the goals page", () => {
@@ -215,8 +215,8 @@ describe("onboarding ui", () => {
       false,
       null,
     );
-    assert.match(overviewHidden, /data-testid="next-goal"/);
-    assert.match(overviewHidden, /data-next-goal-id="research:energyTech"/);
+    assert.doesNotMatch(overviewHidden, /data-testid="next-goal"/);
+    assert.doesNotMatch(overviewHidden, /data-next-goal-id="research:energyTech"/);
     assert.doesNotMatch(overviewHidden, /data-testid="recommended-next"/);
 
     const different = overviewView(briefing({ suggestion, dismissed: true }));
@@ -224,9 +224,9 @@ describe("onboarding ui", () => {
     different.planet.buildings.shipyard = 1;
     different.planet.ships.scout = 1;
     const both = pageHtml("overview", different, false, null);
-    assert.match(both, /data-testid="next-goal"/);
-    assert.match(both, /data-testid="recommended-next"/);
-    assert.match(both, /browse Galaxy/);
+    assert.doesNotMatch(both, /data-testid="next-goal"/);
+    assert.doesNotMatch(both, /data-testid="recommended-next"/);
+    assert.doesNotMatch(both, /browse Galaxy/);
 
     const finished = pageHtml(
       "goals",
@@ -246,7 +246,7 @@ describe("onboarding ui", () => {
       false,
       null,
     );
-    assert.match(finishedOverview, /data-testid="next-goal"/);
+    assert.doesNotMatch(finishedOverview, /data-testid="next-goal"/);
     assert.doesNotMatch(finishedOverview, /data-testid="recommended-next"/);
 
     const bringBack = pageHtml(

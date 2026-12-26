@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Colony search must hide non-matching rows, not only set the hidden attribute.
+ * B7-180: the colony search, sort, and arrange controls are removed from the top of the page,
+ * and every colony row stays listed.
  * Requires the production server on :3001 with STARHOLD_E2E=1.
  */
 import { createRequire } from "node:module";
@@ -66,21 +67,26 @@ async function runViewport(browser, playerId, homeId, width, height) {
   await dismissWhatsNew(page);
   await page.waitForSelector('[data-testid="game-shell"]');
 
-  if (width >= 640) {
-    await page.waitForSelector('[data-testid="colony-search-rail"]');
-    await page.fill('[data-testid="colony-search-rail"]', "zzz");
-    await page.waitForTimeout(100);
-    const rail = await assertHiddenRows(page, '[data-testid="planet-switch"] .planet-list', `${width} rail`);
-    console.log(JSON.stringify({ width, rail }));
-  } else {
-    await page.waitForSelector('[data-testid="colony-search-phone"]');
-    await page.locator('[data-testid="colony-phone-arrange"] summary').click();
-    await page.fill('[data-testid="colony-search-phone"]', "zzz");
-    await page.waitForTimeout(100);
-    const phone = await assertHiddenRows(page, '[data-testid="colony-phone-list"]', `${width} phone`);
-    const rail = await assertHiddenRows(page, '[data-testid="planet-switch"] .planet-list', `${width} rail`);
-    console.log(JSON.stringify({ width, phone, rail }));
+  // B7-180: the colony search, sort, and Arrange colonies controls are gone from the top of the page.
+  const controls = await page.evaluate(() => ({
+    search: document.querySelectorAll("[data-colony-search]").length,
+    sort: document.querySelectorAll("[data-colony-sort]").length,
+    arrange: document.querySelectorAll('[data-testid="colony-phone-arrange"]').length,
+    moves: document.querySelectorAll("[data-colony-move]").length,
+  }));
+  for (const [name, count] of Object.entries(controls)) {
+    if (count !== 0) {
+      throw new Error(`${width}: ${name} control still on the page (${count})`);
+    }
   }
+  const rail = await probe(page, '[data-testid="planet-switch"] .planet-list');
+  if (width >= 640 && rail.count < 4) {
+    throw new Error(`${width} rail: expected at least 4 colony rows, got ${rail.count}`);
+  }
+  if (rail.hiddenAttr !== 0) {
+    throw new Error(`${width} rail: colony rows hidden with no search: ${JSON.stringify(rail)}`);
+  }
+  console.log(JSON.stringify({ width, controls, rail }));
   await page.close();
 }
 
