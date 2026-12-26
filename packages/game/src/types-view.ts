@@ -281,6 +281,8 @@ export interface PlanetState {
   discoveredBy?: string[];
   /** Wall-clock ms of last mini drift step. */
   lastDriftAt?: number;
+  /** Wall-clock ms until a found mini may drift again. Absent on older saves. */
+  driftHoldUntil?: number;
   /** First successful colonize time — drives 8h galaxy-wide visibility. */
   colonizedAt?: number;
   /** Timestamps (ms) of recent NPC pirate raid hits on this planet within rolling window. */
