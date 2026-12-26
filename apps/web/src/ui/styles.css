@@ -1026,3 +1026,9 @@ button.commander-name {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.report-subwindow .combat-spoils,
+.message-card.combat-report-win > .message-figures,
+.message-card.combat-report-loss > .message-figures,
+.message-card.combat-report-draw > .message-figures {
+  display: none;
+}

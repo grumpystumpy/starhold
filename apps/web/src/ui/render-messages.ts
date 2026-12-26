@@ -651,7 +651,6 @@ function renderReportSubwindow(view: PlayerView, busy = false): string {
             <p class="meta"><strong>Result:</strong> ${pres.label} (${escapeHtml(report.outcome.replace("_", " "))})</p>
             ${battleBoxesHtml(report)}
             ${combatReadoutHtml(report, view.player.id)}
-            ${battlePanelsHtml(report)}
             <div class="battle-report-actions">
               <button type="button" data-watch-replay="${escapeAttr(report.id)}" data-testid="watch-replay-${escapeAttr(report.id)}">Watch Replay</button>
             </div>
@@ -663,6 +662,7 @@ function renderReportSubwindow(view: PlayerView, busy = false): string {
             ${defenseSummaryHtml}
             ${report.summary ? `<p class="meta"><strong>Summary:</strong> ${escapeHtml(report.summary)}</p>` : ""}
             ${combatBattleExtrasHtml(report)}
+            ${battlePanelsHtml(report)}
             ${battleFooterHtml(report, pres.label)}
           </div>
         </div>
