@@ -1032,3 +1032,32 @@ button.commander-name {
 .message-card.combat-report-draw > .message-figures {
   display: none;
 }
+
+.expedition-card { display: grid; gap: 0.35rem; min-width: 0; }
+.expedition-outcome { display: flex; align-items: center; gap: 0.45rem; margin: 0.15rem 0 0; }
+.expedition-outcome-icon { flex: 0 0 auto; }
+.expedition-flavor { margin: 0; }
+.expedition-results { display: grid; gap: 0.3rem; min-width: 0; }
+.expedition-results:empty { display: none; }
+.expedition-found-title { margin: 0.25rem 0 0.1rem; font-weight: 600; }
+.expedition-found-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.15rem; }
+.expedition-found-line { display: flex; align-items: center; gap: 0.35rem; margin: 0; font-variant-numeric: tabular-nums; }
+.expedition-found-line img, .expedition-ship-table img { border-radius: 4px; object-fit: cover; }
+.expedition-found-amount { font-variant-numeric: tabular-nums; }
+.expedition-shard-mark { color: #fde68a; width: 20px; text-align: center; }
+.expedition-ships { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.5rem 1.25rem; }
+.expedition-ship-table { border-collapse: collapse; }
+.expedition-ship-table th { text-align: left; font-weight: 400; padding: 0.1rem 0.9rem 0.1rem 0; }
+.expedition-ship-table td { text-align: right; font-variant-numeric: tabular-nums; padding: 0.1rem 0; }
+.expedition-ambush { margin: 0.15rem 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+.expedition-ambush-win { color: var(--ok, #4ade80); font-weight: 600; }
+.expedition-ambush-loss { color: var(--bad, #f87171); font-weight: 600; }
+.expedition-ambush-draw { color: var(--muted, #94a3b8); font-weight: 600; }
+.expedition-detail-when { display: block; text-align: right; }
+#page-main:has(.report-subwindow-backdrop) {
+  animation: none;
+  transform: none;
+}
+@media (max-width: 520px) {
+  .expedition-ships { grid-template-columns: minmax(0, 1fr); }
+}
