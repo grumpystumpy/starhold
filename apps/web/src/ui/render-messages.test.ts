@@ -675,7 +675,8 @@ describe("messages inbox", () => {
       messagesPageHtml(legacyView, { sub: "combat" }) +
       messagesPageHtml(legacyView, { sub: "expeditions" });
     assert.match(legacy, /Old report/);
-    assert.match(legacy, /Empty void/);
+    assert.match(legacy, /data-outcome="nothing"/);
+    assert.match(legacy, /Nothing found/);
     assert.doesNotMatch(legacy, /Defenses destroyed/);
     assert.doesNotMatch(legacy, /Debris:/);
   });
@@ -878,8 +879,9 @@ describe("messages inbox", () => {
     openReportWindow("expedition", "e_test_1");
     const expWinHtml = messagesPageHtml(view);
     assert.match(expWinHtml, /data-testid="report-subwindow"/);
-    assert.match(expWinHtml, /Expedition Report/);
-    assert.match(expWinHtml, /1\.5k metal, 800 crystal/);
+    assert.match(expWinHtml, /Expedition report/);
+    assert.match(expWinHtml, /expedition-found-amount">1\.5k<\/span>/);
+    assert.match(expWinHtml, /expedition-found-name">Crystal<\/span> <span class="expedition-found-amount">800</);
 
     closeReportWindow();
   });

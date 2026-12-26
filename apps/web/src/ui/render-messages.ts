@@ -44,8 +44,22 @@ import {
   socialFriendsReady,
 } from "./social-client";
 import { battleReplayRound, combatBattleExtrasHtml } from "./render-fleets-panels";
+import {
+  battleBoxesHtml,
+  battleFooterHtml,
+  battlePanelsHtml,
+  combatPlaceHtml,
+  combatRowButtonsHtml,
+  combatRowHtml,
+} from "./combat-report-battle";
 import { rivalsLedgerHtml } from "./render-events";
 import { expeditionSummaryHtml } from "./expedition-summary";
+import {
+  expeditionCardHtml,
+  expeditionCardCoordsHtml,
+  expeditionCardTitleHtml,
+  expeditionHarvestHtml,
+} from "./expedition-report-card";
 
 export type OpenReportState = {
   kind: "combat" | "spy" | "expedition";
@@ -639,7 +653,9 @@ function renderReportSubwindow(view: PlayerView, busy = false): string {
             <button type="button" class="report-subwindow-close ghost" data-close-report data-testid="close-report-window" aria-label="Close">✕</button>
           </div>
           <div class="report-section">
+            ${combatPlaceHtml(report, "battle-place")}
             <p class="meta"><strong>Result:</strong> ${pres.label} (${escapeHtml(report.outcome.replace("_", " "))})</p>
+            ${battleBoxesHtml(report)}
             ${combatReadoutHtml(report, view.player.id)}
             <div class="battle-report-actions">
               <button type="button" data-watch-replay="${escapeAttr(report.id)}" data-testid="watch-replay-${escapeAttr(report.id)}">Watch Replay</button>
@@ -652,6 +668,8 @@ function renderReportSubwindow(view: PlayerView, busy = false): string {
             ${defenseSummaryHtml}
             ${report.summary ? `<p class="meta"><strong>Summary:</strong> ${escapeHtml(report.summary)}</p>` : ""}
             ${combatBattleExtrasHtml(report)}
+            ${battlePanelsHtml(report)}
+            ${battleFooterHtml(report, pres.label)}
           </div>
         </div>
       </div>`;
@@ -702,34 +720,16 @@ function renderReportSubwindow(view: PlayerView, busy = false): string {
     const report = (view.expeditionReports ?? []).find((r) => r.id === id);
     if (!report) return "";
 
-    const cargo = resourceNames(report.cargoGained) || "None";
-    const ships = namedCounts(SHIP_ORDER, SHIPS, report.shipsDelta) || "None";
-    const starshards = (report.starshardsGained ?? 0) > 0 ? `+${fmt(report.starshardsGained!)} ✦` : "None";
-    const debris = resourceNames(report.debrisCreated) || "None";
-
     return `
       <div class="report-subwindow-backdrop">
         <div class="report-subwindow" data-testid="report-subwindow">
           <div class="report-subwindow-header">
-            <h3 class="report-subwindow-title">Expedition Report — ${fmtCoords(report.targetCoords)}</h3>
+            <h3 class="report-subwindow-title">Expedition report${expeditionCardCoordsHtml(report)}</h3>
             <button type="button" class="report-subwindow-close ghost" data-close-report data-testid="close-report-window" aria-label="Close">✕</button>
           </div>
-          <div class="report-section">
-            ${
-              report.firstLaunch
-                ? `<div class="first-expedition-story" data-testid="first-expedition-report"><p class="coming-next-kicker">Derelict cache</p><p>${escapeHtml(report.summary)}</p></div>`
-                : ""
-            }
-            <p class="meta"><strong>Coordinates:</strong> ${fmtCoords(report.targetCoords)}</p>
-            <p class="meta"><strong>Outcome Kind:</strong> ${escapeHtml(report.kind)}</p>
-            <p class="meta"><strong>Summary:</strong> ${escapeHtml(report.summary)}</p>
-          </div>
-          <div class="report-section">
-            <h4>Findings</h4>
-            <p class="meta"><strong>Cargo Gained:</strong> ${cargo}</p>
-            <p class="meta"><strong>Ships Gained/Lost:</strong> ${ships}</p>
-            <p class="meta"><strong>Starshards Gained:</strong> ${starshards}</p>
-            <p class="meta"><strong>Ambush Debris Created:</strong> ${debris}</p>
+          <div class="report-section expedition-detail" data-testid="expedition-detail-banner">
+            <time class="message-when meta expedition-detail-when">${escapeHtml(fmtWhen(report.at))}</time>
+            ${expeditionCardHtml(report, "window")}
           </div>
         </div>
       </div>`;
@@ -1880,9 +1880,6 @@ function messageCardHtml(
     item.kind === "expedition"
       ? (view.expeditionReports ?? []).find((row) => row.id === item.id)
       : undefined;
-  const story = expedition?.firstLaunch
-    ? `<div class="first-expedition-story" data-testid="first-expedition-story"><p class="coming-next-kicker">Derelict cache</p><p>${escapeHtml(expedition.summary)}</p></div>`
-    : "";
   const openReportBtn =
     item.kind === "combat" || item.kind === "spy" || item.kind === "expedition"
       ? `<button type="button" class="ghost open-report-btn" data-open-report="${escapeAttr(item.kind)}:${escapeAttr(item.id)}" data-testid="open-report-${escapeAttr(item.kind)}-${escapeAttr(item.id)}">Details</button>`
@@ -1894,6 +1891,9 @@ function messageCardHtml(
     ? `<details class="inbox-combat-details" data-testid="inbox-combat-details-${escapeAttr(report.id)}"><summary>Battle details</summary>${combatMailBody(report)}${combatReadoutHtml(report, view.player.id)}${shipTotalsTable("Attacker", report.attackerBefore, report.attackerAfter)}${shipTotalsTable("Defender", report.defenderBefore, report.defenderAfter)}${combatBattleExtrasHtml(report)}</details>`
     : "";
   const figures = report ? combatFigures(report) : "";
+  const combatPres = report ? resultPresentation(viewerResult(report, view.player.id)) : null;
+  const combatRow = report && combatPres ? combatRowHtml(report, combatPres.label, combatPres.resultAttr) : "";
+  const combatRowButtons = report ? combatRowButtonsHtml(report) : "";
   const previousSpy = spy ? previousSpyReport(view.spyReports ?? [], spy.id) : null;
   const compareBtn = spy && previousSpy ? spyCompareButton(spy.id, "inbox") : "";
   const comparePanel = spy ? spyComparePanel(view.spyReports ?? [], spy.id, "inbox") : "";
@@ -1908,15 +1908,18 @@ function messageCardHtml(
   return `<li class="message-card message-row${item.unread ? " message-unread" : " is-read"}${combatClasses}${expedition?.firstLaunch ? " first-expedition-row" : ""}" id="msg-${escapeAttr(item.kind)}-${escapeAttr(item.id)}" data-testid="message-${escapeAttr(item.kind)}-${escapeAttr(item.id)}" data-kind="${escapeAttr(item.kind)}" data-bucket="${bucket}" data-message-sub="${placementForKind(item.kind, item.title).sub}"${combatAttr}${item.unread ? ` data-unread="1" data-message-open="${escapeAttr(item.id)}"` : ""}>
     <div class="message-card-head">
       <img class="message-kind-icon" src="${iconForKind(item.kind)}" alt="" width="28" height="28" />
-      <div class="message-card-title"><strong class="message-title">${richText(item.title)}</strong></div>
+      <div class="message-card-title"><strong class="message-title">${expedition ? expeditionCardTitleHtml(expedition) : richText(item.title)}</strong></div>
       <time class="message-when meta" datetime="${escapeAttr(new Date(item.at).toISOString())}">${escapeHtml(fmtWhen(item.at))}</time>
       <button type="button" class="message-delete" data-message-delete="${escapeAttr(item.kind)}:${escapeAttr(item.id)}" data-testid="message-delete-${escapeAttr(item.id)}" aria-label="Delete">✕</button>
     </div>
-    ${story || `<p class="meta message-body">${richText(sentence)}</p>`}
+    ${expedition ? expeditionCardHtml(expedition) : `<p class="meta message-body">${richText(sentence)}</p>`}
+    ${combatRow}
     ${figures}
     <div class="message-card-actions">
       <button type="button" class="message-star${starred ? " is-on" : ""}" data-message-star="${escapeAttr(item.id)}" data-testid="message-star-${escapeAttr(item.id)}" aria-pressed="${starred ? "true" : "false"}" aria-label="${starred ? "Unstar" : "Star"}"><img src="${MESSAGE_ICONS.star}" alt="" width="16" height="16" /></button>
       ${openReportBtn}
+      ${expedition ? expeditionHarvestHtml(expedition) : ""}
+      ${combatRowButtons}
       ${readBtn}
     </div>
     ${spyActions}

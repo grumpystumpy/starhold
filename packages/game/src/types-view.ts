@@ -105,6 +105,19 @@ export interface CombatReport {
   acsParticipantIds?: string[];
   /** Resource value of pirate ships destroyed. Set on seasonal boss strikes. */
   bossDamage?: number;
+  /**
+   * Planet, moon or base name at the target. Absent on older reports;
+   * the client falls back to the coordinates.
+   */
+  targetPlanetName?: string;
+  /**
+   * Weapons, armor and shield levels each side fought with.
+   * Absent on older reports. Never copied to public share links.
+   */
+  techSnapshot?: {
+    attacker: { weapons: number; armour: number; shielding: number };
+    defender: { weapons: number; armour: number; shielding: number };
+  };
 }
 
 export interface PlayerCombatStats {
@@ -225,6 +238,10 @@ export interface ExpeditionReport {
    * Story card for the scripted first expedition. Missing on older reports.
    */
   firstLaunch?: boolean;
+  /** Outcome of the ambush or rival-fleet battle. Absent on older reports. */
+  ambushOutcome?: CombatOutcome;
+  /** Combat report id for that battle, so the card can link to it. */
+  ambushReportId?: string;
 }
 
 export interface DebrisField {
