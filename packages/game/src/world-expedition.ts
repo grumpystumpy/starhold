@@ -50,6 +50,7 @@ import {
   grantStarshards,
 } from "./world-boosts.js";
 import { recordCombatReport } from "./combat-share.js";
+import { combatTechSnapshot } from "./combat-report-fields.js";
 import { expeditionMilestoneSteps, noteUniverseMilestone } from "./universe-milestones.js";
 import { galaxyEventShieldMods } from "./world-galaxy-events.js";
 import { grantSalvageModule } from "./world-shop-items.js";
@@ -617,6 +618,10 @@ export function resolveExpeditionArrival(
       const combatReportId = `combat_${now.toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
       const combatReport: CombatReport = {
         id: combatReportId,
+        techSnapshot: combatTechSnapshot(
+          effectiveCombatResearch(ownerForYield),
+          effectiveCombatResearch(rivalOwner),
+        ),
         at: now,
         missionId: fleet.id,
         attackerPlayerId: fleet.ownerPlayerId,
@@ -653,6 +658,8 @@ export function resolveExpeditionArrival(
         shipsDelta,
         debrisCreated,
         summary,
+        ambushOutcome: combat.outcome,
+        ambushReportId: combatReportId,
       };
       universe.expeditionReports[reportId] = report;
       fleet.reportId = reportId;
@@ -684,6 +691,8 @@ export function resolveExpeditionArrival(
   let newAlienBaseId: string | undefined;
   let newBaseCoords: Coordinates | undefined;
   let summary = "";
+  let ambushOutcome: CombatOutcome | undefined;
+  let ambushReportId: string | undefined;
 
   const yieldMult =
     classBonuses(ownerForYield?.playerClass?.classId).expeditionYield *
@@ -755,6 +764,7 @@ export function resolveExpeditionArrival(
     const reportId = `combat_${now.toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
     const combatReport: CombatReport = {
       id: reportId,
+      techSnapshot: combatTechSnapshot(attackerResearch, defenderResearch),
       at: now,
       missionId: fleet.id,
       attackerPlayerId: fleet.ownerPlayerId,
@@ -778,6 +788,8 @@ export function resolveExpeditionArrival(
       roundLog: combat.roundLog,
     };
     recordCombatReport(universe, combatReport);
+    ambushOutcome = combat.outcome;
+    ambushReportId = reportId;
 
     summary = isAlien
       ? `Alien ambush battle — ${combat.outcome}.`
@@ -1004,6 +1016,8 @@ export function resolveExpeditionArrival(
     newBaseCoords,
     summary,
     firstLaunch: firstLaunch ? true : undefined,
+    ambushOutcome,
+    ambushReportId,
   };
   universe.expeditionReports[reportId] = report;
   fleet.reportId = reportId;

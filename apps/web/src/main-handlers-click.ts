@@ -1700,6 +1700,16 @@ export function bindClickHandlers(): void {
         return;
       }
 
+      const combatHarvest = closestActionEl(target, "[data-combat-harvest]");
+      if (combatHarvest) {
+        ev.preventDefault();
+        const parts = (combatHarvest.getAttribute("data-combat-harvest") ?? "").split(":").map(Number);
+        if (parts.length === 3 && parts.every((n) => Number.isInteger(n) && n > 0)) {
+          doGalaxyHarvest({ galaxy: parts[0]!, system: parts[1]!, slot: parts[2]! });
+        }
+        return;
+      }
+
       const harvestSlot = closestActionEl(target, "[data-galaxy-harvest]");
       if (harvestSlot) {
         ev.preventDefault();
