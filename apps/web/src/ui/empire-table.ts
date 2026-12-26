@@ -6,6 +6,11 @@ import { escapeAttr, escapeHtml } from "./render-escape";
 import { idleMarkerHtml } from "./idle-marker";
 import { infoTooltip } from "./render-tooltips";
 import { hrefForPage } from "./router";
+import {
+  colonyControlsVisible,
+  colonyMoveButtonsHtml,
+  visibleColonies,
+} from "./colony-list";
 
 type Body = PlayerView["ownedPlanets"][number];
 
@@ -67,9 +72,15 @@ function colonyDetailHtml(body: Body): string {
   </details>`;
 }
 
-export function empireTableHtml(view: PlayerView, busy: boolean): string {
-  const bodies = view.ownedPlanets ?? [];
-  if (bodies.length < 2) return "";
+export function empireTableHtml(
+  view: PlayerView,
+  busy: boolean,
+  opts: { always?: boolean; arrange?: boolean } = {},
+): string {
+  const owned = view.ownedPlanets ?? [];
+  if (owned.length < 2 && !opts.always) return "";
+  const arrange = Boolean(opts.arrange) && colonyControlsVisible(owned.length);
+  const bodies = opts.arrange ? visibleColonies(owned, view.planet.id) : owned;
   const now = view.now;
   const clocks = colonyQueueClocks(view);
   const research = view.player.researchQueue?.[0];
@@ -107,6 +118,9 @@ export function empireTableHtml(view: PlayerView, busy: boolean): string {
         <th>Strength ${strengthTip.html}</th>
         <th>Cargo</th>
         <th>Queues</th>
+        <th>Lab · Scanner</th>
+        <th>Energy</th>
+        ${arrange ? "<th>Arrange</th>" : ""}
       </tr>
     </thead>`;
 
@@ -162,6 +176,9 @@ export function empireTableHtml(view: PlayerView, busy: boolean): string {
         <td data-testid="empire-strength-${escapeAttr(body.id)}">${strength}</td>
         <td data-testid="empire-cargo-${escapeAttr(body.id)}">${cargo}</td>
         <td>${queueHtml}</td>
+        <td data-testid="empire-lab-${escapeAttr(body.id)}">Lab ${fmt(body.researchLab ?? 0)}${body.aiConclave ? ` · Conclave ${fmt(body.aiConclave)}` : ""}${body.sensorArrayLevel ? ` · Scanner ${fmt(body.sensorArrayLevel)}` : ""}${body.jumpGateLevel ? ` · Bridge ${fmt(body.jumpGateLevel)}` : ""}</td>
+        <td data-testid="empire-energy-${escapeAttr(body.id)}">${body.energyProduced != null || body.energyUsed != null ? `${fmt(Math.round(body.energyProduced ?? 0))} / ${fmt(Math.round(body.energyUsed ?? 0))}` : "—"}</td>
+        ${arrange ? `<td>${colonyMoveButtonsHtml(body.id, "rail")}</td>` : ""}
       </tr>`;
     })
     .join("");
@@ -176,6 +193,7 @@ export function empireTableHtml(view: PlayerView, busy: boolean): string {
   );
   return `<section class="empire-overview" data-testid="empire-overview-strip" aria-label="Empire overview">
     <h3>Empire resources</h3>
+    <p class="hint" data-testid="empire-body-count">${fmt(bodies.length)} ${bodies.length === 1 ? "world" : "worlds"} · ${fmt(bodies.filter((b) => !b.isMoon && !b.isMini).length)} planets · ${fmt(bodies.filter((b) => b.isMoon).length)} moons · ${fmt(bodies.filter((b) => b.isMini).length)} mini planets · ${fmt(bodies.reduce((n, b) => n + (b.shipTotal ?? 0), 0))} docked ships · ${fmt(bodies.reduce((n, b) => n + (b.defenseTotal ?? 0), 0))} defense units</p>
     <div class="empire-overview-totals" aria-label="Empire resource totals">
       <span><small>Metal</small><strong data-testid="empire-metal-total">${compactExactHtml(totals.metal)}</strong></span>
       <span><small>Crystal</small><strong data-testid="empire-crystal-total">${compactExactHtml(totals.crystal)}</strong></span>
@@ -189,5 +207,13 @@ export function empireTableHtml(view: PlayerView, busy: boolean): string {
         <tbody>${rows}</tbody>
       </table>
     </div>
+  </section>`;
+}
+/** Empire tab: the empire table for every commander, with arrange controls and fuller detail. */
+export function empirePageHtml(view: PlayerView, busy: boolean): string {
+  const table = empireTableHtml(view, busy, { always: true, arrange: true });
+  return `<section class="panel empire-page" data-testid="empire-page">
+    <h2>Empire</h2>
+    ${table || `<p class="hint">No colonies to show yet.</p>`}
   </section>`;
 }

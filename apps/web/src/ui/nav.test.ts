@@ -170,6 +170,7 @@ describe("nav routes", () => {
       "defenses",
       "shipyard",
       "research",
+      "empire",
       "simulator",
       "shop",
       "highscore",

@@ -272,7 +272,7 @@ describe("empire overview strip", () => {
       overviewBody("colony", "Colony", { metal: 750, crystal: 600, deuterium: 150 }),
     ]);
 
-    const html = pageHtml("overview", view, false, null);
+    const html = pageHtml("empire", view, false, null);
     assert.match(html, /data-testid="empire-overview-strip"/);
     assert.match(html, /data-testid="empire-planet-row-home"/);
     assert.match(html, /data-testid="empire-planet-row-colony"/);
@@ -286,15 +286,19 @@ describe("empire overview strip", () => {
 
   it("omits the strip for one body and omits empty queue details", () => {
     const single = pageHtml(
-      "overview",
+      "empire",
       overviewView([overviewBody("home", "Home", { metal: 1, crystal: 2, deuterium: 3 })]),
       false,
       null,
     );
-    assert.doesNotMatch(single, /data-testid="empire-overview-strip"/);
+    assert.match(single, /data-testid="empire-overview-strip"/);
+    assert.doesNotMatch(
+      pageHtml("overview", overviewView([overviewBody("home", "Home", { metal: 1, crystal: 2, deuterium: 3 })]), false, null),
+      /data-testid="empire-overview-strip"/,
+    );
 
     const empty = pageHtml(
-      "overview",
+      "empire",
       overviewView([
         overviewBody("home", "Home", { metal: 1, crystal: 2, deuterium: 3 }),
         overviewBody("colony", "Colony", { metal: 4, crystal: 5, deuterium: 6 }),
@@ -640,7 +644,7 @@ describe("empire idle markers", () => {
     ]);
     // Force empty build
     view.ownedPlanets[0].buildQueueHead = null;
-    const html = pageHtml("overview", view, false, null);
+    const html = pageHtml("empire", view, false, null);
     assert.match(html, /data-testid="idle-marker"/);
     assert.match(html, /Idle/);
   });

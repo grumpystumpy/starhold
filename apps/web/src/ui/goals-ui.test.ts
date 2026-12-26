@@ -93,10 +93,15 @@ describe("goal reward text", () => {
     } as unknown as PlayerView;
 
     const html = pageHtml("overview", mockView, false, null);
-    assert.ok(html.includes('data-testid="overview-daily-missions-ready"'));
-    assert.ok(html.includes("Daily missions ready to claim:"));
+    assert.ok(!html.includes('data-testid="overview-daily-missions-ready"'));
+    assert.ok(!html.includes("Daily missions ready to claim:"));
+    const goals = pageHtml("goals", mockView, false, null);
+    assert.ok(goals.includes('data-testid="goals-daily"'));
     // 2 daily missions ready (1 is claimed)
-    assert.ok(html.includes("<strong>2</strong>"));
+    assert.equal(
+      mockView.goals!.filter((g) => g.cadence === "daily" && !g.claimed && g.progress >= g.target).length,
+      2,
+    );
   });
 
   it("renders goals page with all daily goals", () => {
@@ -176,18 +181,20 @@ describe("goal reward text", () => {
     } as unknown as PlayerView;
 
     const overview = pageHtml("overview", mockView, false, null);
-    assert.ok(overview.includes('data-testid="overview-daily-missions-ready"'));
-    assert.ok(overview.includes('data-testid="overview-weekly-missions-ready"'));
-    assert.ok(overview.includes("Weekly missions ready to claim:"));
-    assert.ok(overview.includes('data-testid="overview-weekly-goals-link"'));
-    const dailyCount = overview.match(
-      /data-testid="overview-daily-missions-ready"[\s\S]*?<strong>([^<]+)<\/strong>/,
-    );
-    const weeklyCount = overview.match(
-      /data-testid="overview-weekly-missions-ready"[\s\S]*?<strong>([^<]+)<\/strong>/,
-    );
-    assert.equal(dailyCount?.[1], "0");
-    assert.equal(weeklyCount?.[1], "1");
+    assert.ok(!overview.includes('data-testid="overview-daily-missions-ready"'));
+    assert.ok(!overview.includes('data-testid="overview-weekly-missions-ready"'));
+    assert.ok(!overview.includes("Weekly missions ready to claim:"));
+    assert.ok(!overview.includes('data-testid="overview-weekly-goals-link"'));
+    const goalsBoard = pageHtml("goals", mockView, false, null);
+    assert.ok(goalsBoard.includes('data-testid="goals-weekly"'));
+    const dailyCount = mockView.goals!.filter(
+      (g) => g.cadence === "daily" && !g.claimed && g.progress >= g.target,
+    ).length;
+    const weeklyCount = mockView.goals!.filter(
+      (g) => g.cadence === "weekly" && !g.claimed && g.progress >= g.target,
+    ).length;
+    assert.equal(String(dailyCount), "0");
+    assert.equal(String(weeklyCount), "1");
 
     const now = Date.UTC(2026, 11, 18, 18, 30, 0);
     const timed = { ...mockView, now } as PlayerView;

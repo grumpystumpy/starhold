@@ -1382,9 +1382,9 @@ export const SLOT_TEMPERATURE_K: Readonly<Record<number, number>> = {
 };
 export const SOLAR_TEMP_BASELINE_K = 90;
 
-/** Class change Starshards: 200 + 100 × priorChangeCount. */
-export const CLASS_CHANGE_BASE_COST = 200;
-export const CLASS_CHANGE_COST_PER_PRIOR = 100;
+/** Class change Starshards: 200,000 + 100,000 × priorChangeCount. */
+export const CLASS_CHANGE_BASE_COST = 200_000;
+export const CLASS_CHANGE_COST_PER_PRIOR = 100_000;
 /** 7-day wall-clock cooldown after a paid class change. */
 export const CLASS_CHANGE_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
 

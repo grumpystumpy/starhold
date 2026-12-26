@@ -474,7 +474,7 @@
   color: var(--text);
   border: 1px solid var(--line);
   border-radius: 3px;
-  padding: 0.35rem 0.4rem;
+  padding: 0.35rem 0.15rem;
   font-weight: 500;
 }
 

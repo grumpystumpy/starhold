@@ -49,7 +49,7 @@ import {
 } from "./render-chrome";
 import { escapeAttr, escapeHtml } from "./render-escape";
 import { horizonBiome, RESEARCH_GROUPS } from "./item-catalog";
-import { empireTableHtml } from "./empire-table";
+import { empirePageHtml } from "./empire-table";
 import { logisticsPanelHtml } from "./logistics-panel";
 import { commanderNameButton } from "./commander-dossier";
 import {
@@ -61,11 +61,10 @@ import {
 } from "./render-fleets";
 import type { AlliancePageExtras } from "./render-alliances";
 import { lazyHtml } from "./lazy-slots";
-import { recommendedNext, recommendedNextRepeats } from "./render-helpers";
 import { goalsPageHtml } from "./render-goals";
 import { midgameBriefingHtml } from "./render-midgame";
 import { awayRecapHtml } from "./render-away-recap";
-import { onboardingPanelHtml, overviewBriefingOpen, overviewNextGoalHtml } from "./render-onboarding";
+import { onboardingPanelHtml, overviewBriefingOpen } from "./render-onboarding";
 import { dailyClaimButtonHtml } from "./render-shell";
 import { messagesPageHtml } from "./render-messages";
 import {
@@ -122,15 +121,6 @@ const MINI_FACILITY_BUILDINGS: BuildingId[] = MINI_BUILDING_ORDER.filter(
   (id) => !MINI_RESOURCE_BUILDINGS.includes(id),
 );
 
-function overviewFollowupHints(view: PlayerView): string {
-  if (overviewBriefingOpen(view)) return "";
-  const suggestion = view.onboarding?.suggestion ?? null;
-  const text = recommendedNext(view);
-  const recommended = suggestion && recommendedNextRepeats(suggestion, text)
-    ? ""
-    : `<p class="hint" data-testid="recommended-next">${escapeHtml(text)}</p>`;
-  return `${overviewNextGoalHtml(view)}${recommended}`;
-}
 
 function overviewPage(view: PlayerView, busy: boolean): string {
   const { planet, economy } = view;
@@ -146,16 +136,6 @@ function overviewPage(view: PlayerView, busy: boolean): string {
     : planet.kind === "moon"
       ? " · Moon"
       : "";
-  const readyDailyMissions = (view.goals ?? []).filter(
-    (g) => g.cadence === "daily" && !g.claimed && g.progress >= g.target,
-  ).length;
-  const readyWeeklyMissions = (view.goals ?? []).filter(
-    (g) => g.cadence === "weekly" && !g.claimed && g.progress >= g.target,
-  ).length;
-  const goalsHref = hrefForPage("goals", {
-    playerId: view.player.id,
-    planetId: view.planet.id,
-  });
   const horizonArt =
     planet.kind === "moon"
       ? view.planetArt.artThumbUrl || view.planetArt.artUrl
@@ -166,18 +146,11 @@ function overviewPage(view: PlayerView, busy: boolean): string {
       ${onboardingPanelHtml(view, busy)}
       ${briefingOpen ? dailyClaimButtonHtml(view, busy) : ""}
       ${midgameBriefingHtml(view, busy)}
-      <div class="overview-missions">
-      <p class="hint" data-testid="overview-daily-missions-ready">
-        Daily missions ready to claim: <a href="${escapeAttr(goalsHref)}" data-nav="goals" data-testid="overview-goals-link"><strong>${fmt(readyDailyMissions)}</strong></a>
-      </p>
-      <p class="hint" data-testid="overview-weekly-missions-ready">
-        Weekly missions ready to claim: <a href="${escapeAttr(goalsHref)}" data-nav="goals" data-testid="overview-weekly-goals-link"><strong>${fmt(readyWeeklyMissions)}</strong></a>
-      </p>
-      </div>`;
+      `
   const briefingAfterPlanet = briefingOpen
     ? briefingBlock
     : `<details class="overview-briefing-fold" data-testid="overview-briefing-fold">
-      <summary>Briefing and missions</summary>
+      <summary>Briefing</summary>
       ${briefingBlock}
     </details>`;
   return `
@@ -236,7 +209,6 @@ function overviewPage(view: PlayerView, busy: boolean): string {
       </div>
       ${awayRecapHtml(view)}
       ${briefingAfterPlanet}
-      ${empireTableHtml(view, busy)}
       <p class="hint" data-testid="position-mult" title="Position production multipliers for this slot">
         Position × metal ${pm.metal.toFixed(2)} · crystal ${pm.crystal.toFixed(2)} · deut ${pm.deuterium.toFixed(2)} · energy ${pm.energy.toFixed(2)}
         ${infoTooltip({
@@ -251,7 +223,6 @@ function overviewPage(view: PlayerView, busy: boolean): string {
       </p>
       <h3 class="subhead">Build queues</h3>
       ${overviewQueuesHtml(view)}
-      ${overviewFollowupHints(view)}
     </section>
     ${classPanelHtml(view, busy)}`;
 }
@@ -815,6 +786,8 @@ export function pageHtml(
       return defensesPage(view, busy);
     case "fleet":
       return fleetPage(view, busy, fleetDraft);
+    case "empire":
+      return empirePageHtml(view, busy);
     case "simulator":
       return lazyHtml(
         "simulator",

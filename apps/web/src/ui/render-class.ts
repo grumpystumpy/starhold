@@ -10,7 +10,7 @@ import {
   type PlayerClassId,
   type PlayerView,
 } from "@starhold/game";
-import { fmt, fmtEta, remainingSeconds } from "./format";
+import { fmt, fmtEta, fmtExact, remainingSeconds } from "./format";
 import { escapeAttr, escapeHtml } from "./render-escape";
 
 function classBlurb(id: PlayerClassId): string {
@@ -66,7 +66,7 @@ export function classPanelHtml(view: PlayerView, busy: boolean): string {
     }).join("");
     return `<section class="panel class-panel" data-testid="class-panel">
       <h2>Choose your class</h2>
-      <p class="hint">Free once. Class-exclusive ships unlock after you pick. Change later costs Starshards (${fmt(CLASS_CHANGE_BASE_COST)} + ${fmt(CLASS_CHANGE_COST_PER_PRIOR)}× prior changes) with a 7-day cooldown.</p>
+      <p class="hint">Free once. Class-exclusive ships unlock after you pick. Change later costs Starshards (${fmtExact(CLASS_CHANGE_BASE_COST)} + ${fmtExact(CLASS_CHANGE_COST_PER_PRIOR)}× prior changes) with a 7-day cooldown.</p>
       <ul class="class-list">${cards}</ul>
     </section>`;
   }
@@ -77,9 +77,9 @@ export function classPanelHtml(view: PlayerView, busy: boolean): string {
       const def = PLAYER_CLASS_BONUSES[id];
       const canAfford = balance >= nextCost;
       const disabled = busy || onCooldown || !canAfford;
-      let label = `Change · ${fmt(nextCost)} ✦`;
+      let label = `Change · ${fmtExact(nextCost)} ✦`;
       if (onCooldown) label = `Cooldown ${fmtEta(cooldownLeft)}`;
-      else if (!canAfford) label = `Need ${fmt(nextCost)} ✦`;
+      else if (!canAfford) label = `Need ${fmtExact(nextCost)} ✦`;
       return `<li class="class-card" data-testid="class-card-${escapeAttr(id)}">
         <div>
           <strong>${escapeHtml(def.name)}</strong>
@@ -94,7 +94,7 @@ export function classPanelHtml(view: PlayerView, busy: boolean): string {
   return `<section class="panel class-panel" data-testid="class-panel">
     <h2>Class · ${escapeHtml(current.name)}</h2>
     <p class="hint" data-testid="class-current">${escapeHtml(classBlurb(classId))} · Exclusive: ${escapeHtml(exclusiveHullNames(classId))}</p>
-    <p class="hint">Starshards ${fmt(balance)} · next change ${fmt(nextCost)} ✦${onCooldown ? ` · cooldown ${fmtEta(cooldownLeft)}` : ""}</p>
+    <p class="hint">Starshards ${fmt(balance)} · next change ${fmtExact(nextCost)} ✦${onCooldown ? ` · cooldown ${fmtEta(cooldownLeft)}` : ""}</p>
     <h3 class="subhead">Change class</h3>
     <ul class="class-list">${others}</ul>
   </section>`;
