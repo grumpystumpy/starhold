@@ -228,6 +228,17 @@ describe("CB-91a combat report rendering", () => {
     assert.match(battlePanelsHtml(fight()), /battle-unit-lost">-4</);
   });
 
+  it("marks only the selected Start or Result tab active", () => {
+    const active = (html: string) =>
+      [...html.matchAll(/<button[^>]*class="battle-round-tab[^"]*is-active[^"]*"[^>]*>([^<]*)<\/button>/g)].map((m) => m[1]);
+    setBattleReplayRound("rpt_cb91a", 0);
+    assert.deepEqual(active(combatBattleExtrasHtml(fight())), ["Start"]);
+    setBattleReplayRound("rpt_cb91a", -1);
+    assert.deepEqual(active(combatBattleExtrasHtml(fight())), ["Result"]);
+    setBattleReplayRound("rpt_cb91a", 1);
+    assert.deepEqual(active(combatBattleExtrasHtml(fight())), ["R1"]);
+  });
+
   it("renders older reports without planet name, tech or round log", () => {
     openReportWindow("combat", "rpt_cb91a");
     const html = messagesPageHtml(view([legacy()]), { sub: "combat" } as never);

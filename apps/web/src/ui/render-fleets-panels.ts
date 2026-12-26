@@ -495,7 +495,7 @@ export function battleReplayHtml(report: {
     log
       .map(
         (round) =>
-          `<button type="button" class="battle-round-tab${round.round === selected ? " is-active" : ""}" data-battle-round-tab="${round.round}" data-testid="battle-round-tab-${round.round}">R${fmt(round.round)}</button>`,
+          `<button type="button" class="battle-round-tab${round.round === selected && stored !== 0 && stored !== -1 ? " is-active" : ""}" data-battle-round-tab="${round.round}" data-testid="battle-round-tab-${round.round}">R${fmt(round.round)}</button>`,
       )
       .join("") +
     stepTab(-1, "Result", "battle-step-result");
