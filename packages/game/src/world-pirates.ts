@@ -85,6 +85,7 @@ import {
   PIRATE_MAX_OVERDUE_RAIDS_PER_PLANET,
 } from "./data/tuning.js";
 import { recordCombatReport } from "./combat-share.js";
+import { combatTargetName, combatTechSnapshot } from "./combat-report-fields.js";
 import { notePirateBossKilled } from "./galaxy-news.js";
 import { maybeRecordDefenderWreck } from "./world-salvage.js";
 import {
@@ -2415,6 +2416,8 @@ function fightNpcRaidOnPlanet(
     attackerName: base.name,
     defenderName: owner.name,
     targetCoords: { ...planet.coords },
+    targetPlanetName: combatTargetName(planet.name),
+    techSnapshot: combatTechSnapshot(npcResearch, defenderResearch),
     attackerBefore: { ...raidFleet },
     attackerAfter: combat.attackerAfter,
     defenderBefore,
@@ -3139,6 +3142,8 @@ function resolveNpcRaidArrival(
     attackerName: owner?.name ?? "Unknown",
     defenderName: base.name,
     targetCoords: { ...base.coords },
+    targetPlanetName: combatTargetName(base.name),
+    techSnapshot: combatTechSnapshot(attackerResearch, defenderResearch),
     attackerBefore: { ...fleet.ships },
     attackerAfter: combat.attackerAfter,
     defenderBefore,

@@ -7,3 +7,4 @@ export * from "./world.js";
 export * from "./data/tuning.js";
 export * from "./tick-budget.js";
 export { formatDuration } from "./format-duration.js";
+export * from "./combat-report-fields.js";

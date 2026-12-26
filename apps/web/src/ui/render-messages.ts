@@ -44,6 +44,14 @@ import {
   socialFriendsReady,
 } from "./social-client";
 import { battleReplayRound, combatBattleExtrasHtml } from "./render-fleets-panels";
+import {
+  battleBoxesHtml,
+  battleFooterHtml,
+  battlePanelsHtml,
+  combatPlaceHtml,
+  combatRowButtonsHtml,
+  combatRowHtml,
+} from "./combat-report-battle";
 import { rivalsLedgerHtml } from "./render-events";
 import { expeditionSummaryHtml } from "./expedition-summary";
 
@@ -639,7 +647,9 @@ function renderReportSubwindow(view: PlayerView, busy = false): string {
             <button type="button" class="report-subwindow-close ghost" data-close-report data-testid="close-report-window" aria-label="Close">✕</button>
           </div>
           <div class="report-section">
+            ${combatPlaceHtml(report, "battle-place")}
             <p class="meta"><strong>Result:</strong> ${pres.label} (${escapeHtml(report.outcome.replace("_", " "))})</p>
+            ${battleBoxesHtml(report)}
             ${combatReadoutHtml(report, view.player.id)}
             <div class="battle-report-actions">
               <button type="button" data-watch-replay="${escapeAttr(report.id)}" data-testid="watch-replay-${escapeAttr(report.id)}">Watch Replay</button>
@@ -652,6 +662,8 @@ function renderReportSubwindow(view: PlayerView, busy = false): string {
             ${defenseSummaryHtml}
             ${report.summary ? `<p class="meta"><strong>Summary:</strong> ${escapeHtml(report.summary)}</p>` : ""}
             ${combatBattleExtrasHtml(report)}
+            ${battlePanelsHtml(report)}
+            ${battleFooterHtml(report, pres.label)}
           </div>
         </div>
       </div>`;
@@ -1894,6 +1906,9 @@ function messageCardHtml(
     ? `<details class="inbox-combat-details" data-testid="inbox-combat-details-${escapeAttr(report.id)}"><summary>Battle details</summary>${combatMailBody(report)}${combatReadoutHtml(report, view.player.id)}${shipTotalsTable("Attacker", report.attackerBefore, report.attackerAfter)}${shipTotalsTable("Defender", report.defenderBefore, report.defenderAfter)}${combatBattleExtrasHtml(report)}</details>`
     : "";
   const figures = report ? combatFigures(report) : "";
+  const combatPres = report ? resultPresentation(viewerResult(report, view.player.id)) : null;
+  const combatRow = report && combatPres ? combatRowHtml(report, combatPres.label, combatPres.resultAttr) : "";
+  const combatRowButtons = report ? combatRowButtonsHtml(report) : "";
   const previousSpy = spy ? previousSpyReport(view.spyReports ?? [], spy.id) : null;
   const compareBtn = spy && previousSpy ? spyCompareButton(spy.id, "inbox") : "";
   const comparePanel = spy ? spyComparePanel(view.spyReports ?? [], spy.id, "inbox") : "";
@@ -1913,10 +1928,12 @@ function messageCardHtml(
       <button type="button" class="message-delete" data-message-delete="${escapeAttr(item.kind)}:${escapeAttr(item.id)}" data-testid="message-delete-${escapeAttr(item.id)}" aria-label="Delete">✕</button>
     </div>
     ${story || `<p class="meta message-body">${richText(sentence)}</p>`}
+    ${combatRow}
     ${figures}
     <div class="message-card-actions">
       <button type="button" class="message-star${starred ? " is-on" : ""}" data-message-star="${escapeAttr(item.id)}" data-testid="message-star-${escapeAttr(item.id)}" aria-pressed="${starred ? "true" : "false"}" aria-label="${starred ? "Unstar" : "Star"}"><img src="${MESSAGE_ICONS.star}" alt="" width="16" height="16" /></button>
       ${openReportBtn}
+      ${combatRowButtons}
       ${readBtn}
     </div>
     ${spyActions}
