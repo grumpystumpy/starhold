@@ -298,7 +298,7 @@ describe("message badge morph", () => {
       assert.notEqual(expedition?.getAttribute("data-kind"), expedition?.getAttribute("data-message-sub"));
       assert.equal(expedition?.querySelectorAll(".message-title").length, 1);
       assert.equal(expedition?.querySelectorAll(".message-kind-icon").length, 1);
-      assert.equal(visibleText(expedition?.querySelector(".message-title") ?? null), "Expedition returned");
+      assert.equal(visibleText(expedition?.querySelector(".message-title") ?? null), "Expedition report · 1:1:16");
       const fleet = host.querySelector("#msg-fleetReturn-evt2");
       assert.equal(fleet?.getAttribute("data-kind"), "fleetReturn");
       assert.equal(fleet?.getAttribute("data-bucket"), "alerts");
