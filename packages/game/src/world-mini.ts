@@ -359,8 +359,9 @@ export function noteMiniFound(
 
 /**
  * Drift clock for a mini: null while a discovery hold is active, otherwise the
- * last drift time, moved up to the hold end so drift resumes one normal
- * interval after the hold ends with no caught-up steps.
+ * last drift time. A hold whose end step is still pending anchors the clock one
+ * normal interval before the hold end, so exactly one step is due at the hold
+ * end and the normal interval continues from there.
  */
 export function miniDriftClock(
   universe: UniverseState,
@@ -371,7 +372,10 @@ export function miniDriftClock(
   const hold = planet.driftHoldUntil;
   if (hold == null || isWarCapitalMini(universe, planet.id)) return last;
   if (now < hold) return null;
-  return Math.max(last, hold);
+  // Pending hold-end step: anchor one interval before the hold end so the
+  // mini is due exactly at the hold end and takes one step there.
+  if (last < hold) return hold - MINI_DRIFT_INTERVAL_MS;
+  return last;
 }
 
 /** Reveal a mini to the finder (coords only). Nearby empires get an alert. */

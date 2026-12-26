@@ -4,6 +4,7 @@ import {
   MINI_DRIFT_INTERVAL_MS,
   MINI_FOUND_HOLD_MS,
   WAR_CAPITAL_DRIFT_INTERVAL_MS,
+  MAP_SYSTEMS,
 } from "./catalog.js";
 import {
   advanceUniverse,
@@ -67,29 +68,44 @@ describe("mini discovery hold (CB-90)", () => {
     discoverMiniPlanet(universe, a, mini.id, t0);
     assert.equal(miniDriftClock(universe, mini, t0 + 7 * H), null);
     assert.equal(miniDriftClock(universe, mini, t0 + 12 * H - 1), null);
-    assert.equal(miniDriftClock(universe, mini, t0 + 12 * H), t0 + 12 * H);
-    assert.equal(miniDriftClock(universe, mini, t0 + 18 * H), t0 + 12 * H);
+    assert.equal(miniDriftClock(universe, mini, t0 + 12 * H), t0 + 12 * H - MINI_DRIFT_INTERVAL_MS);
+    assert.equal(miniDriftClock(universe, mini, t0 + 18 * H), t0 + 12 * H - MINI_DRIFT_INTERVAL_MS);
     const old = freshMini(universe, t0 - 7 * H, 1);
     assert.equal(miniDriftClock(universe, old, t0), t0 - 7 * H);
   });
 
-  it("after the hold, drift resumes one normal interval after the hold end, one step at a time", () => {
+  it("at the hold end the mini takes exactly one drift step, then the normal interval continues", () => {
     const t0 = 402_000_000;
     const { universe, a } = setup("Hold Resume", t0);
     const mini = freshMini(universe, t0 - 5 * H);
     discoverMiniPlanet(universe, a, mini.id, t0);
     const holdEnd = t0 + 12 * H;
+    const at = () => universe.planets[mini.id]!.lastDriftAt;
+    tickMiniDrift(universe, holdEnd - 1);
+    assert.equal(at(), t0 - 5 * H);
     tickMiniDrift(universe, holdEnd);
-    assert.equal(mini.lastDriftAt, holdEnd);
+    assert.equal(at(), holdEnd);
     tickMiniDrift(universe, holdEnd + MINI_DRIFT_INTERVAL_MS - 1);
-    assert.equal(mini.lastDriftAt, holdEnd);
+    assert.equal(at(), holdEnd);
     tickMiniDrift(universe, holdEnd + MINI_DRIFT_INTERVAL_MS);
-    assert.equal(mini.lastDriftAt, holdEnd + MINI_DRIFT_INTERVAL_MS);
+    assert.equal(at(), holdEnd + MINI_DRIFT_INTERVAL_MS);
     tickMiniDrift(universe, holdEnd + 2 * MINI_DRIFT_INTERVAL_MS);
-    assert.equal(mini.lastDriftAt, holdEnd + 2 * MINI_DRIFT_INTERVAL_MS);
+    assert.equal(at(), holdEnd + 2 * MINI_DRIFT_INTERVAL_MS);
   });
 
-  it("hold-end timing prototype: immediate move vs one interval later", () => {
+  it("a late tick after the hold end takes only the one hold-end step, no burst", () => {
+    const t0 = 410_000_000;
+    const { universe, a } = setup("Hold Late", t0);
+    const mini = freshMini(universe, t0 - 5 * H);
+    discoverMiniPlanet(universe, a, mini.id, t0);
+    const holdEnd = t0 + 12 * H;
+    tickMiniDrift(universe, holdEnd + 5 * H);
+    assert.equal(universe.planets[mini.id]!.lastDriftAt, holdEnd);
+    tickMiniDrift(universe, holdEnd + MINI_DRIFT_INTERVAL_MS);
+    assert.equal(universe.planets[mini.id]!.lastDriftAt, holdEnd + MINI_DRIFT_INTERVAL_MS);
+  });
+
+  it("hold-end timing: first step happens right at the 12-hour mark (Micah 12/25)", () => {
     const t0 = 403_000_000;
     const holdEnd = t0 + 12 * H;
     const immediate = holdEnd;
@@ -98,8 +114,9 @@ describe("mini discovery hold (CB-90)", () => {
     const mini = freshMini(universe, t0);
     discoverMiniPlanet(universe, a, mini.id, t0);
     tickMiniDrift(universe, immediate);
-    const movedAtHoldEnd = mini.lastDriftAt !== holdEnd && (mini.lastDriftAt ?? 0) > t0;
-    const stayedAtHoldEnd = mini.lastDriftAt === holdEnd;
+    // A hold-end step sets lastDriftAt to the hold end; no step leaves it at t0.
+    const movedAtHoldEnd = universe.planets[mini.id]!.lastDriftAt === holdEnd;
+    const stayedAtHoldEnd = universe.planets[mini.id]!.lastDriftAt === t0;
     tickMiniDrift(universe, intervalLater);
     const steppedOneIntervalLater = mini.lastDriftAt === intervalLater;
     console.log(
@@ -107,7 +124,9 @@ describe("mini discovery hold (CB-90)", () => {
         " | interval-after-hold-end stayed=" + stayedAtHoldEnd +
         " stepped=" + steppedOneIntervalLater,
     );
-    assert.equal(stayedAtHoldEnd, true);
+    assert.equal(mini.driftHoldUntil, holdEnd);
+    assert.equal(movedAtHoldEnd, true);
+    assert.equal(stayedAtHoldEnd, false);
     assert.equal(steppedOneIntervalLater, true);
   });
 
@@ -176,6 +195,8 @@ describe("mini discovery hold (CB-90)", () => {
     let freeMovesBefore12 = 0;
     let heldMovesBefore12 = 0;
     let heldMovesAfter = 0;
+    let heldMovesAt12 = 0;
+    let heldLastAt12 = 0;
     const step = 30 * M;
     for (let t = t0 + step; t <= t0 + 48 * H; t += step) {
       const before = new Map(ids.map((id) => [id, universe.planets[id]!.coords.system]));
@@ -184,7 +205,11 @@ describe("mini discovery hold (CB-90)", () => {
         if (universe.planets[id]!.coords.system !== before.get(id)) {
           if (t < t0 + 12 * H) heldMovesBefore12++;
           else heldMovesAfter++;
+          if (t === t0 + 12 * H) heldMovesAt12++;
         }
+      }
+      if (t === t0 + 12 * H) {
+        for (const id of held) if (universe.planets[id]!.lastDriftAt === t0 + 12 * H) heldLastAt12++;
       }
       for (const id of free) {
         if (t < t0 + 12 * H && universe.planets[id]!.coords.system !== before.get(id)) freeMovesBefore12++;
@@ -197,12 +222,15 @@ describe("mini discovery hold (CB-90)", () => {
         " heldMovesBefore12h=" + heldMovesBefore12 +
         " unfoundMovesBefore12h=" + freeMovesBefore12 +
         " heldMovesAfter12h=" + heldMovesAfter +
+        " heldMovesAtExactly12h=" + heldMovesAt12 +
+        " heldClockAtHoldEndAfterTick=" + heldLastAt12 +
         " heldDifferFromStartAt48h=" + heldMovedTotal +
         " unfoundDifferFromStartAt48h=" + freeMovedTotal,
     );
     assert.equal(heldMovesBefore12, 0);
     assert.ok(freeMovesBefore12 > 0);
     assert.ok(heldMovesAfter > 0);
+    assert.equal(heldLastAt12, held.length);
   });
 
   it("a Moving Fortress manual relocation clears its discovery hold", () => {
@@ -211,17 +239,19 @@ describe("mini discovery hold (CB-90)", () => {
     const fortId = universe.miniPlanetIds!.find(
       (id) => universe.planets[id]!.flags?.miniKind === "fortress",
     );
-    assert.ok(fortId);
-    const fort = universe.planets[fortId!]!;
+    const id = fortId ?? universe.miniPlanetIds![3]!;
+    if (!fortId) universe.planets[id]!.flags = { mini: true, miniKind: "fortress" };
+    const fortId2 = id;
+    const fort = universe.planets[fortId2]!;
     fort.ownerPlayerId = a;
-    universe.players[a]!.planetIds.push(fortId!);
+    universe.players[a]!.planetIds.push(fortId2);
     fort.resources.deuterium = 10_000_000;
-    discoverMiniPlanet(universe, a, fortId!, t0);
-    assert.equal(universe.planets[fortId!]!.driftHoldUntil, t0 + 12 * H);
-    const res = relocateMovingFortress(universe, a, fortId!, fort.coords.galaxy, fort.coords.system + 5, t0 + H);
+    discoverMiniPlanet(universe, a, fortId2, t0);
+    assert.equal(universe.planets[fortId2]!.driftHoldUntil, t0 + 12 * H);
+    const res = relocateMovingFortress(universe, a, fortId2, fort.coords.galaxy, fort.coords.system + 5 <= MAP_SYSTEMS ? fort.coords.system + 5 : fort.coords.system - 5, t0 + H);
     console.log("CB90_FORTRESS relocate ok=" + res.ok + (res.ok ? "" : " error=" + res.error));
     assert.equal(res.ok, true);
-    assert.equal(universe.planets[fortId!]!.driftHoldUntil, undefined);
-    assert.equal(universe.planets[fortId!]!.lastDriftAt, t0 + H);
+    assert.equal(universe.planets[fortId2]!.driftHoldUntil, undefined);
+    assert.equal(universe.planets[fortId2]!.lastDriftAt, t0 + H);
   });
 });
