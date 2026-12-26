@@ -1366,6 +1366,13 @@ a.message-title:hover {
   min-width: 0;
 }
 
+@media (max-width: 480px) {
+  .fleet-target-row label {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+}
+
 .fleet-target-coords {
   width: 100%;
   max-width: 100%;
