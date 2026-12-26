@@ -926,3 +926,103 @@ button.commander-name {
   font-size: 0.86rem;
   font-variant-numeric: tabular-nums;
 }
+
+/* CB-91a combat report rows and battle detail */
+.combat-row {
+  margin-top: 0.4rem;
+}
+.combat-row-title {
+  margin: 0.2rem 0;
+  font-weight: 700;
+}
+.combat-row-title-win .combat-row-result { color: var(--ok, #4ade80); }
+.combat-row-title-loss .combat-row-result { color: var(--bad, #f87171); }
+.combat-row-title-draw .combat-row-result { color: var(--muted, #94a3b8); }
+.combat-row-sides,
+.battle-panels,
+.battle-boxes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.6rem;
+}
+.combat-row-side,
+.battle-panel,
+.battle-box {
+  border: 1px solid var(--border-color, #2a3242);
+  border-radius: 6px;
+  padding: 0.45rem 0.6rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  background: rgba(255, 255, 255, 0.02);
+}
+.combat-row-attacker { border-left: 3px solid var(--bad, #f87171); }
+.combat-row-defender { border-left: 3px solid var(--ok, #4ade80); }
+.combat-row-role {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  opacity: 0.8;
+}
+.combat-row-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+  margin: 0.35rem 0 0;
+  font-size: 0.88rem;
+}
+.combat-row-joint {
+  font-size: 0.75rem;
+  border: 1px solid var(--border-color, #2a3242);
+  border-radius: 999px;
+  padding: 0 0.4rem;
+}
+.battle-boxes { margin-top: 0.75rem; }
+.battle-loot-box { border-color: color-mix(in srgb, var(--ok, #4ade80) 55%, var(--border-color, #2a3242)); }
+.battle-debris-box { border-color: color-mix(in srgb, var(--accent, #fbbf24) 55%, var(--border-color, #2a3242)); }
+.battle-box h4, .battle-panel h4 { margin: 0 0 0.35rem; }
+.battle-res-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.8rem;
+  margin: 0;
+}
+.battle-res { display: inline-flex; align-items: center; gap: 0.25rem; }
+.battle-res img, .battle-unit img { border-radius: 4px; object-fit: cover; }
+.battle-step-view { margin-top: 0.75rem; }
+.battle-group-label {
+  margin: 0.4rem 0 0.15rem;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  opacity: 0.8;
+}
+.battle-units { list-style: none; margin: 0; padding: 0; }
+.battle-unit {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0;
+  border-bottom: 1px dotted rgba(255, 255, 255, 0.08);
+}
+.battle-unit-count { font-variant-numeric: tabular-nums; }
+.battle-unit-lost {
+  color: var(--bad, #f87171);
+  min-width: 2.5rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.battle-tech { margin: 0.2rem 0; }
+.battle-footer {
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--border-color, #2a3242);
+  padding-top: 0.5rem;
+}
+.battle-footer p { margin: 0.15rem 0; }
+@media (max-width: 640px) {
+  .combat-row-sides,
+  .battle-panels,
+  .battle-boxes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,4 +1,5 @@
 import { recordCombatReport } from "./combat-share.js";
+import { combatTargetName, combatTechSnapshot } from "./combat-report-fields.js";
 import {
   classBonuses,
   allianceBonusesForPlayer,
@@ -307,6 +308,11 @@ export function resolveRaidArrival(
     defenderName: defenderOwner?.name ?? "Unknown",
     originCoords: originPlanet ? { ...originPlanet.coords } : undefined,
     targetCoords: { ...target.coords },
+    targetPlanetName: combatTargetName(target.name),
+    techSnapshot: combatTechSnapshot(
+      effectiveCombatResearch(owner),
+      effectiveCombatResearch(defenderOwner),
+    ),
     attackerBefore: { ...fleet.ships },
     attackerAfter: combat.attackerAfter,
     defenderBefore,

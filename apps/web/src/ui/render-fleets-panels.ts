@@ -488,12 +488,17 @@ export function battleReplayHtml(report: {
   const selected = stored != null && rounds.includes(stored) ? stored : rounds[0]!;
   const playing = openReplay.get(report.id)?.playing ?? false;
   const reduced = battleReplayReducedMotion();
-  const tabs = log
-    .map(
-      (round) =>
-        `<button type="button" class="battle-round-tab${round.round === selected ? " is-active" : ""}" data-battle-round-tab="${round.round}" data-testid="battle-round-tab-${round.round}">R${fmt(round.round)}</button>`,
-    )
-    .join("");
+  const stepTab = (value: number, label: string, testId: string) =>
+    `<button type="button" class="battle-round-tab battle-step-tab${stored === value ? " is-active" : ""}" data-battle-round-tab="${value}" data-testid="${testId}">${label}</button>`;
+  const tabs =
+    stepTab(0, "Start", "battle-step-start") +
+    log
+      .map(
+        (round) =>
+          `<button type="button" class="battle-round-tab${round.round === selected ? " is-active" : ""}" data-battle-round-tab="${round.round}" data-testid="battle-round-tab-${round.round}">R${fmt(round.round)}</button>`,
+      )
+      .join("") +
+    stepTab(-1, "Result", "battle-step-result");
   const panes = log
     .map((round) => roundPaneHtml(round, round.round === selected))
     .join("");
