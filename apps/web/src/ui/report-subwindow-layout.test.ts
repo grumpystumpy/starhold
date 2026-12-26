@@ -82,7 +82,7 @@ describe("report subwindow layout", () => {
     assert.equal(backdrops.length, 3);
     const headers = [
       ...messages.matchAll(
-        /class="report-subwindow-header">[\s\S]*?class="report-subwindow-title">(?:Combat Report|Espionage Report|Expedition Report)[\s\S]*?class="report-subwindow-close ghost"[\s\S]*?data-testid="close-report-window"[\s\S]*?<\/button>\s*<\/div>/g,
+        /class="report-subwindow-header">[\s\S]*?class="report-subwindow-title">(?:Combat Report|Espionage Report|Expedition [Rr]eport)[\s\S]*?class="report-subwindow-close ghost"[\s\S]*?data-testid="close-report-window"[\s\S]*?<\/button>\s*<\/div>/g,
       ),
     ];
     assert.equal(headers.length, 3);
