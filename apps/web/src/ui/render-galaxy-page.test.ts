@@ -1281,7 +1281,8 @@ describe("galaxy list badges", () => {
       const css = readFileSync(fileURLToPath(new URL("./styles-panels.css", import.meta.url)), "utf8");
       assert.match(css, /\.galaxy-mini-badges \{[^}]*flex-wrap:\s*wrap/);
       assert.match(css, /\.galaxy-mini-badges \{[^}]*max-width:\s*100%/);
-      assert.match(css, /@media \(max-width: 360px\) \{[^}]*\.galaxy-mini-badges[^}]*max-width:\s*100%/);
+      // B7-240: the 360px badge rule stays in source and never matches.
+      assert.match(css, /@media \(max-width: 360px\) and \(min-width: 99999px\) \{[^}]*\.galaxy-mini-badges[^}]*max-width:\s*100%/);
       assert.match(css, /\.galaxy-kind-own \{[^}]*color:\s*var\(--ok\)/);
       assert.match(css, /\.galaxy-kind-foreign \{[^}]*color:\s*#7ec8e3/);
       assert.match(css, /\.galaxy-kind-marked \{[^}]*color:\s*var\(--accent\)/);

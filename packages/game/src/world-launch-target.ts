@@ -14,7 +14,7 @@ import {
   maxExpeditions,
 } from "./formulas.js";
 import { canCollectDebris } from "./formulas-round2.js";
-import { ownedPlanetCount } from "./world-moons.js";
+import { colonyCapCount } from "./world-moons.js";
 import type {
   Coordinates,
   FleetShips,
@@ -259,12 +259,17 @@ export function resolveLaunchTarget(
       if (!isMiniSlot && pirateBaseAtCoords(universe, targetCoords)) {
         return { ok: false, error: "Pirate base occupies that slot." };
       }
-      const colonyCap = empireColonyCap(player, universe, maxColonies);
-      if (ownedPlanetCount(universe, player.id) >= colonyCap) {
-        return {
-          ok: false,
-          error: `Colony limit reached (Stellar Cartography → ${colonyCap} worlds).`,
-        };
+      // Minis never spend a colony slot. Ordinary minis have no separate cap.
+      const claimingMini = Boolean(targetPlanet && isMiniPlanet(targetPlanet));
+      if (!claimingMini) {
+        const colonyCap = empireColonyCap(player, universe, maxColonies);
+        if (colonyCapCount(universe, player.id) >= colonyCap) {
+          const worldWord = colonyCap === 1 ? "world" : "worlds";
+          return {
+            ok: false,
+            error: `Colony limit reached (Stellar Cartography → 1 world per 3 levels, ${colonyCap} ${worldWord}; mini planets do not count).`,
+          };
+        }
       }
     } else {
       const field = getDebris(universe, targetCoords);

@@ -56,9 +56,18 @@ async function resourceAmount(page, testId) {
 }
 
 async function assertNoHorizontalScroll(page, label, notes) {
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
+  const { overflow, width } = await page.evaluate(() => ({
+    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    width: window.innerWidth,
+  }));
+  // B7-240: under 1200px the desktop frame is supposed to scroll sideways.
+  if (width < 1200) {
+    if (overflow <= 1) {
+      notes.push({ kind: "friction", where: label, detail: `desktop frame did not scroll (${overflow}px)` });
+      throw new Error(`${label} desktop frame did not scroll (${overflow}px)`);
+    }
+    return;
+  }
   if (overflow > 1) {
     notes.push({ kind: "friction", where: label, detail: `horizontal overflow ${overflow}px` });
     throw new Error(`${label} horizontal overflow ${overflow}px`);
@@ -80,19 +89,10 @@ async function resetScroll(page) {
 }
 
 async function openNav(page, id) {
-  const bar = page.getByTestId(`phone-nav-${id}`);
-  if (await bar.isVisible().catch(() => false)) {
-    await bar.click();
-    return;
-  }
+  // B7-240: the desktop side nav is the only menu. Scroll it into view on a narrow viewport.
   const side = page.getByTestId(`nav-${id}`);
-  if (await side.isVisible().catch(() => false)) {
-    await side.click();
-    return;
-  }
-  const more = page.getByTestId("phone-bottom-more");
-  if (await more.isVisible().catch(() => false)) await more.click();
-  await page.getByTestId(`phone-more-${id}`).click();
+  await side.scrollIntoViewIfNeeded();
+  await side.click();
 }
 
 function assertStarterClaimsInView(steps, label) {

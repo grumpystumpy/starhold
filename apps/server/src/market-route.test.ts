@@ -248,7 +248,8 @@ describe("player trade market routes", () => {
 
       await withUniverse((universe) => {
         universe.players[buyer.view.player.id]!.tradeAcceptValue = 0;
-        universe.planets[seller.view.planet.id]!.resources.crystal = 30_000;
+        // B7-189: level-0 crystal storage cap doubled from 30,000 to 60,000.
+        universe.planets[seller.view.planet.id]!.resources.crystal = 60_000;
       });
       const full = await app.request("/api/market/offers/accept", {
         method: "POST",

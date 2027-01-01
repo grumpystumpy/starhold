@@ -206,7 +206,6 @@ function itemsPanel(view: PlayerView, busy: boolean): string {
         <li class="shop-item-card" data-testid="shop-item-${escapeAttr(selectedItem.id)}" data-balance="${balance}" data-busy="${busy}" data-active="${isBuffActive}" data-target-valid="${targetValid}">
           <div class="shop-item-info">
             <strong data-shop-item-name>${escapeHtml(selectedItem.name)}</strong> <span class="shop-item-cost" data-shop-item-price>${fmt(selectedItem.starshards)} ✦</span>
-            <p data-shop-item-bonus>Bonus: +${selectedItem.bonus}${bonusUnit}</p>
             <p data-shop-item-description>${escapeHtml(selectedItem.description)}</p>
             ${activeBadge}
           </div>

@@ -282,10 +282,6 @@ export function patchMessagesBadge(root: HTMLElement, view: PlayerView): void {
   const unread = inboxUnreadCount(view);
   const link = root.querySelector<HTMLElement>('[data-testid="nav-messages"]');
   if (link) paintUnreadBadge(link, unread, "nav-messages-badge");
-  const phone = root.querySelector<HTMLElement>(
-    '[data-testid="phone-nav-messages"]',
-  );
-  if (phone) paintUnreadBadge(phone, unread, "phone-nav-messages-badge");
 
   const envelope = root.querySelector<HTMLElement>('[data-testid="message-envelope"]');
   if (envelope) {

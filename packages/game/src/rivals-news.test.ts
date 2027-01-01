@@ -379,7 +379,8 @@ describe("galaxy news", () => {
     universe.skipPirateTopUp = true;
     const now = 110_000_000;
     const founder = joinUniverse(universe, "Porter", now);
-    universe.players[founder.player.id]!.research.astrophysics = 1;
+    // B7-227: one extra world needs Stellar Cartography 3 (1 + floor(level/3)).
+    universe.players[founder.player.id]!.research.astrophysics = 3;
     const home = universe.planets[founder.planet.id]!;
     home.ships.colonyShip = 1;
     home.resources.deuterium = 50_000;

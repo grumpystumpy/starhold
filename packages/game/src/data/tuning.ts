@@ -861,7 +861,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
     id: "metalStorage",
     name: "Metal Vault",
     description:
-      "Raises the metal storage cap. Capacity starts at 30,000 and doubles with each level.",
+      "Raises the metal storage cap. Capacity starts at 60,000 and doubles with each level.",
     baseCost: { metal: 1000, crystal: 0, deuterium: 0 },
     costGrowth: 2,
     baseBuildSeconds: 6,
@@ -870,7 +870,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
     id: "crystalStorage",
     name: "Crystal Vault",
     description:
-      "Raises the crystal storage cap. Capacity starts at 30,000 and doubles with each level.",
+      "Raises the crystal storage cap. Capacity starts at 60,000 and doubles with each level.",
     baseCost: { metal: 1000, crystal: 500, deuterium: 0 },
     costGrowth: 2,
     baseBuildSeconds: 6,
@@ -879,7 +879,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
     id: "deutTank",
     name: "Deut Tank",
     description:
-      "Raises the deuterium storage cap. Capacity starts at 30,000 and doubles with each level.",
+      "Raises the deuterium storage cap. Capacity starts at 60,000 and doubles with each level.",
     baseCost: { metal: 1000, crystal: 1000, deuterium: 0 },
     costGrowth: 2,
     baseBuildSeconds: 6,
@@ -1091,7 +1091,7 @@ export const RESEARCH: Record<ResearchId, ResearchDef> = {
     id: "astrophysics",
     name: "Stellar Cartography",
     description:
-      "Each level allows +1 colony (beyond home) and +1 concurrent expedition.",
+      "Every 3 levels allows +1 colony beyond home. Mini planets do not count toward that cap. Each level still allows +1 concurrent expedition.",
     baseCost: { metal: 40, crystal: 80, deuterium: 40 },
     costGrowth: 2.5,
     baseResearchSeconds: 60,
@@ -1334,7 +1334,7 @@ export const ECHO_VAULT_STORAGE_PER = 0.25;
  * `STORAGE_CAP_MULT` is 3 — a 200% increase, so every level holds triple
  * the previous formula.
  */
-export const STORAGE_CAP_BASE = 10_000;
+export const STORAGE_CAP_BASE = 20_000;
 export const STORAGE_CAP_MULT = 3;
 /** Skills and officers each train from level 1 through this cap. */
 export const SKILL_MAX_LEVEL = 10;

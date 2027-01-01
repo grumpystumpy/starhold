@@ -3,9 +3,30 @@
   <head>
     <meta charset="UTF-8" />
     <meta
+      id="starhold-viewport"
       name="viewport"
-      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+      content="width=device-width, initial-scale=1, minimum-scale=0.25, maximum-scale=5, user-scalable=yes, viewport-fit=cover"
     />
+    <script>
+      /* B7-240: real phones get a 1280-wide desktop frame they can pinch-zoom.
+         Run once. After width=1280, innerWidth no longer looks narrow.
+         navigator.webdriver (Playwright) keeps device-width so a 390px
+         viewport can scroll the frame. Never set user-scalable=no or maximum-scale=1. */
+      (function () {
+        try {
+          if (navigator.webdriver) return;
+          var screenWidth = window.screen && screen.width ? screen.width : 1280;
+          var narrow = Math.min(window.innerWidth || 1280, screenWidth) < 1280;
+          if (!narrow) return;
+          var meta = document.getElementById("starhold-viewport");
+          if (!meta) return;
+          meta.setAttribute(
+            "content",
+            "width=1280, initial-scale=1, minimum-scale=0.25, maximum-scale=5, user-scalable=yes, viewport-fit=cover",
+          );
+        } catch (e) {}
+      })();
+    </script>
     <meta name="theme-color" content="#0f1a24" />
     <meta name="color-scheme" content="dark" />
     <meta name="mobile-web-app-capable" content="yes" />

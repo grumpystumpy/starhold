@@ -212,16 +212,18 @@ describe("art credits", () => {
       );
       assert.match(page, /data-testid="help-panel"/);
       assert.match(page, /data-testid="nav-help"/);
-      assert.match(page, /data-testid="phone-more-help"/);
+      // B7-240: Help is in the desktop side nav, not a phone More sheet.
+      assert.doesNotMatch(page, /data-testid="phone-more-help"/);
       const helpLink = page.slice(
         page.indexOf('data-testid="nav-help"') - 120,
         page.indexOf('data-testid="nav-help"'),
       );
       assert.match(helpLink, /nav-link active/);
-      assert.doesNotMatch(
-        page.slice(page.indexOf('data-testid="phone-bottom-nav"'), page.indexOf('data-testid="phone-more"')),
-        /data-account-nav="help"/,
+      const sideNav = page.slice(
+        page.indexOf('data-testid="side-nav"'),
+        page.indexOf('class="shell-main"'),
       );
+      assert.match(sideNav, /data-account-nav="help"/);
     } finally {
       session.accountMenu = previous;
     }

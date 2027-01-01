@@ -20,6 +20,13 @@ describe("render-shop items tab", () => {
     assert.match(html, /data-price="380"/);
     assert.match(html, /Select a moon to buy moon field expansions\./);
 
+    // B7-187: the "Bonus:" line is removed; the granted description line stays.
+    assert.doesNotMatch(html, /data-shop-item-bonus/);
+    assert.doesNotMatch(html, /Bonus:/);
+    assert.equal((html.match(/data-shop-item-description/g) ?? []).length, 6);
+    assert.match(html, /<p data-shop-item-description>Permanently adds \+5 fields capacity to the target planet\.<\/p>/);
+    assert.match(html, /<p data-shop-item-description>Grants \+5% Hull strength for 24 hours\.<\/p>/);
+
     const resHtml = shopPageHtml(view, false, "resources");
     assert.match(resHtml, /1\.5k/);
     assert.match(resHtml, /3k metal, 2k crystal, and 1k deuterium/);

@@ -495,7 +495,7 @@ colonizedAt?: number;  // first successful colonize; drives 8h galaxy reveal
 
 - Expedition outcome `miniPlanet`: reveals coords **only to finder** (`discoveredBy`).
 - Galaxy UI: show mini if viewer discovered it, owns it, **or** `now >= colonizedAt + MINI_GALAXY_VISIBLE_AFTER_MS` (8h after first colonize → visible to **all**).
-- Claim **unoccupied** mini: **Colonizer only** (`colonyShip`) via separate `colonize` mission; counts toward colony cap.
+- Claim **unoccupied** mini: **Colonizer only** (`colonyShip`) via separate `colonize` mission; does **not** count toward the colony cap. Ordinary minis have no cap. A Moving Fortress and a Relic World stay one per commander.
 
 ### Buildings
 

@@ -219,11 +219,12 @@ describe("messages badge", () => {
     const html = shellHtml(view, { error: null, notice: null, busy: false }, "overview", "<div>Main</div>");
     assert.match(html, /data-testid="nav-messages-badge">1</);
     assert.doesNotMatch(html, /data-testid="nav-messages-badge">2</);
-    assert.match(html, /data-testid="phone-nav-messages-badge">1</);
+    // B7-240: the unread badge is on the desktop side nav only.
+    assert.doesNotMatch(html, /data-testid="phone-nav-messages-badge"/);
   });
 });
 
-describe("phone bottom nav", () => {
+describe("desktop side nav", () => {
   function shell(page: "overview" | "buildings" | "fleet" = "overview") {
     const now = 100_000_000;
     const universe = createUniverse("Phone", 1, 1, { lazySeed: true });
@@ -233,56 +234,55 @@ describe("phone bottom nav", () => {
     return { html, playerId: player.id, planetId: planet.id };
   }
 
-  it("renders five bar links and a More sheet with the other pages and account tools", () => {
+  it("renders every page and the account tools in the side nav", () => {
+    // B7-240: the phone bar and More sheet are gone. The same actions stay in the side nav.
     session.phoneMoreOpen = false;
     session.account = null;
     session.accountMenu = null;
     session.inviteShareUrl = null;
     const { html, playerId, planetId } = shell("overview");
-    const bar = html.slice(
-      html.indexOf('data-testid="phone-bottom-nav"'),
-      html.indexOf('data-testid="phone-more"'),
+    const nav = html.slice(
+      html.indexOf('data-testid="side-nav"'),
+      html.indexOf('class="shell-main"'),
     );
     const query = { playerId, planetId };
-    for (const id of ["overview", "fleet", "galaxy", "messages"] as const) {
-      assert.match(bar, new RegExp(`data-nav="${id}"`));
-      assert.match(bar, new RegExp(`data-testid="phone-nav-${id}"`));
+    for (const id of ["overview", "fleet", "galaxy", "messages", "goals", "buildings", "defenses", "shipyard", "research", "simulator", "shop", "highscore", "alliances", "seasons", "empire"] as const) {
+      assert.match(nav, new RegExp(`data-nav="${id}"`));
+      assert.match(nav, new RegExp(`data-testid="nav-${id}"`));
       const href = hrefForPage(id, query).replaceAll("&", "&amp;");
-      assert.match(bar, new RegExp(`href="${href.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`));
+      assert.match(nav, new RegExp(`href="${href.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`));
     }
-    assert.match(bar, /data-testid="phone-bottom-more"/);
-    assert.equal((bar.match(/class="phone-nav-link/g) ?? []).length, 5);
-    assert.match(html, /data-testid="phone-more"[^>]*hidden/);
-    for (const id of ["goals", "buildings", "defenses", "shipyard", "research", "simulator", "shop", "highscore", "alliances", "seasons"]) {
-      assert.match(html, new RegExp(`data-testid="phone-more-${id}"`));
-      assert.match(html, new RegExp(`data-nav="${id}"`));
-    }
-    assert.match(html, /data-testid="phone-more-credits"/);
-    assert.match(html, /data-account-nav="credits"/);
-    assert.match(html, /data-testid="nav-help"/);
-    assert.match(html, /data-testid="phone-more-help"/);
-    assert.match(html, /data-account-nav="help"/);
-    assert.doesNotMatch(bar, /data-testid="nav-help"/);
-    assert.doesNotMatch(bar, /data-testid="phone-more-help"/);
-    assert.doesNotMatch(bar, /data-account-nav="help"/);
-    assert.match(html, /data-testid="phone-more-sound-toggle"/);
-    assert.match(html, /data-sound-toggle/);
-    assert.match(html, /data-testid="phone-push-settings"/);
-    assert.match(html, /data-testid="phone-push-unsupported"/);
+    assert.doesNotMatch(html, /data-testid="phone-bottom-nav"/);
+    assert.doesNotMatch(html, /data-testid="phone-bottom-more"/);
+    assert.doesNotMatch(html, /data-testid="phone-more"/);
+    assert.match(nav, /data-testid="nav-credits"/);
+    assert.match(nav, /data-account-nav="credits"/);
+    assert.match(nav, /data-testid="nav-help"/);
+    assert.match(nav, /data-account-nav="help"/);
+    assert.match(nav, /data-testid="sound-toggle"/);
+    assert.match(nav, /data-sound-toggle/);
+    assert.match(nav, /data-testid="push-settings"/);
+    assert.match(nav, /data-testid="push-unsupported"/);
     assert.doesNotMatch(html, /data-testid="phone-more-security"/);
     assert.doesNotMatch(html, /data-testid="phone-more-invite"/);
+    assert.doesNotMatch(html, /data-testid="phone-more-sound-toggle"/);
+    assert.doesNotMatch(html, /data-testid="phone-push-settings"/);
 
     session.account = { id: "acct", email: "walk@example.com", playerId };
     session.inviteShareUrl = "https://starhold.example/?invite=ABCDEFGH";
     try {
       const signed = shell("overview").html;
-      assert.match(signed, /data-testid="phone-more-security"/);
-      assert.match(signed, /data-account-nav="security"/);
-      assert.match(signed, /data-testid="phone-more-invite"/);
-      assert.match(signed, /data-copy-invite/);
-      assert.match(signed, /Copy invite link/);
-      assert.match(signed, /data-testid="phone-more-invite-fallback"/);
-      assert.match(signed, /data-testid="phone-more-sound"/);
+      const signedNav = signed.slice(
+        signed.indexOf('data-testid="side-nav"'),
+        signed.indexOf('class="shell-main"'),
+      );
+      assert.match(signedNav, /data-testid="nav-security"/);
+      assert.match(signedNav, /data-account-nav="security"/);
+      assert.match(signedNav, /data-testid="copy-invite"/);
+      assert.match(signedNav, /data-copy-invite/);
+      assert.match(signedNav, /Copy invite link/);
+      assert.match(signedNav, /data-testid="invite-link-fallback"/);
+      assert.match(signedNav, /data-testid="sound-settings"/);
     } finally {
       session.account = null;
       session.inviteShareUrl = null;
@@ -290,19 +290,19 @@ describe("phone bottom nav", () => {
     }
   });
 
-  it("marks the open primary page and marks More when that page lives in the sheet", () => {
+  it("marks the open page on the side nav", () => {
+    // B7-240: the active mark stays on the desktop side nav link.
     session.accountMenu = null;
     session.phoneMoreOpen = false;
     const overview = shell("overview").html;
-    assert.match(overview, /class="phone-nav-link active" data-nav="overview"/);
-    assert.doesNotMatch(overview, /class="phone-nav-link active" data-phone-more/);
+    assert.match(overview, /class="nav-link active" data-nav="overview"/);
+    assert.doesNotMatch(overview, /class="phone-nav-link active"/);
     const buildings = shell("buildings").html;
-    assert.match(buildings, /class="phone-nav-link active" data-phone-more/);
     assert.match(buildings, /class="nav-link active" data-nav="buildings"/);
-    assert.doesNotMatch(buildings, /class="phone-nav-link active" data-nav="overview"/);
+    assert.doesNotMatch(buildings, /class="nav-link active" data-nav="overview"/);
     const fleet = shell("fleet").html;
-    assert.match(fleet, /class="phone-nav-link active" data-nav="fleet"/);
-    assert.doesNotMatch(fleet, /class="phone-nav-link active" data-phone-more/);
+    assert.match(fleet, /class="nav-link active" data-nav="fleet"/);
+    assert.doesNotMatch(fleet, /class="phone-nav-link active"/);
   });
 });
 
@@ -655,14 +655,12 @@ describe("nav shortcuts", () => {
     assert.match(html, new RegExp(`href="${fleetHref.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`));
     assert.match(html, new RegExp(`href="${treeHref.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`));
     assert.match(html, new RegExp(`href="${energyHref.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`));
-    assert.match(html, /data-testid="phone-shortcut-fleet-movement"/);
-    assert.match(html, /data-testid="phone-more-shortcut-tech-tree"/);
-    assert.match(html, /data-testid="phone-more-shortcut-resource-energy"/);
-    const bar = html.slice(
-      html.indexOf('data-testid="phone-bottom-nav"'),
-      html.indexOf('data-testid="phone-more"'),
-    );
-    assert.equal((bar.match(/class="phone-nav-link/g) ?? []).length, 5);
+    // B7-240: shortcuts stay beside the desktop side-nav links. Phone shortcut copies are gone.
+    assert.doesNotMatch(html, /data-testid="phone-shortcut-fleet-movement"/);
+    assert.doesNotMatch(html, /data-testid="phone-more-shortcut-tech-tree"/);
+    assert.doesNotMatch(html, /data-testid="phone-more-shortcut-resource-energy"/);
+    assert.doesNotMatch(html, /data-testid="phone-bottom-nav"/);
+    assert.equal((html.match(/data-testid="nav-shortcut-/g) ?? []).length, 3);
     assert.match(pageHtml("fleet", view, false, null), /id="fleet-movement"/);
     assert.match(pageHtml("research", view, false, null), /id="research-tree"/);
     assert.match(pageHtml("buildings", view, false, null), /id="resource-energy-settings"/);

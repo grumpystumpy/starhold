@@ -110,9 +110,10 @@ describe("playtest fixes", () => {
       1_700_000_000_000,
       false,
     );
-    assert.match(vault, /30k/);
+    // B7-189: base storage doubled, so level 0 holds 60k and level 1 holds 120k.
     assert.match(vault, /60k/);
-    assert.match(vault, /Capacity starts at 30,000/);
+    assert.match(vault, /120k/);
+    assert.match(vault, /Capacity starts at 60,000/);
   });
 
   it("shows queue-full and research prerequisite details", () => {
@@ -890,7 +891,8 @@ describe("visual polish stylesheet", () => {
 
   it("keeps the phone Galaxy compaction inside a max-width 639px block", async () => {
     const css = await readFile(new URL("./styles-polish.css", import.meta.url), "utf8");
-    const phone = cssMediaBlock(css, /@media\s*\(\s*max-width:\s*639px\s*\)\s*\{/);
+    // B7-240: the 639px Galaxy compaction stays in source and never matches.
+    const phone = cssMediaBlock(css, /@media\s*\(\s*max-width:\s*639px\s*\)\s*and\s*\(\s*min-width:\s*99999px\s*\)\s*\{/);
     assert.match(phone, /\[data-testid="galaxy-panel"\]/);
     assert.match(phone, /\[data-testid="galaxy-slots"\]/);
     assert.match(phone, /\.resource-bar/);

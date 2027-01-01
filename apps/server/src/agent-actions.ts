@@ -1,3 +1,4 @@
+import { queueActiveResearch } from "./research-payer.js";
 import {
   abandonColony,
   abandonOccupation,
@@ -64,7 +65,6 @@ import {
   proposeAllianceStrike,
   queueBuildingUpgrade,
   queueDefenseBuild,
-  queueResearch,
   queueShipBuild,
   raiseOfficer,
   recallFleet,
@@ -284,7 +284,7 @@ export async function runAgentActions(
           break;
         }
         result = fromGame(
-          queueResearch(universe, playerId, item.id as ResearchId, now, planetId),
+          queueActiveResearch(universe, playerId, item.id as ResearchId, now, item),
         );
         break;
       }

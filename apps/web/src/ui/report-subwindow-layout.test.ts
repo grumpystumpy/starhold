@@ -63,7 +63,8 @@ describe("report subwindow layout", () => {
     const close = ruleBody(css, ".report-subwindow-close");
     assert.match(close, /cursor:\s*pointer/);
 
-    const phone = mediaBlock(css, /@media\s*\(\s*max-width:\s*640px\s*\)\s*\{/, ".report-subwindow-backdrop");
+    // B7-240: the narrow report block stays in source and never matches.
+    const phone = mediaBlock(css, /@media\s*\(\s*max-width:\s*640px\s*\)\s*and\s*\(\s*min-width:\s*99999px\s*\)\s*\{/, ".report-subwindow-backdrop");
     const phoneBackdrop = ruleBody(phone, ".report-subwindow-backdrop");
     assert.match(phoneBackdrop, /align-items:\s*flex-start/);
     assert.match(phoneBackdrop, /padding:\s*0\.75rem\s+0\.5rem/);

@@ -466,7 +466,6 @@ export function researchRow(
       ...requiredResearch,
       `Best lab L${fmt(lab)}`,
       `Current L${fmt(level)}`,
-      `Pays from ${payer.name}`,
     ],
     blocked: shownReason,
     icon: RESEARCH_ART[id],

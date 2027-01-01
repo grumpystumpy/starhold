@@ -20,7 +20,8 @@ function foundColonies(
   startNow: number,
 ): string[] {
   const player = universe.players[playerId]!;
-  player.research.astrophysics = Math.max(player.research.astrophysics ?? 0, count);
+  // B7-227: cap is 1 + floor(level/3), so `count` extra worlds need level count * 3.
+  player.research.astrophysics = Math.max(player.research.astrophysics ?? 0, count * 3);
   player.research.computerTech = Math.max(player.research.computerTech ?? 0, 6);
   const ids: string[] = [];
   let now = startNow;

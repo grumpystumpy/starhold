@@ -65,7 +65,8 @@ function addColony(universe: UniverseState, playerId: string) {
   universe.planets[colony.id] = colony;
   universe.planets[moon.id] = moon;
   player.planetIds = [...player.planetIds, colony.id, moon.id];
-  player.research.astrophysics = 1;
+  // B7-227: home + one colony needs cap 2, which is Stellar Cartography 3.
+  player.research.astrophysics = 3;
   universe.players[player.id] = player;
   universe.debris[coordsKey(coords)] = { coords: { ...coords }, metal: 50, crystal: 25 };
   return { player, home, colony, moon, coords };

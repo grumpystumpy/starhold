@@ -89,6 +89,87 @@ describe("agent connector", () => {
     delete process.env.STARHOLD_E2E;
   });
 
+  it("B7-186 MCP research pays only from the active planet and rejects a different payer", async () => {
+    const app = createApp();
+    const { cookie, playerId, planet } = await signupJoin(app, "b7186@example.com", "ResearchPilot");
+    const colonyId = "col_b7186_mcp";
+    await withUniverse((universe) => {
+      const player = universe.players[playerId]!;
+      const home = universe.planets[planet.id]!;
+      home.buildings.researchLab = 4;
+      home.resources = { metal: 50_000, crystal: 50_000, deuterium: 20_000 };
+      home.lastTickAt = Date.now();
+      const colony = structuredClone(home);
+      colony.id = colonyId;
+      colony.name = "Far Holding";
+      colony.coords = { ...home.coords, slot: home.coords.slot === 15 ? 14 : home.coords.slot + 1 };
+      colony.buildQueue = [];
+      colony.shipQueue = [];
+      colony.defenseQueue = [];
+      colony.moonId = null;
+      universe.planets[colonyId] = colony;
+      player.planetIds.push(colonyId);
+      player.activePlanetId = home.id;
+      player.research.energyTech = 0;
+    });
+    const created = await app.request("/api/account/agent-keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ label: "bot" }),
+    });
+    const { key } = (await created.json()) as { key: string };
+    const act = async (actions: Record<string, unknown>[]) => {
+      const payload = toolPayload(
+        await (await mcp(app, key, "tools/call", { name: "act", arguments: { actions } })).json(),
+      ) as { results: Array<{ ok: boolean; err?: string }> };
+      return payload.results;
+    };
+    const snapshot = async () => {
+      let result = { home: 0, colony: 0, queue: 0, paidFrom: "", paidCrystal: 0, active: "" };
+      await withUniverse((universe) => {
+        const player = universe.players[playerId]!;
+        const front = player.researchQueue[0];
+        result = {
+          home: universe.planets[planet.id]!.resources.crystal,
+          colony: universe.planets[colonyId]!.resources.crystal,
+          queue: player.researchQueue.length,
+          paidFrom: front?.paidFromPlanetId ?? "",
+          paidCrystal: front?.paidCost?.crystal ?? 0,
+          active: player.activePlanetId,
+        };
+      });
+      return result;
+    };
+
+    for (const field of ["planet", "planetId", "paidFromPlanetId", "researchPayFromId"]) {
+      const rejected = await act([{ a: "research", id: "energyTech", [field]: colonyId }]);
+      assert.equal(rejected[0]?.ok, false, field);
+      assert.equal(
+        rejected[0]?.err,
+        "Research pays from the active planet. Select the planet before starting research.",
+        field,
+      );
+      const unchanged = await snapshot();
+      assert.equal(unchanged.queue, 0, field);
+      assert.ok(unchanged.home >= 50_000 && unchanged.home < 50_001, field);
+      assert.equal(unchanged.colony, 50_000, field);
+    }
+
+    const started = await act([
+      { a: "selectPlanet", planet: colonyId },
+      { a: "research", id: "energyTech", planet: colonyId },
+    ]);
+    assert.equal(started[0]?.ok, true, started[0]?.err);
+    assert.equal(started[1]?.ok, true, started[1]?.err);
+    const after = await snapshot();
+    assert.equal(after.active, colonyId);
+    assert.equal(after.queue, 1);
+    assert.equal(after.paidFrom, colonyId);
+    assert.ok(after.paidCrystal > 0);
+    assert.ok(Math.abs(after.colony - (50_000 - after.paidCrystal)) < 1);
+    assert.ok(after.home >= 50_000 && after.home < 50_001);
+  });
+
   it("creates, lists, hashes, and revokes keys; stores no plaintext", async () => {
     const app = createApp();
     const { cookie } = await signupJoin(app, "keys@example.com", "KeyPilot");
@@ -502,7 +583,8 @@ describe("agent connector", () => {
     await withUniverse((universe) => {
       const player = universe.players[playerId]!;
       const home = universe.planets[planet.id]!;
-      player.research.astrophysics = 1;
+      // B7-227: one extra world needs Stellar Cartography 3 (1 + floor(level/3)).
+      player.research.astrophysics = 3;
       home.ships.colonyShip = 1;
       home.resources = { metal: 20_000, crystal: 20_000, deuterium: 20_000 };
       const galaxy = galaxyViewFor(
@@ -626,7 +708,8 @@ describe("agent connector", () => {
     const universe = createUniverse("Measure Drift", 8);
     const joined = joinUniverse(universe, "MeasurePilot", 50_000_000);
     const player = universe.players[joined.player.id]!;
-    player.research.astrophysics = 3;
+    // B7-227: home + 3 colonies needs cap 4, which is Stellar Cartography 9.
+    player.research.astrophysics = 9;
     const home = universe.planets[joined.planet.id]!;
     home.ships.colonyShip = 3;
     home.resources = { metal: 50_000, crystal: 50_000, deuterium: 50_000 };
