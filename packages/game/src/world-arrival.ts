@@ -63,7 +63,7 @@ import {
   playerOwnsMiniKind,
   tickMiniDrift,
 } from "./world-mini.js";
-import { ownedPlanetCount } from "./world-moons.js";
+import { colonyCapCount } from "./world-moons.js";
 import { playerBoosts } from "./world-boosts.js";
 import {
   disbandCappedOverduePirateRaids,
@@ -283,8 +283,6 @@ export function resolveFleetArrival(
         isUnclaimedMini(occupied) &&
         playerKnowsMini(universe, owner.id, occupied.id, now) &&
         hasCradle &&
-        ownedPlanetCount(universe, owner.id) <
-          empireColonyCap(owner, universe, maxColonies) &&
         !(
           (miniKindOf(occupied) === "fortress" ||
             miniKindOf(occupied) === "relic") &&
@@ -322,7 +320,7 @@ export function resolveFleetArrival(
         // Slot taken — fleet returns with Colonizer intact.
       } else if (!hasCradle && !hasArk) {
       } else if (
-        ownedPlanetCount(universe, owner.id) >=
+        colonyCapCount(universe, owner.id) >=
         empireColonyCap(owner, universe, maxColonies)
       ) {
       } else {

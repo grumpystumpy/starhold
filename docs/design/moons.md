@@ -13,7 +13,7 @@ Planets can gain a **moon** after heavy combat debris — a second body at the s
 | Ownership | Moon owned by the **planet owner** at formation |
 | Slots | Moons do **not** consume galaxy slots; `planetAtCoords` / `nextCoords` ignore moons |
 | Empire list | Moon ids are in `player.planetIds` (switcher / transport / deploy / jump) |
-| Colony cap | `maxColonies` counts **planets only** (not moons) |
+| Colony cap | `maxColonies` is `1 + floor(Stellar Cartography / 3)` and counts **regular planets only** (not moons, not mini planets) |
 
 ## Formation
 
@@ -60,7 +60,7 @@ Requires Crater Hab ≥ 1 to build.
 ## Tests
 
 - Debris below threshold / existing moon → no formation
-- Controlled seed → moon forms; parent/moon links; colony cap ignores moon
+- Controlled seed → moon forms; parent/moon links; colony cap ignores the moon
 - Cannot queue mine / lab on moon; can queue lunarBase / jumpGate
 - Horizon Scanner lists outbound fleet in range (not only same system at level ≥ 2)
 - Fold Bridge docks ships on target moon; rejects planet origin / ungated moons

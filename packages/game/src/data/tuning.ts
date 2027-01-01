@@ -1091,7 +1091,7 @@ export const RESEARCH: Record<ResearchId, ResearchDef> = {
     id: "astrophysics",
     name: "Stellar Cartography",
     description:
-      "Each level allows +1 colony (beyond home) and +1 concurrent expedition.",
+      "Every 3 levels allows +1 colony beyond home. Mini planets do not count toward that cap. Each level still allows +1 concurrent expedition.",
     baseCost: { metal: 40, crystal: 80, deuterium: 40 },
     costGrowth: 2.5,
     baseResearchSeconds: 60,

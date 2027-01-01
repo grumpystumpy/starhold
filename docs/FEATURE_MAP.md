@@ -516,9 +516,19 @@ An occupy win on a mini planet already captures it: `ownerPlayerId` and `planetI
 
 Pending build, ship, defense, and research items can move up or down. The running front item stays first. This uses the existing `reorderQueue` helper and `POST /api/queue/reorder`. The route checks that the session owns `playerId`. A queue of one or two items has no move buttons. On a longer queue, Up and Down appear only on the pending tail. Up is omitted on the first pending item, and Down is omitted on the last. The client sends the full id list with the front id still first.
 
+## Colony cap
+
+`maxColonies` in `packages/game/src/formulas-combat.ts` is `1 + floor(Stellar Cartography / 3)`. A level below 0 counts as 0. `empireColonyCap` in `packages/game/src/formulas-round3.ts` still adds the Expansionist `colonySlots` bonus (+2) and one slot for a Forward Operating Beacon. `maxExpeditions` is unchanged (`1 + level`).
+
+The cap counts owned planets that are not moons and not mini planets (`colonyCapCount` in `packages/game/src/world-moons.ts`, using `isMiniPlanet`). `ownedPlanetCount` still counts every non-moon body, including minis, for highscores and the midgame extra-colony card. Adding minis does not change the cap count.
+
+Colonizing, claiming, or capturing a mini never checks this cap. Ordinary minis have no cap. A Moving Fortress and a Relic World stay one per commander (`playerOwnsMiniKind`). A commander already over the cap keeps every planet and its contents. They cannot found another regular colony until `colonyCapCount` is under the cap. Two regular colonize flights can both launch when one slot remains; only the first to arrive founds a world, and the other returns with its Colonizer.
+
+The launch error is `Colony limit reached (Stellar Cartography → 1 world per 3 levels, N world(s); mini planets do not count).` Stellar Cartography's catalog line and the research output line say the same rule. No new save fields and no schema bump. Older saves are not trimmed.
+
 ## Abandon colony
 
-A commander can abandon an owned colony that is not the homeworld. `abandonColony` in `packages/game/src/world-abandon-colony.ts` removes that planet and its moon from `universe.planets` and from `player.planetIds`. Buildings, docked ships, defenses, and resources on both bodies are lost. Debris at those coordinates stays. If `activePlanetId` was the colony or its moon, it switches to `homePlanetId`. `ownedPlanetCount` drops by one, so `empireColonyCap` has a free slot and those coordinates can be colonized again.
+A commander can abandon an owned colony that is not the homeworld. `abandonColony` in `packages/game/src/world-abandon-colony.ts` removes that planet and its moon from `universe.planets` and from `player.planetIds`. Buildings, docked ships, defenses, and resources on both bodies are lost. Debris at those coordinates stays. If `activePlanetId` was the colony or its moon, it switches to `homePlanetId`. Abandoning a regular colony drops `colonyCapCount` by one, so `empireColonyCap` has a free slot. Abandoning a mini planet does not, because minis never used a slot. `ownedPlanetCount` still drops for either body.
 
 The homeworld cannot be abandoned. A moon cannot be abandoned by itself. If the commander has any fleet in flight whose origin or target is that planet or its moon, abandon is rejected and they are told to wait for the fleet to return. Other players' fleets already flying at the colony stay in `fleets`. Arrival still follows `packages/game/src/world-arrival.ts` when the target is missing. This is not occupation and does not call `abandonOccupation`.
 

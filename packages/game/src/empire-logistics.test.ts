@@ -25,7 +25,8 @@ describe("empire logistics — deploy park", () => {
   it("deploy to own colony docks ships (no return leg)", () => {
     const universe = createUniverse("Park Drift", 8);
     const a = joinUniverse(universe, "Porter", 110_000_000);
-    universe.players[a.player.id].research.astrophysics = 1;
+    // B7-227: one extra world needs Stellar Cartography 3 (1 + floor(level/3)).
+    universe.players[a.player.id].research.astrophysics = 3;
     universe.planets[a.planet.id].ships.colonyShip = 1;
     universe.planets[a.planet.id].ships.scout = 4;
     universe.planets[a.planet.id].resources.deuterium = 5_000;

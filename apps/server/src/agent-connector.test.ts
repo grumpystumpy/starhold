@@ -502,7 +502,8 @@ describe("agent connector", () => {
     await withUniverse((universe) => {
       const player = universe.players[playerId]!;
       const home = universe.planets[planet.id]!;
-      player.research.astrophysics = 1;
+      // B7-227: one extra world needs Stellar Cartography 3 (1 + floor(level/3)).
+      player.research.astrophysics = 3;
       home.ships.colonyShip = 1;
       home.resources = { metal: 20_000, crystal: 20_000, deuterium: 20_000 };
       const galaxy = galaxyViewFor(
@@ -626,7 +627,8 @@ describe("agent connector", () => {
     const universe = createUniverse("Measure Drift", 8);
     const joined = joinUniverse(universe, "MeasurePilot", 50_000_000);
     const player = universe.players[joined.player.id]!;
-    player.research.astrophysics = 3;
+    // B7-227: home + 3 colonies needs cap 4, which is Stellar Cartography 9.
+    player.research.astrophysics = 9;
     const home = universe.planets[joined.planet.id]!;
     home.ships.colonyShip = 3;
     home.resources = { metal: 50_000, crystal: 50_000, deuterium: 50_000 };

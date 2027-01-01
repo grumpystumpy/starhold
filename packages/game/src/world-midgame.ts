@@ -15,7 +15,7 @@ export interface MidgameBriefingFacts {
   onboardingDismissed: boolean;
   onboardingAllClaimed: boolean;
   midgameBriefingDismissed?: boolean;
-  /** Owned worlds that are not moons. Same count as the colony cap. */
+  /** Owned worlds that are not moons, including mini planets. Not the colony cap. */
   colonyCount: number;
   ownsMoon: boolean;
   sensorArrayLevel: number;

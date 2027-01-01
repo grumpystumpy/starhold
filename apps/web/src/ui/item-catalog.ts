@@ -6,6 +6,8 @@ import {
   mineOutputPerHour,
   solarEnergy,
   storageCap,
+  maxColonies,
+  maxExpeditions,
   type BuildingId,
   type ResearchId,
   type Resources,
@@ -159,7 +161,7 @@ export function researchOutputDelta(id: ResearchId, level: number): string | nul
     case "espionageTech":
       return null;
     case "astrophysics":
-      return `Extra colonies and expeditions ${fmt(now)} → ${fmt(next)}`;
+      return `Worlds ${fmt(maxColonies(now))} → ${fmt(maxColonies(next))} (1 per 3 Stellar Cartography levels; mini planets do not count). Expeditions ${fmt(maxExpeditions(now))} → ${fmt(maxExpeditions(next))}`;
     case "computerTech":
       return `Extra fleet missions ${fmt(now)} → ${fmt(next)}`;
     case "queueLogistics":

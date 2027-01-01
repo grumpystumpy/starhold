@@ -1608,7 +1608,8 @@ export function maxFleetSlots(computerTech: number): number {
 }
 
 export function maxColonies(astrophysics: number): number {
-  return 1 + Math.max(0, astrophysics);
+  // B7-227: one world per three Stellar Cartography levels, plus the home world.
+  return 1 + Math.floor(Math.max(0, astrophysics) / 3);
 }
 
 /** Concurrent deep-space expeditions (home empire). */

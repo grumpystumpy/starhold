@@ -3,10 +3,11 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { MINI_DRIFT_INTERVAL_MS, SPY_REPORT_TTL_MS, UNIVERSE_SCHEMA_VERSION, WAR_DURATION_MS } from "./catalog.js";
-import { allianceBonusesForPlayer, emptyDefenses, flightSecondsOneWay, fuelCostOneWay, resolveCombat, effectiveCombatResearch, researchUpgradeCost, researchUpgradeSeconds } from "./formulas.js";
+import { allianceBonusesForPlayer, emptyDefenses, empireColonyCap, flightSecondsOneWay, fuelCostOneWay, maxColonies, resolveCombat, effectiveCombatResearch, researchUpgradeCost, researchUpgradeSeconds } from "./formulas.js";
 import { advanceUniverse, playerStateTickDue } from "./world-arrival.js";
 import { claimDailyChest, createAlliance, createUniverse, dailyChestView, ensureAllianceWars, ensureUniverseShape, joinUniverse, launchFleet, leaveAlliance, noteGoalMetric, playerView } from "./world.js";
 import { migrateOrResetUniverse } from "./world-migrate.js";
+import { colonyCapCount } from "./world-moons.js";
 import { galaxyEventDebrisMult, galaxyEventShieldMods } from "./world-galaxy-events.js";
 import { goalsView, utcWeekKey } from "./world-goals.js";
 import { graduateNewbieProtection } from "./world-protection.js";
@@ -463,6 +464,120 @@ describe("cross-version save fixtures", () => {
       assert.deepEqual(report!.defenderAfter, expected.defenderAfter);
     } finally {
       restore();
+    }
+  });
+
+  it("B7-227 keeps planets over the new colony cap, plus minis, across reload and tick", () => {
+    const raw = readUniverse("pre-row-save.json");
+    const loaded = migrateOrResetUniverse(structuredClone(raw));
+    assert.equal(loaded.didReset, false);
+    const universe = loaded.universe;
+    const playerId = "plyr_fixture_row";
+    const homeId = "plnt_fixture_row";
+    const player = universe.players[playerId]!;
+    const home = universe.planets[homeId]!;
+    assert.equal(player.research.astrophysics ?? 0, 0);
+    assert.equal(empireColonyCap(player, universe, maxColonies), 1);
+    const now = home.lastTickAt;
+    const template = home.buildQueue[0];
+    assert.ok(template);
+
+    const bodies: { id: string; mini: boolean }[] = [
+      { id: "plnt_overcap_0", mini: false },
+      { id: "plnt_overcap_1", mini: false },
+      { id: "mini:1:40:20", mini: true },
+      { id: "mini:1:40:21", mini: true },
+      { id: "mini:1:41:22", mini: true },
+    ];
+    for (const [index, spec] of bodies.entries()) {
+      const body = structuredClone(home);
+      body.id = spec.id;
+      body.name = spec.mini ? `Held Mini ${index}` : `Over Cap ${index}`;
+      body.coords = spec.mini
+        ? { galaxy: 1, system: 40 + (index - 2), slot: 20 + (index - 2) }
+        : { galaxy: 1, system: 12, slot: 3 + index };
+      body.kind = "planet";
+      body.parentPlanetId = null;
+      body.moonId = null;
+      body.ownerPlayerId = playerId;
+      body.flags = spec.mini
+        ? { mini: true, miniKind: index === 4 ? "ironwater" : "standard" }
+        : undefined;
+      body.resources = { metal: 8000 + index, crystal: 700 + index, deuterium: 60 + index };
+      body.buildings = { ...body.buildings, metalMine: 3 + index, crystalMine: 2 };
+      body.lastTickAt = now;
+      body.colonizedAt = now - 5_000;
+      body.lastDriftAt = now;
+      const queue = structuredClone(template);
+      queue.id = `q_keep_${index}`;
+      queue.workSeconds = 100_000;
+      queue.startedAt = now;
+      queue.completesAt = now + 100_000_000;
+      body.buildQueue = [queue];
+      body.shipQueue = [];
+      body.defenseQueue = [];
+      universe.planets[spec.id] = body;
+      player.planetIds.push(spec.id);
+      if (spec.mini) {
+        if (!universe.miniPlanetIds) universe.miniPlanetIds = [];
+        universe.miniPlanetIds.push(spec.id);
+      }
+    }
+    assert.equal(colonyCapCount(universe, playerId), 3);
+    assert.ok(colonyCapCount(universe, playerId) > empireColonyCap(player, universe, maxColonies));
+
+    const ids = [homeId, ...bodies.map((spec) => spec.id)];
+    const before = Object.fromEntries(
+      ids.map((id) => {
+        const body = universe.planets[id]!;
+        return [
+          id,
+          {
+            name: body.name,
+            coords: { ...body.coords },
+            kind: body.kind,
+            mini: Boolean(body.flags?.mini),
+            miniKind: body.flags?.miniKind ?? null,
+            metalMine: body.buildings.metalMine,
+            crystalMine: body.buildings.crystalMine ?? 0,
+            queue: body.buildQueue[0]?.id ?? null,
+            owner: body.ownerPlayerId,
+            metal: body.resources.metal,
+            crystal: body.resources.crystal,
+            deuterium: body.resources.deuterium,
+          },
+        ];
+      }),
+    );
+    const energy = player.research.energyTech;
+    const researchQueue = player.researchQueue[0]?.id;
+
+    const again = migrateOrResetUniverse(structuredClone(universe));
+    assert.equal(again.didReset, false);
+    assert.equal(again.universe.schemaVersion, UNIVERSE_SCHEMA_VERSION);
+    tick(again.universe, now + 1000);
+    const reloaded = again.universe;
+    const rePlayer = reloaded.players[playerId]!;
+    assert.deepEqual(rePlayer.planetIds, player.planetIds);
+    assert.equal(rePlayer.research.energyTech, energy);
+    assert.equal(rePlayer.researchQueue[0]?.id, researchQueue);
+    assert.equal(colonyCapCount(reloaded, playerId), 3);
+    for (const id of ids) {
+      const body = reloaded.planets[id];
+      const snap = before[id]!;
+      assert.ok(body, id);
+      assert.equal(body.name, snap.name);
+      assert.deepEqual(body.coords, snap.coords);
+      assert.equal(body.kind, snap.kind);
+      assert.equal(Boolean(body.flags?.mini), snap.mini);
+      assert.equal(body.flags?.miniKind ?? null, snap.miniKind);
+      assert.equal(body.buildings.metalMine, snap.metalMine);
+      assert.equal(body.buildings.crystalMine ?? 0, snap.crystalMine);
+      assert.equal(body.buildQueue[0]?.id ?? null, snap.queue);
+      assert.equal(body.ownerPlayerId, snap.owner);
+      assert.ok(body.resources.metal >= snap.metal);
+      assert.ok(body.resources.crystal >= snap.crystal);
+      assert.ok(body.resources.deuterium >= snap.deuterium);
     }
   });
 });

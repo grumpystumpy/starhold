@@ -349,6 +349,7 @@ export {
   moonChancePercent,
   moonRoll,
   ownedPlanetCount,
+  colonyCapCount,
   scannerSystemSpans,
   sensorPhalanxRange,
   systemCoveredByScanner,

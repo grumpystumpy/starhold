@@ -18,7 +18,7 @@ Empire-wide techs that gate flight, combat, espionage depth, colonies, and fleet
 - **Pulse Drive:** +10% fleet cruise speed per level.
 - **Ordnance Doctrine / Hull Weave / Aegis Lattice:** +8% to matching combat terms.
 - **Shadow Optics:** spy report detail vs target lab (see [espionage.md](./espionage.md)).
-- **Stellar Cartography:** colony count = 1 + level.
+- **Stellar Cartography:** colony count = 1 + floor(level / 3). Mini planets do not count. Expeditions stay 1 + level.
 - **Fleet OS:** simultaneous fleet missions = 1 + level.
 
 ## Balance notes
