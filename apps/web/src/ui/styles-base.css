@@ -723,30 +723,6 @@ button.ghost {
   margin-top: 0.25rem;
 }
 
-.research-pay {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.research-pay select,
-#research-pay-from {
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-  min-height: 44px;
-  font-size: 16px; /* Ensure font size is large enough */
-}
-
-@media (max-width: 480px) {
-  .research-pay select,
-  #research-pay-from {
-    font-size: 12px; /* Reduce font size for phones */
-  }
-}
-
 .icon-frame {
   --frame: var(--accent);
   display: inline-grid;

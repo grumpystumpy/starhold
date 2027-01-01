@@ -7,11 +7,10 @@ import { researchUpgradeCost, type PlayerView } from "@starhold/game";
 import { doResearch } from "../main-actions-build";
 import { dispatchArmedResearch } from "../main-handlers-pointer";
 import { session } from "../session";
-import { fmt } from "./format";
 import { pageHtml } from "./render-pages";
 import { researchRow } from "./render-chrome-rows";
 import { researchTreeMapHtml } from "./render-research-tree";
-import { resetResearchPayFrom, syncResearchPayFrom } from "./research-pay";
+import { researchPayer } from "./research-pay";
 
 function view(extraOwned = true): PlayerView {
   const home = {
@@ -76,7 +75,6 @@ function view(extraOwned = true): PlayerView {
 }
 
 beforeEach(() => {
-  resetResearchPayFrom();
   session.view = null;
   session.busy = false;
   session.error = null;
@@ -85,23 +83,23 @@ beforeEach(() => {
 });
 
 describe("B7-150 research pay selector", () => {
-  it("B7-150 renders the selector only with more than one body and keeps the choice across a repaint", () => {
+  // B7-186: the Pay from selector is removed; research pays from the open planet.
+  it("B7-186 renders no Pay from selector, with one body or several", () => {
     const one = pageHtml("research", view(false), false, null);
     assert.equal(one.includes('data-testid="research-pay-from"'), false);
 
     const base = view(true);
     const first = pageHtml("research", base, false, null);
-    assert.match(first, /id="research-pay-from"/);
-    assert.match(first, /data-testid="research-pay-from"/);
-    assert.match(first, /Pay from/);
-    assert.match(first, new RegExp(`<option value="home" selected>Home \\(1:23:4\\) · ${fmt(12_000)} / ${fmt(0)} / ${fmt(3_000)}</option>`));
-    assert.match(first, /Rich \(1:23:8\) · 12k \/ 8k \/ 3k/);
-    assert.equal(syncResearchPayFrom(base), "home");
+    assert.doesNotMatch(first, /id="research-pay-from"/);
+    assert.doesNotMatch(first, /data-testid="research-pay-from"/);
+    assert.doesNotMatch(first, /Pay from/);
+    assert.doesNotMatch(first, /<option value="home" selected>Home \(1:23:4\)/);
+    assert.doesNotMatch(first, /Rich \(1:23:8\) \u00b7 12k \/ 8k \/ 3k/);
+    assert.equal(researchPayer(base).id, "home");
 
-    session.researchPayFromId = "rich";
     const again = researchPayFrom(base);
-    assert.match(again, /<option value="rich" selected>/);
-    assert.doesNotMatch(again, /<option value="home" selected>/);
+    assert.doesNotMatch(again, /<option value="rich" selected>/);
+    assert.doesNotMatch(again, /<select[^>]*research-pay/);
 
     const missing = view(true);
     missing.ownedPlanets = missing.ownedPlanets.map((planet) =>
@@ -110,8 +108,8 @@ describe("B7-150 research pay selector", () => {
         : planet,
     );
     const fellBack = researchPayFrom(missing);
-    assert.match(fellBack, /<option value="home" selected>/);
-    assert.equal(session.researchPayFromId, "home");
+    assert.doesNotMatch(fellBack, /<option value="home" selected>/);
+    assert.equal(researchPayer(missing).id, "home");
 
     const switched = view(true);
     switched.planet = {
@@ -121,13 +119,14 @@ describe("B7-150 research pay selector", () => {
       resources: { metal: 12_000, crystal: 8_000, deuterium: 3_000 },
       buildings: { researchLab: 8 },
     };
-    session.researchPayFromId = "home";
     const reset = researchPayFrom(switched);
-    assert.match(reset, /<option value="rich" selected>/);
-    assert.equal(session.researchPayFromId, "rich");
+    assert.doesNotMatch(reset, /<option value="rich" selected>/);
+    assert.equal(researchPayer(switched).id, "rich");
+    assert.equal(researchPayer(switched).resources.crystal, 8_000);
   });
 
-  it("B7-150 rows and tree nodes price against the payer and skip the countdown off-world", () => {
+  // B7-186: rows and tree nodes price against the open planet, never another body.
+  it("B7-186 rows and tree nodes price against the open planet", () => {
     const base = view(true);
     const openRow = researchRow("energyTech", base, false);
     assert.match(openRow, /Affordable in/);
@@ -135,8 +134,15 @@ describe("B7-150 research pay selector", () => {
     assert.match(openRow, /Pays from Home/);
     assert.match(openRow, /disabled/);
 
-    session.researchPayFromId = "rich";
-    const paidRow = researchRow("energyTech", base, false);
+    const colony = view(true);
+    colony.planet = {
+      ...colony.planet,
+      id: "rich",
+      name: "Rich",
+      resources: { metal: 12_000, crystal: 8_000, deuterium: 3_000 },
+      buildings: { researchLab: 8 },
+    };
+    const paidRow = researchRow("energyTech", colony, false);
     const cost = researchUpgradeCost("energyTech", 0, 8);
     assert.match(paidRow, />Research</);
     assert.doesNotMatch(paidRow, /disabled/);
@@ -144,29 +150,33 @@ describe("B7-150 research pay selector", () => {
     assert.match(paidRow, /Pays from Rich/);
     assert.match(paidRow, new RegExp(String(cost.crystal)));
     assert.match(paidRow, new RegExp(String(cost.deuterium)));
+    assert.doesNotMatch(researchRow("energyTech", base, false), /Pays from Rich/);
 
     const broke = view(true);
-    const poor = broke.ownedPlanets.find((planet) => planet.id === "rich")!;
-    poor.resources = { metal: 0, crystal: 0, deuterium: 0 };
-    session.researchPayFromId = "rich";
+    broke.planet = {
+      ...broke.planet,
+      id: "rich",
+      name: "Rich",
+      resources: { metal: 0, crystal: 0, deuterium: 0 },
+      buildings: { researchLab: 8 },
+    };
     const poorRow = researchRow("energyTech", broke, false);
-    assert.match(poorRow, />Can't afford</);
-    assert.doesNotMatch(poorRow, /Affordable in/);
+    assert.match(poorRow, /Pays from Rich/);
+    assert.match(poorRow, /Not enough resources on active planet/);
+    assert.match(poorRow, /disabled/);
 
-    resetResearchPayFrom();
-    const lockedTree = researchTreeMapHtml(base, false);
+      const lockedTree = researchTreeMapHtml(base, false);
     const lockedNode = buttonHtml(lockedTree, "energyTech");
     assert.match(lockedNode, /data-locked="1"/);
     assert.match(lockedTree, /Pays from Home/);
 
-    session.researchPayFromId = "rich";
-    const openTree = researchTreeMapHtml(base, false);
+    const openTree = researchTreeMapHtml(colony, false);
     const openNode = buttonHtml(openTree, "energyTech");
     assert.match(openNode, /data-locked="0"/);
     assert.match(openTree, /Pays from Rich/);
   });
 
-  it("B7-150 doResearch and dispatchArmedResearch send planetId only when the payer is not open", async () => {
+  it("B7-186 doResearch and dispatchArmedResearch never send a planetId", async () => {
     const bodies: string[] = [];
     const original = globalThis.fetch;
     globalThis.fetch = async (_input, init) => {
@@ -178,15 +188,14 @@ describe("B7-150 research pay selector", () => {
     };
     try {
       session.view = view(true);
-      session.researchPayFromId = "home";
       await doResearch("energyTech");
       session.busy = false;
       session.view = view(true);
-      session.researchPayFromId = null;
       await doResearch("computerTech");
       session.busy = false;
-      session.view = view(true);
-      session.researchPayFromId = "rich";
+      const colony = view(true);
+      colony.planet = { ...colony.planet, id: "rich", name: "Rich" };
+      session.view = colony;
       await dispatchArmedResearch("armourTech");
       for (let i = 0; i < 10 && bodies.length < 3; i++) {
         await new Promise((resolve) => setTimeout(resolve, 0));
@@ -197,11 +206,11 @@ describe("B7-150 research pay selector", () => {
     }
     assert.equal(JSON.parse(bodies[0]!).planetId, undefined);
     assert.equal(JSON.parse(bodies[1]!).planetId, undefined);
-    assert.equal(JSON.parse(bodies[2]!).planetId, "rich");
+    assert.equal(JSON.parse(bodies[2]!).planetId, undefined);
     assert.equal(JSON.parse(bodies[2]!).researchId, "armourTech");
   });
 
-  it("B7-150 the click path sends planetId only for a non-open payer", async () => {
+  it("B7-186 the click path never sends a planetId", async () => {
     const { root } = await import("../session");
     const listeners: Array<(ev: { target: unknown; preventDefault(): void; stopPropagation(): void }) => void> = [];
     root.addEventListener = ((type: string, fn: (ev: { target: unknown; preventDefault(): void; stopPropagation(): void }) => void) => {
@@ -247,7 +256,6 @@ describe("B7-150 research pay selector", () => {
     };
     try {
       session.view = view(true);
-      session.researchPayFromId = "rich";
       session.busy = false;
       const ev = {
         target: new FakeEl({ "data-research": "computerTech" }),
@@ -262,17 +270,18 @@ describe("B7-150 research pay selector", () => {
       globalThis.fetch = original;
     }
     assert.equal(bodies.length, 1);
-    assert.equal(JSON.parse(bodies[0]!).planetId, "rich");
+    assert.equal(JSON.parse(bodies[0]!).planetId, undefined);
     assert.equal(JSON.parse(bodies[0]!).researchId, "computerTech");
   });
 
-  it("B7-150 selector CSS shrinks to the page at 360px", () => {
+  // B7-186: the selector and its CSS are gone.
+  it("B7-186 selector CSS is removed with the selector", () => {
     const css = readFileSync(fileURLToPath(new URL("./styles-base.css", import.meta.url)), "utf8");
-    assert.match(css, /\.research-pay select,\s*#research-pay-from \{[^}]*width: 100%/s);
-    assert.match(css, /#research-pay-from \{[^}]*max-width: 100%/s);
-    assert.match(css, /#research-pay-from \{[^}]*min-width: 0/s);
-    assert.match(css, /#research-pay-from \{[^}]*box-sizing: border-box/s);
-    assert.match(css, /#research-pay-from \{[^}]*min-height: 44px/s);
+    assert.doesNotMatch(css, /\.research-pay select,\s*#research-pay-from \{[^}]*width: 100%/s);
+    assert.doesNotMatch(css, /#research-pay-from \{[^}]*max-width: 100%/s);
+    assert.doesNotMatch(css, /#research-pay-from \{[^}]*min-width: 0/s);
+    assert.doesNotMatch(css, /#research-pay-from \{[^}]*box-sizing: border-box/s);
+    assert.doesNotMatch(css, /#research-pay-from \{[^}]*min-height: 44px/s);
   });
 });
 

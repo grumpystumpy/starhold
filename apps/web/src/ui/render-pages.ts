@@ -77,7 +77,6 @@ import {
 import { hrefForPage } from "./router";
 import { infoTooltip } from "./render-tooltips";
 import { researchTreeMapHtml } from "./render-research-tree";
-import { researchPaySelectHtml } from "./research-pay";
 import { loadResearchView } from "../research-view";
 import { browserFavoriteStorage } from "../galaxy-favorites";
 
@@ -414,7 +413,6 @@ function researchPage(view: PlayerView, busy: boolean): string {
   return `
     <section class="panel" data-testid="research-panel"${mode === "list" ? ' id="research-tree"' : ""}>
       <h2>Research</h2>
-      ${researchPaySelectHtml(view)}
       ${researchViewToggleHtml(mode)}
       ${mode === "tree" ? researchTreeMapHtml(view, busy) : listHtml}
       ${

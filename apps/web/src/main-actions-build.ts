@@ -321,11 +321,8 @@ export async function doResearch(researchId: ResearchId): Promise<void> {
   const beforeLevel = session.view.player.research[researchId] ?? 0;
   const beforeTotal = beforeLevel + beforeQueue.length;
 
-  const openId = session.view.planet.id;
-  const payer = session.researchPayFromId;
-  const planetId = payer && payer !== openId ? payer : undefined;
   try {
-    session.view = await researchTech(session.view.player.id, researchId, planetId);
+    session.view = await researchTech(session.view.player.id, researchId);
     const notice = researchNotice(session.view);
     if (notice) setFlash("notice", notice);
   } catch (err) {
@@ -345,7 +342,7 @@ export async function doResearch(researchId: ResearchId): Promise<void> {
       },
       successNotice: researchNotice,
       retrySafe: () =>
-        researchTech(session.view!.player.id, researchId, planetId),
+        researchTech(session.view!.player.id, researchId),
     });
   } finally {
     session.busy = false;

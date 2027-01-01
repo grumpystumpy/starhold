@@ -330,3 +330,50 @@ describe("B7-150 research routes", () => {
     assert.equal(aliasPaid, aliasPlain);
   });
 });
+
+describe("B7-186 research pays from the planet it is started on", () => {
+  beforeEach(() => {
+    resetMemoryAccounts();
+    resetMemoryUniverse();
+    setUniverseFaultForTests(null);
+  });
+
+  it("B7-186 starting research while a colony is open debits that colony only", async () => {
+    for (const path of ["/api/research", "/api/queue/research"]) {
+      const app = createApp();
+      const owner = await join(app, "Colony" + path.length);
+      const uni = memoryUniverseForTests()!;
+      const who = uni.players[owner.player.id]!;
+      const home = uni.planets[who.homePlanetId]!;
+      home.buildings.researchLab = 4;
+      home.resources = { metal: 50_000, crystal: 50_000, deuterium: 50_000 };
+      home.lastTickAt = Date.now();
+      const id = "col_b7186_" + path.length;
+      const colony = structuredClone(home);
+      colony.id = id;
+      colony.name = "Colony";
+      colony.coords = { ...home.coords, slot: home.coords.slot === 15 ? 14 : home.coords.slot + 1 };
+      colony.resources = { metal: 50_000, crystal: 50_000, deuterium: 50_000 };
+      colony.buildQueue = [];
+      colony.shipQueue = [];
+      colony.defenseQueue = [];
+      colony.moonId = null;
+      uni.planets[id] = colony;
+      who.planetIds.push(id);
+      who.activePlanetId = id;
+
+      const started = await postResearch(app, path, { playerId: who.id, researchId: "energyTech" });
+      assert.equal(started.status, 200, path);
+      const view = (await started.json()) as PlayerView;
+      assert.equal(view.player.researchQueue[0]?.paidFromPlanetId, id, path);
+      const paid = view.player.researchQueue[0]!.paidCost!;
+      assert.ok(paid.crystal > 0);
+      const colonyAfter = uni.planets[id]!.resources;
+      const homeAfter = uni.planets[home.id]!.resources;
+      assert.ok(Math.abs(colonyAfter.crystal - (50_000 - paid.crystal)) < 1, path);
+      assert.ok(Math.abs(colonyAfter.deuterium - (50_000 - paid.deuterium)) < 1, path);
+      assert.ok(homeAfter.crystal >= 50_000 && homeAfter.crystal < 50_001, path);
+      assert.ok(homeAfter.deuterium >= 50_000 && homeAfter.deuterium < 50_001, path);
+    }
+  });
+});

@@ -2706,7 +2706,8 @@ describe("row save review fixes", () => {
     const target = source.planets[bravo.homePlanetId]!;
     target.ships = { hauler: 0 };
     target.defenses = {} as PlanetState["defenses"];
-    target.resources = { metal: 50_000, crystal: 50_000, deuterium: 50_000 };
+    // B7-189: stock sits above the doubled level-0 cap (60,000) so production cannot mask the loot.
+    target.resources = { metal: 100_000, crystal: 100_000, deuterium: 100_000 };
     const now = Date.now();
     source.fleets["fleet-loot"] = {
       id: "fleet-loot",

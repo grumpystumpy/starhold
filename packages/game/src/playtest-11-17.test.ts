@@ -27,9 +27,18 @@ import type { CombatReport } from "./types.js";
 
 describe("playtest 11–17", () => {
   it("triples storage capacity at every vault level", () => {
-    assert.equal(storageCap(0), 30_000);
-    assert.equal(storageCap(1), 60_000);
-    assert.equal(storageCap(4), 10_000 * 16 * 3);
+    // B7-189: STORAGE_CAP_BASE doubled from 10,000 to 20,000.
+    assert.equal(storageCap(0), 60_000);
+    assert.equal(storageCap(1), 120_000);
+    assert.equal(storageCap(4), 20_000 * 16 * 3);
+  });
+
+  // B7-189: every storage level holds twice the previous capacity.
+  it("B7-189 doubles storage capacity at every level from 0 to 20", () => {
+    for (let level = 0; level <= 20; level++) {
+      const oldCap = Math.floor(10_000 * Math.pow(2, level) * 3);
+      assert.equal(storageCap(level), 2 * oldCap, "level " + level);
+    }
   });
 
   it("lists each commander once, on their home planet", () => {

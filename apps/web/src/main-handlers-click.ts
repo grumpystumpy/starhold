@@ -291,7 +291,6 @@ import {
 } from "./ui/router";
 import { battleShareClipboard } from "./ui/shared-report";
 import { handleAppKeyboardShortcut } from "./keyboard-shortcuts";
-import { onResearchPayFromChange } from "./ui/research-pay";
 import {
   applyGalaxySpotlight,
   clearGalaxySpotlight,
@@ -2898,8 +2897,6 @@ export function bindClickHandlers(): void {
       card.querySelector("[data-shop-item-name]")!.textContent =
         option.dataset.name ?? "";
       card.querySelector("[data-shop-item-price]")!.textContent = `${fmt(price)} ✦`;
-      card.querySelector("[data-shop-item-bonus]")!.textContent =
-        `Bonus: ${option.dataset.bonus ?? ""}`;
       card.querySelector("[data-shop-item-description]")!.textContent =
         option.dataset.description ?? "";
       card.dataset.testid = `shop-item-${option.value}`;
@@ -3395,7 +3392,6 @@ export function bindClickHandlers(): void {
   });
 
   root.addEventListener("change", (ev) => {
-    onResearchPayFromChange(ev.target);
     const el = ev.target;
     if (el instanceof HTMLElement && el.closest("[data-testid='logistics-panel']")) {
       readLogisticsForm(root);
