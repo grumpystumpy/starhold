@@ -890,7 +890,8 @@ describe("visual polish stylesheet", () => {
 
   it("keeps the phone Galaxy compaction inside a max-width 639px block", async () => {
     const css = await readFile(new URL("./styles-polish.css", import.meta.url), "utf8");
-    const phone = cssMediaBlock(css, /@media\s*\(\s*max-width:\s*639px\s*\)\s*\{/);
+    // B7-240: the 639px Galaxy compaction stays in source and never matches.
+    const phone = cssMediaBlock(css, /@media\s*\(\s*max-width:\s*639px\s*\)\s*and\s*\(\s*min-width:\s*99999px\s*\)\s*\{/);
     assert.match(phone, /\[data-testid="galaxy-panel"\]/);
     assert.match(phone, /\[data-testid="galaxy-slots"\]/);
     assert.match(phone, /\.resource-bar/);

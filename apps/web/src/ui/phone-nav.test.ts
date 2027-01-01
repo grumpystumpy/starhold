@@ -70,7 +70,8 @@ function badgeHost(testid: string) {
 }
 
 describe("phone Help link", () => {
-  it("puts Help in the More sheet and leaves the bottom bar at four pages plus More", () => {
+  it("puts Help in the desktop side nav with Overview, Fleet, Galaxy, and Messages", () => {
+    // B7-240: Help and the former phone-bar pages stay reachable from the side nav.
     session.account = null;
     session.accountMenu = null;
     session.phoneMoreOpen = true;
@@ -79,21 +80,20 @@ describe("phone Help link", () => {
     const { player } = joinUniverse(universe, "Guide", now);
     const view = playerView(universe, player.id, now);
     const html = shellHtml(view, { error: null, notice: null, busy: false }, "overview", "<div>Main</div>");
-    const bar = html.slice(
-      html.indexOf('data-testid="phone-bottom-nav"'),
-      html.indexOf('data-testid="phone-more"'),
+    const nav = html.slice(
+      html.indexOf('data-testid="side-nav"'),
+      html.indexOf('class="shell-main"'),
     );
-    assert.equal((bar.match(/class="phone-nav-link/g) ?? []).length, 5);
-    assert.match(bar, /data-testid="phone-nav-overview"/);
-    assert.match(bar, /data-testid="phone-nav-fleet"/);
-    assert.match(bar, /data-testid="phone-nav-galaxy"/);
-    assert.match(bar, /data-testid="phone-nav-messages"/);
-    assert.match(bar, /data-testid="phone-bottom-more"/);
-    assert.doesNotMatch(bar, /data-account-nav="help"/);
-    assert.doesNotMatch(bar, /Help/);
-    assert.match(html, /data-testid="phone-more-help"/);
-    assert.match(html, /data-account-nav="help"/);
-    assert.match(html, />Help</);
+    assert.match(nav, /data-testid="nav-overview"/);
+    assert.match(nav, /data-testid="nav-fleet"/);
+    assert.match(nav, /data-testid="nav-galaxy"/);
+    assert.match(nav, /data-testid="nav-messages"/);
+    assert.match(nav, /data-account-nav="help"/);
+    assert.match(nav, />Help</);
+    assert.doesNotMatch(html, /data-testid="phone-bottom-nav"/);
+    assert.doesNotMatch(html, /data-testid="phone-bottom-more"/);
+    assert.doesNotMatch(html, /data-testid="phone-more-help"/);
+    assert.doesNotMatch(html, /class="phone-nav-link/);
   });
 
   it("a Help click closes the More sheet and opens the guide without adding a bar item", () => {
@@ -251,7 +251,8 @@ describe("phone More sheet state", () => {
 });
 
 describe("patchMessagesBadge", () => {
-  it("adds, updates, and removes the bottom-bar unread badge", () => {
+  it("adds, updates, and removes the side-nav unread badge", () => {
+    // B7-240: the phone bar badge is gone. The side-nav badge still adds, updates, and removes.
     const side = badgeHost("nav-messages");
     const phone = badgeHost("phone-nav-messages");
     const option = { textContent: "Messages" };
@@ -272,19 +273,16 @@ describe("patchMessagesBadge", () => {
     try {
       patchMessagesBadge(root as unknown as HTMLElement, unreadView(false, false));
       assert.equal(side.badges.length, 1);
-      assert.equal(phone.badges.length, 1);
+      assert.equal(phone.badges.length, 0);
       assert.equal(side.badges[0]?.dataset.testid, "nav-messages-badge");
-      assert.equal(phone.badges[0]?.dataset.testid, "phone-nav-messages-badge");
       assert.equal(side.badges[0]?.className, "nav-badge");
       assert.equal(side.badges[0]?.textContent, "1");
-      assert.equal(phone.badges[0]?.textContent, "1");
       assert.equal(option.textContent, "Messages (1)");
 
       patchMessagesBadge(root as unknown as HTMLElement, unreadView(true, false));
       assert.equal(side.badges.length, 1);
-      assert.equal(phone.badges.length, 1);
+      assert.equal(phone.badges.length, 0);
       assert.equal(side.badges[0]?.textContent, "2");
-      assert.equal(phone.badges[0]?.textContent, "2");
       assert.equal(option.textContent, "Messages (2)");
 
       patchMessagesBadge(root as unknown as HTMLElement, unreadView(false, true));

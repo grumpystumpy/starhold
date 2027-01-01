@@ -173,6 +173,7 @@ describe("fleet flight interpolation", () => {
     assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
     assert.match(css, /\.galaxy-flight-marker[\s\S]*animation:\s*none/);
     assert.match(css, /offset-path:\s*none/);
-    assert.match(css, /min-width:\s*1280px[\s\S]*\.galaxy-flight-trail \{ stroke-width: 0\.85/);
+    // B7-240: the wide-screen trail weight applies at every width.
+    assert.match(css, /@media \(min-width: 0px\) \{\s*\.galaxy-flight-trail \{ stroke-width: 0\.85/);
   });
 });

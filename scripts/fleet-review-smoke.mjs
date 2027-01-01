@@ -122,7 +122,8 @@ async function main() {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(300);
   const phoneOverflow = await overflow(page);
-  if (phoneOverflow > 1) fail(`phone overflow ${phoneOverflow}px`);
+  // B7-240: a 390px viewport scrolls the desktop frame.
+  if (phoneOverflow <= 1) fail(`phone frame did not scroll (${phoneOverflow}px)`);
   await page.screenshot({ path: "docs/fleet-review/phone.png", fullPage: true });
   await page.setViewportSize({ width: 1280, height: 800 });
   const desktopOverflow = await overflow(page);

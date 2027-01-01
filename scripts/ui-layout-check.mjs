@@ -2,7 +2,8 @@
 import { createActiveWaitClock } from "./active-wait-clock.mjs";
 /**
  * UI layout check: screenshots + bounding-box overlap/overflow detection.
- * Viewports: desktop 1280×800, phone 390×844.
+ * Viewports: wide 1920×1080, desktop 1280×800, phone 390×844 (touch, layout viewport).
+ * B7-240: every NAV_PAGES route plus Security. Phone keeps the three-column frame and scrolls.
  *
  * Env:
  *   STARHOLD_WEB   base URL (default http://127.0.0.1:3001)
@@ -41,20 +42,30 @@ const ROUTES = [
   "defenses",
   "shipyard",
   "research",
+  "empire",
   "fleet",
   "simulator",
   "galaxy",
+  "shop",
   "officers",
   "skills",
   "highscore",
   "alliances",
   "seasons",
   "messages",
+  "security",
 ];
 
 const VIEWPORTS = [
+  { name: "wide", width: 1920, height: 1080 },
   { name: "desktop", width: 1280, height: 800 },
-  { name: "phone", width: 390, height: 844 },
+  // B7-240: 390×844 with touch, but not Playwright isMobile. Chromium's mobile
+  // flag grows the layout viewport to the 1280px frame and pans the visual
+  // viewport, so document scrollLeft stays 0 and clicks miss. A 390px layout
+  // viewport (what this check forces, and what a narrow window uses) scrolls
+  // the desktop frame on both axes. Real phones get width=1280 from index.html
+  // and pinch-zoom; the meta tag is still asserted below.
+  { name: "phone", width: 390, height: 844, touch: true },
 ];
 
 /** Round-2 contract: must not appear as user-facing labels. */
@@ -123,6 +134,7 @@ async function collectLayoutIssues(page) {
       const issues = [];
       const vw = window.innerWidth;
       const vh = window.innerHeight;
+      const docScrollWidth = document.documentElement.scrollWidth;
 
       function isShown(el) {
         for (let node = el; node && node.nodeType === 1; node = node.parentElement) {
@@ -201,9 +213,12 @@ async function collectLayoutIssues(page) {
         };
       });
 
-      // Overflow: element extends past viewport or scroll parent content box badly
+      // Overflow: element extends past viewport or scroll parent content box badly.
+      // B7-240: a narrow viewport scrolls the 1280px desktop frame, so page-level
+      // horizontal overflow is expected and is not a clip.
+      const pageScrollsX = docScrollWidth > vw + 2 && vw < 1200;
       for (const b of boxes) {
-        if (b.right > vw + 2 || b.left < -2) {
+        if (!pageScrollsX && (b.right > vw + 2 || b.left < -2)) {
           // Horizontal overflow of interactive/text chrome
           if (
             b.testid.startsWith("nav-") ||
@@ -414,12 +429,102 @@ async function goRoute(page, route, playerId) {
   const url = `${WEB}/${route}?playerId=${encodeURIComponent(playerId)}`;
   await page.goto(url, { waitUntil: "networkidle", timeout: 45_000 });
   await page.waitForSelector('[data-testid="resources"]', { timeout: 20_000 });
-  await page.waitForSelector(`[data-testid="page-${route}"]`, {
-    timeout: 15_000,
-  });
+  if (route === "security") {
+    await page.waitForSelector('[data-testid="security-panel"]', { timeout: 15_000 });
+  } else {
+    await page.waitForSelector(`[data-testid="page-${route}"]`, {
+      timeout: 15_000,
+    });
+  }
   // settle layout / fonts
   await page.waitForTimeout(350);
   await dismissWhatsNew(page);
+}
+
+/** B7-240 frame: three columns, main fills the middle, phone can scroll and zoom. */
+async function collectFrameIssues(page, vp) {
+  return page.evaluate(({ width }) => {
+    const issues = [];
+    const shell = document.querySelector(".shell-body");
+    if (!shell) {
+      issues.push({ kind: "frame", detail: "missing .shell-body" });
+      return issues;
+    }
+    const cols = getComputedStyle(shell).gridTemplateColumns.split(" ").filter(Boolean);
+    if (cols.length !== 3) {
+      issues.push({ kind: "frame", detail: `shell-body columns ${cols.length}: ${cols.join(" | ")}` });
+    }
+    const side = document.querySelector(".side-nav");
+    const main = document.querySelector(".shell-main");
+    const rail = document.querySelector(".planet-rail");
+    if (!side || !main || !rail) {
+      issues.push({ kind: "frame", detail: "missing side-nav, shell-main, or planet-rail" });
+      return issues;
+    }
+    if (getComputedStyle(side).display === "none") {
+      issues.push({ kind: "frame", detail: "side-nav display none" });
+    }
+    const sideBox = side.getBoundingClientRect();
+    const mainBox = main.getBoundingClientRect();
+    const railBox = rail.getBoundingClientRect();
+    if (!(sideBox.right <= mainBox.left + 8 && mainBox.right <= railBox.left + 8)) {
+      issues.push({
+        kind: "frame",
+        detail: `column order side ${sideBox.left.toFixed(0)}-${sideBox.right.toFixed(0)} main ${mainBox.left.toFixed(0)}-${mainBox.right.toFixed(0)} rail ${railBox.left.toFixed(0)}-${railBox.right.toFixed(0)}`,
+      });
+    }
+    const gap = mainBox.left - sideBox.right;
+    const gap2 = railBox.left - mainBox.right;
+    if (mainBox.width < 400) {
+      issues.push({ kind: "frame", detail: `main too narrow ${mainBox.width.toFixed(0)}` });
+    }
+    if (gap > 40 || gap2 > 40 || gap < -2 || gap2 < -2) {
+      issues.push({ kind: "frame", detail: `main does not fill middle column gaps ${gap.toFixed(0)}/${gap2.toFixed(0)}` });
+    }
+    const doc = document.documentElement;
+    const overflowX = doc.scrollWidth - doc.clientWidth;
+    const meta = document.querySelector('meta[name="viewport"]')?.getAttribute("content") || "";
+    const zoomBlocked = /user-scalable\s*=\s*no/i.test(meta) || /maximum-scale\s*=\s*1(?:\.0+)?(?:\s|,|$)/.test(meta);
+    if (!/user-scalable\s*=\s*yes/i.test(meta) || zoomBlocked) {
+      issues.push({ kind: "frame", detail: `viewport does not allow pinch-zoom: ${meta}` });
+    }
+    const shellBox = shell.getBoundingClientRect();
+    if (width >= 1200) {
+      if (overflowX > 2) {
+        issues.push({ kind: "frame", detail: `desktop horizontal clip/overflow ${overflowX}px` });
+      }
+      if (shellBox.width > 0 && mainBox.width / shellBox.width < 0.5) {
+        issues.push({
+          kind: "frame",
+          detail: `main is only ${Math.round((100 * mainBox.width) / shellBox.width)}% of the shell`,
+        });
+      }
+    } else {
+      if (overflowX <= 2) {
+        issues.push({ kind: "frame", detail: `phone frame does not scroll horizontally (${overflowX}px)` });
+      }
+      const scroller = document.scrollingElement || doc;
+      const maxX = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+      const maxY = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+      scroller.scrollLeft = 0;
+      const leftOk = scroller.scrollLeft <= 1;
+      scroller.scrollLeft = maxX;
+      const rightOk = Math.abs(scroller.scrollLeft - maxX) <= 2;
+      scroller.scrollTop = 0;
+      const topOk = scroller.scrollTop <= 1;
+      scroller.scrollTop = maxY;
+      const bottomOk = Math.abs(scroller.scrollTop - maxY) <= 2;
+      scroller.scrollLeft = 0;
+      scroller.scrollTop = 0;
+      if (!leftOk || !rightOk || !topOk || !bottomOk) {
+        issues.push({
+          kind: "frame",
+          detail: `scroll edges left=${leftOk} right=${rightOk} top=${topOk} bottom=${bottomOk} maxX=${maxX} maxY=${maxY}`,
+        });
+      }
+    }
+    return issues;
+  }, { width: vp.width });
 }
 
 /** Hide volatile session text so screenshot baselines stay stable across runs. */
@@ -498,6 +603,8 @@ async function main() {
     const page = await armWhatsNewDismiss(await browser.newPage({
       viewport: { width: vp.width, height: vp.height },
       deviceScaleFactor: 1,
+      isMobile: false,
+      hasTouch: Boolean(vp.touch),
     }));
     report.viewports[vp.name] = {};
 
@@ -509,6 +616,7 @@ async function main() {
           await page.waitForSelector('[data-testid="galaxy-jump-go"]', { timeout: 10_000 });
         }
         let issues = await collectLayoutIssues(page);
+        issues = issues.concat(await collectFrameIssues(page, vp));
         if (vp.width <= 430) {
           const labelIssues = await collectResourceLabelIssues(page);
           issues = issues.concat(
@@ -593,6 +701,7 @@ async function main() {
 
         for (const iss of deduped) {
           if (
+            iss.kind === "frame" ||
             iss.kind === "resource-label" ||
             FAIL_ON.has(iss.kind) ||
             (iss.kind === "overlap-img-text" && FAIL_ON.has("overlap"))

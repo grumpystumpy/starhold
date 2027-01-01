@@ -393,7 +393,7 @@ button.galaxy-debris-badge {
   flex: none;
 }
 
-@media (max-width: 639px) {
+@media (max-width: 639px) and (min-width: 99999px) {
   .phone-bottom-nav {
     border-top-color: var(--border-soft);
     box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.28);
@@ -417,7 +417,7 @@ button.galaxy-debris-badge {
   }
 }
 
-@media (max-width: 360px) {
+@media (max-width: 360px) and (min-width: 99999px) {
   .galaxy-slot {
     padding: 0.55rem 0.5rem;
   }

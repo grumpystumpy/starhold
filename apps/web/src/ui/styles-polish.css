@@ -314,7 +314,7 @@
 }
 
 /* --- Idea 2: phone Galaxy fold. Spacing and order only. --- */
-@media (max-width: 639px) {
+@media (max-width: 639px) and (min-width: 99999px) {
   #app:has([data-testid="galaxy-panel"]) {
     padding: 0.12rem 0.4rem 0.2rem;
   }

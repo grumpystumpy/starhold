@@ -82,7 +82,7 @@ async function waitForGameNavigation(page) {
             getComputedStyle(element).visibility !== "hidden",
         );
       };
-      return visible("side-nav") || visible("phone-bottom-nav");
+      return visible("side-nav");
     },
     null,
     { timeout: 10_000 },
@@ -90,18 +90,10 @@ async function waitForGameNavigation(page) {
 }
 
 async function openNav(page, id) {
+  // B7-240: the desktop side nav is the only menu. Scroll it into view on a narrow viewport.
   const side = page.locator(`[data-testid="nav-${id}"]`);
-  if (await side.isVisible()) {
-    await side.click();
-    return;
-  }
-  const phone = page.locator(`[data-testid="phone-nav-${id}"]`);
-  if (await phone.isVisible()) {
-    await phone.click();
-    return;
-  }
-  await page.click('[data-testid="phone-bottom-more"]');
-  await page.click(`[data-testid="phone-more-${id}"]`);
+  await side.scrollIntoViewIfNeeded();
+  await side.click();
 }
 
 async function runViewport(width, height) {

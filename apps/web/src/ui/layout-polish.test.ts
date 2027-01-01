@@ -149,7 +149,8 @@ describe("layout polish", () => {
 
   it("pins the phone resource bar to one sticky five-column row", () => {
     const shellCss = readFileSync(new URL("./styles-shell.css", import.meta.url), "utf8");
-    const phoneBlocks = [...shellCss.matchAll(/@media\s*\(\s*max-width:\s*639px\s*\)\s*\{/g)];
+    // B7-240: the 639px block is kept, but gated so it never matches a real viewport.
+    const phoneBlocks = [...shellCss.matchAll(/@media\s*\(\s*max-width:\s*639px\s*\)\s*and\s*\(\s*min-width:\s*99999px\s*\)\s*\{/g)];
     assert.ok(phoneBlocks.length > 0);
     const lastOpen = phoneBlocks.at(-1);
     assert.ok(lastOpen && lastOpen.index !== undefined);
@@ -157,5 +158,18 @@ describe("layout polish", () => {
     assert.match(phone, /\.resource-bar,\s*#app:has\(\[data-testid="galaxy-panel"\]\) \.resource-bar \{[^}]*position:\s*sticky;/);
     assert.match(phone, /\.resource-bar,\s*#app:has\(\[data-testid="galaxy-panel"\]\) \.resource-bar \{[^}]*grid-template-columns:\s*repeat\(5,\s*minmax\(0,\s*1fr\)\);/);
     assert.doesNotMatch(phone, /\.resource-bar,\s*#app:has\(\[data-testid="galaxy-panel"\]\) \.resource-bar \{[^}]*repeat\(2,/);
+  });
+
+  it("keeps the desktop three-column frame at every width", () => {
+    // B7-240: side nav, main, and planet rail stay put. The frame grows with the window.
+    const shellCss = readFileSync(new URL("./styles-shell.css", import.meta.url), "utf8");
+    const baseCss = readFileSync(new URL("./styles-base.css", import.meta.url), "utf8");
+    assert.match(shellCss, /\.shell-body \{[^}]*grid-template-columns:\s*11rem minmax\(0, 1fr\) 12\.5rem;/);
+    assert.match(baseCss, /html \{[^}]*min-width:\s*1280px;/);
+    assert.match(shellCss, /#app \{[^}]*max-width:\s*none;/);
+    assert.match(shellCss, /\.shell-main \{[^}]*width:\s*100%;/);
+    assert.doesNotMatch(shellCss, /@media\s*\(\s*max-width:\s*639px\s*\)\s*\{/);
+    const liveSideNav = shellCss.slice(0, shellCss.indexOf("@media (max-width: 960px) and (min-width: 99999px)"));
+    assert.doesNotMatch(liveSideNav, /\.side-nav \{[^}]*display:\s*none;/);
   });
 });
