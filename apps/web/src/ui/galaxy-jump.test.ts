@@ -244,7 +244,8 @@ describe("galaxy jump controls", () => {
       css,
       /\.galaxy-nav button\[data-testid="galaxy-jump-go"\] \{[^}]*min-width: 44px;[^}]*min-height: 44px;/s,
     );
-    assert.match(css, /@media \(max-width: 360px\) \{[^]*?flex-wrap: nowrap;[^]*?width: 5\.5rem;/s);
+    // B7-240: the 360px row stays in source and never matches a real viewport.
+    assert.match(css, /@media \(max-width: 360px\) and \(min-width: 99999px\) \{[^]*?flex-wrap: nowrap;[^]*?width: 5\.5rem;/s);
     assert.match(css, /\.fleet-target-coords \{[^}]*min-height: 44px;/s);
     const generic = css.indexOf(".galaxy-nav button {");
     const specific = css.indexOf('.galaxy-nav button[data-testid="galaxy-jump-go"]');

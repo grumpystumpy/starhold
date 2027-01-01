@@ -1,7 +1,8 @@
-/* Classic OGame-style shell: left nav · main · right planet rail */
+/* Desktop frame: left menu, main column, planet rail. Phones scroll this frame. */
 
 #app {
-  max-width: 1280px;
+  width: 100%;
+  max-width: none;
   margin: 0 auto;
   padding: 0.75rem 0.75rem 2.5rem;
 }
@@ -431,6 +432,7 @@
 
 .shell-main {
   min-width: 0;
+  width: 100%;
   /* No enter animation — poll re-renders would restart it and break click stability. */
 }
 
@@ -1033,7 +1035,7 @@ button.planet-rename-pencil:focus-visible {
   color: var(--bad);
 }
 
-@media (max-width: 960px) {
+@media (max-width: 960px) and (min-width: 99999px) {
   .shell-body {
     grid-template-columns: 9.5rem minmax(0, 1fr);
   }
@@ -1054,7 +1056,7 @@ button.planet-rename-pencil:focus-visible {
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 640px) and (min-width: 99999px) {
   .shell-body {
     grid-template-columns: 1fr;
   }
@@ -1144,7 +1146,7 @@ button.planet-rename-pencil:focus-visible {
   display: none;
 }
 
-@media (max-width: 639px) {
+@media (max-width: 639px) and (min-width: 99999px) {
   body {
     height: 100dvh;
     overflow: hidden;
@@ -1311,7 +1313,7 @@ button.planet-rename-pencil:focus-visible {
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 640px) and (min-width: 99999px) {
   body:has([data-testid="game-shell"]) #pwa-chrome {
     display: none;
   }
@@ -1588,7 +1590,7 @@ button.planet-rename-pencil:focus-visible {
   background: color-mix(in srgb, var(--accent, #c9a227) 14%, transparent);
 }
 
-@media (max-width: 639px) {
+@media (max-width: 639px) and (min-width: 99999px) {
   .quick-jump {
     flex: 0 0 auto;
     min-width: 0;
@@ -1641,7 +1643,7 @@ button.planet-rename-pencil:focus-visible {
 }
 
 
-@media (max-width: 639px) {
+@media (max-width: 639px) and (min-width: 99999px) {
   .shell-top.topbar {
     gap: 0.15rem 0.35rem;
     padding: 0.15rem 0;

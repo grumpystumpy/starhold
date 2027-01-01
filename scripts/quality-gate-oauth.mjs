@@ -29,9 +29,15 @@ async function waitHealthy(ms = 60_000) {
 }
 
 async function assertNoHorizontalScroll(page, label) {
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
+  const { overflow, width } = await page.evaluate(() => ({
+    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    width: window.innerWidth,
+  }));
+  // B7-240: under 1200px the desktop frame scrolls sideways on purpose.
+  if (width < 1200) {
+    if (overflow <= 1) throw new Error(`${label} desktop frame did not scroll (${overflow}px)`);
+    return;
+  }
   if (overflow > 1) throw new Error(`${label} horizontal overflow ${overflow}px`);
 }
 

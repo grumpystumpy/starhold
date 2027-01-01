@@ -4,8 +4,6 @@ import {
   ACCOUNT_MENU,
   NAV_PAGES,
   NAV_SHORTCUTS,
-  PHONE_BAR_PAGES,
-  PHONE_MORE_PAGES,
   SHOP_TABS,
   ALLIANCE_TABS,
   accountMenuFromPath,
@@ -139,21 +137,40 @@ describe("nav routes", () => {
     }
   });
 
-  it("splits the phone bar and More into every nav page once", () => {
-    const combined = [...PHONE_BAR_PAGES, ...PHONE_MORE_PAGES];
-    assert.equal(new Set(combined).size, combined.length);
-    assert.equal(combined.length, NAV_PAGES.length);
-    assert.deepEqual([...combined].sort(), [...NAV_PAGES].sort());
+  it("lists every game page once for the desktop side nav", () => {
+    // B7-240: the phone bar and More split is gone. The side nav is NAV_PAGES.
+    const pages = [...NAV_PAGES];
+    assert.equal(new Set(pages).size, pages.length);
+    assert.equal(pages.length, 15);
+    assert.deepEqual(pages, [
+      "overview",
+      "goals",
+      "buildings",
+      "defenses",
+      "shipyard",
+      "research",
+      "empire",
+      "fleet",
+      "simulator",
+      "galaxy",
+      "shop",
+      "highscore",
+      "alliances",
+      "seasons",
+      "messages",
+    ]);
     for (const page of NAV_PAGES) {
-      assert.equal(combined.includes(page), true);
+      assert.equal(pages.includes(page), true);
     }
-    assert.deepEqual([...PHONE_BAR_PAGES], ["overview", "fleet", "galaxy", "messages"]);
+    for (const id of ["overview", "fleet", "galaxy", "messages"]) {
+      assert.equal(pages.includes(id), true);
+    }
     assert.equal(accountMenuFromPath("/help"), "help");
     assert.equal(accountMenuFromPath("/help/"), "help");
     assert.equal(accountMenuFromPath("/credits"), "credits");
     assert.equal(accountMenuFromPath("/overview"), null);
     assert.equal(ACCOUNT_MENU.includes("help"), true);
-    assert.equal((PHONE_BAR_PAGES as readonly string[]).includes("help"), false);
+    assert.equal(pages.includes("help" as (typeof pages)[number]), false);
     assert.deepEqual(
       NAV_SHORTCUTS.map((row) => [row.page, row.anchor, row.title]),
       [
@@ -164,18 +181,21 @@ describe("nav routes", () => {
     );
     assert.equal(navShortcutFor("fleet")?.id, "fleet-movement");
     assert.equal(navShortcutFor("galaxy"), null);
-    assert.deepEqual(PHONE_MORE_PAGES, [
-      "goals",
-      "buildings",
-      "defenses",
-      "shipyard",
-      "research",
-      "empire",
-      "simulator",
-      "shop",
-      "highscore",
-      "alliances",
-      "seasons",
-    ]);
+    assert.deepEqual(
+      [
+        "goals",
+        "buildings",
+        "defenses",
+        "shipyard",
+        "research",
+        "empire",
+        "simulator",
+        "shop",
+        "highscore",
+        "alliances",
+        "seasons",
+      ].every((id) => pages.includes(id as (typeof pages)[number])),
+      true,
+    );
   });
 });

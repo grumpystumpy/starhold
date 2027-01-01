@@ -12,7 +12,7 @@ import {
 } from "@starhold/game";
 import { shellHtml } from "./render-shell";
 import { pageHtml } from "./render-pages";
-import { NAV_PAGES, PHONE_MORE_PAGES } from "./nav";
+import { NAV_PAGES } from "./nav";
 import { alliancesPageHtml } from "./render-alliances";
 import {
   closeReportWindow,
@@ -61,16 +61,17 @@ describe("B7-181 Empire tab", () => {
     const pages = NAV_PAGES as readonly string[];
     assert.equal(pages.indexOf("empire"), pages.indexOf("research") + 1);
     assert.ok(pages.indexOf("empire") < pages.indexOf("simulator"));
-    const more = PHONE_MORE_PAGES as readonly string[];
-    assert.equal(more.indexOf("empire"), more.indexOf("research") + 1);
-    assert.equal(more.indexOf("simulator"), more.indexOf("empire") + 1);
+    // B7-240: Empire stays in the desktop side nav, between Research and Fleet.
+    assert.equal(pages.indexOf("fleet"), pages.indexOf("empire") + 1);
+    assert.equal(pages.indexOf("simulator"), pages.indexOf("fleet") + 1);
     const { view } = freshView();
     const html = shellHtml(view, { error: null, notice: null, busy: false }, "empire", "");
     const research = html.indexOf('data-testid="nav-research"');
     const empire = html.indexOf('data-testid="nav-empire"');
     const fleet = html.indexOf('data-testid="nav-fleet"');
     assert.ok(research >= 0 && research < empire && empire < fleet);
-    assert.match(html, /data-testid="phone-more-empire"/);
+    assert.match(html, /data-testid="nav-empire"/);
+    assert.doesNotMatch(html, /data-testid="phone-more-empire"/);
   });
 
   it("moves the empire table off Overview and onto the Empire page with fuller detail", () => {

@@ -228,8 +228,9 @@ async function main() {
   const phoneOverflow = await guestPage.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
-  if (phoneOverflow > 1) {
-    throw new Error(`shared report phone overflow ${phoneOverflow}px`);
+  // B7-240: the shared report keeps the desktop frame and scrolls at 390px.
+  if (phoneOverflow <= 1) {
+    throw new Error(`shared report phone frame did not scroll (${phoneOverflow}px)`);
   }
   await shot(guestPage, "shared-report-phone");
   await guest.close();
@@ -256,7 +257,8 @@ async function main() {
   const hallOverflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
-  if (hallOverflow > 1) throw new Error(`highscores phone overflow ${hallOverflow}px`);
+  // B7-240: highscores keep the desktop frame and scroll at 390px.
+  if (hallOverflow <= 1) throw new Error(`highscores phone frame did not scroll (${hallOverflow}px)`);
   await shot(page, "highscores-phone");
   logs.push("halls_ok");
   await page.setViewportSize({ width: 1280, height: 800 });

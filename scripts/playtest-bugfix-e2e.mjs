@@ -117,9 +117,15 @@ async function until(label, pred, ms = 60_000) {
 }
 
 async function noOverflow(page, label) {
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2,
-  );
+  const { overflow, width } = await page.evaluate(() => ({
+    overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 2,
+    width: window.innerWidth,
+  }));
+  // B7-240: a narrow viewport scrolls the desktop frame instead of reflowing.
+  if (width < 1200) {
+    assert(overflow, `${label} should scroll the desktop frame horizontally`);
+    return;
+  }
   assert(!overflow, `${label} overflows horizontally`);
 }
 

@@ -264,7 +264,8 @@ describe("save your progress and log out", () => {
     const guest = shellFor(view);
     assert.match(guest, /data-testid="nav-save-progress"/);
     assert.match(guest, /Save your progress/);
-    assert.match(guest, /data-testid="phone-more-save-progress"/);
+    // B7-240: Save your progress and Log out live on the desktop side nav only.
+    assert.doesNotMatch(guest, /data-testid="phone-more-save-progress"/);
     assert.doesNotMatch(guest, /data-testid="nav-logout"/);
     assert.doesNotMatch(guest, /data-testid="phone-more-logout"/);
 
@@ -272,7 +273,7 @@ describe("save your progress and log out", () => {
     const signed = shellFor(view);
     assert.match(signed, /data-testid="nav-logout"/);
     assert.match(signed, />Log out</);
-    assert.match(signed, /data-testid="phone-more-logout"/);
+    assert.doesNotMatch(signed, /data-testid="phone-more-logout"/);
     assert.doesNotMatch(signed, /data-testid="nav-save-progress"/);
     assert.doesNotMatch(signed, /data-testid="phone-more-save-progress"/);
   });

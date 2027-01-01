@@ -28,10 +28,18 @@ function nextMonth(now = Date.now()) {
 }
 
 async function assertNoPageOverflow(page, label) {
-  const overflow = await page.evaluate(() => {
+  const { overflow, width } = await page.evaluate(() => {
     const root = document.documentElement;
-    return root.scrollWidth > root.clientWidth + 2;
+    return {
+      overflow: root.scrollWidth > root.clientWidth + 2,
+      width: window.innerWidth,
+    };
   });
+  // B7-240: under 1200px the desktop frame scrolls sideways on purpose.
+  if (width < 1200) {
+    if (!overflow) throw new Error(`${label} desktop frame did not scroll horizontally`);
+    return;
+  }
   if (overflow) throw new Error(`${label} page overflows horizontally`);
 }
 

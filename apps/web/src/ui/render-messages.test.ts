@@ -1592,7 +1592,8 @@ describe("message report categories", () => {
     const cells = css.slice(css.indexOf(".report-table th,\n.report-table td {"), css.indexOf(".report-table th button {"));
     assert.match(cells, /overflow-wrap:\s*anywhere/);
     assert.match(cells, /white-space:\s*normal/);
-    const phoneStart = css.indexOf("@media (max-width: 720px) {\n  .report-table-wrap {");
+    // B7-240: the narrow report-table rules stay in source but never match.
+    const phoneStart = css.indexOf("@media (max-width: 720px) and (min-width: 99999px) {\n  .report-table-wrap {");
     assert.ok(phoneStart >= 0);
     const phone = css.slice(phoneStart, css.indexOf(".queue-list ol {"));
     assert.match(phone, /\.report-table-wrap \{\s*overflow-x:\s*visible;/);

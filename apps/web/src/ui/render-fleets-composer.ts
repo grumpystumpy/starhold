@@ -622,10 +622,8 @@ export function fleetComposer(
       return `<option value="${escapeAttr(p.id)}">${escapeHtml(p.name)}${ships ? ` — ${escapeHtml(ships)}` : ""}</option>`;
     })
     .join("");
-  const presetOpen =
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(min-width: 640px)").matches;
+  // B7-240: the desktop frame is the only layout, including on a narrow viewport.
+  const presetOpen = true;
   const presetPanel = `
       <div class="fleet-presets" data-testid="fleet-presets">
         <label>

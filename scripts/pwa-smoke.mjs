@@ -316,17 +316,21 @@ async function main() {
       const resumed = await page.evaluate(() => window.starhold?.getState()?.name ?? null);
       if (resumed !== name) throw new Error(`${vp.name} resume ${resumed}`);
 
-      const fleet = page.locator(
-        '[data-testid="nav-fleet"]:visible, [data-testid="phone-nav-fleet"]:visible',
-      );
-      await fleet.first().click();
+      const fleet = page.locator('[data-testid="nav-fleet"]');
+      await fleet.scrollIntoViewIfNeeded();
+      await fleet.click();
       await page.waitForSelector('[data-testid="fleet-form"], [data-testid="page-fleet"]', {
         timeout: 10_000,
       });
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );
-      if (overflow > 1) throw new Error(`${vp.name} horizontal overflow ${overflow}px`);
+      // B7-240: phone widths scroll the desktop frame. Desktop must not.
+      if (vp.width < 1200) {
+        if (overflow <= 1) throw new Error(`${vp.name} desktop frame did not scroll (${overflow}px)`);
+      } else if (overflow > 1) {
+        throw new Error(`${vp.name} horizontal overflow ${overflow}px`);
+      }
 
       const posts = [];
       page.on("request", (req) => {

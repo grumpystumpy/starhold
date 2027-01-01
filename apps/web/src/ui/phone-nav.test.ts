@@ -1,6 +1,8 @@
 import "../test-dom";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 import { createUniverse, joinUniverse, playerView, type PlayerView } from "@starhold/game";
 
 const { root, session } = await import("../session.js");
@@ -70,7 +72,8 @@ function badgeHost(testid: string) {
 }
 
 describe("phone Help link", () => {
-  it("puts Help in the More sheet and leaves the bottom bar at four pages plus More", () => {
+  it("puts Help in the desktop side nav with Overview, Fleet, Galaxy, and Messages", () => {
+    // B7-240: Help and the former phone-bar pages stay reachable from the side nav.
     session.account = null;
     session.accountMenu = null;
     session.phoneMoreOpen = true;
@@ -79,21 +82,20 @@ describe("phone Help link", () => {
     const { player } = joinUniverse(universe, "Guide", now);
     const view = playerView(universe, player.id, now);
     const html = shellHtml(view, { error: null, notice: null, busy: false }, "overview", "<div>Main</div>");
-    const bar = html.slice(
-      html.indexOf('data-testid="phone-bottom-nav"'),
-      html.indexOf('data-testid="phone-more"'),
+    const nav = html.slice(
+      html.indexOf('data-testid="side-nav"'),
+      html.indexOf('class="shell-main"'),
     );
-    assert.equal((bar.match(/class="phone-nav-link/g) ?? []).length, 5);
-    assert.match(bar, /data-testid="phone-nav-overview"/);
-    assert.match(bar, /data-testid="phone-nav-fleet"/);
-    assert.match(bar, /data-testid="phone-nav-galaxy"/);
-    assert.match(bar, /data-testid="phone-nav-messages"/);
-    assert.match(bar, /data-testid="phone-bottom-more"/);
-    assert.doesNotMatch(bar, /data-account-nav="help"/);
-    assert.doesNotMatch(bar, /Help/);
-    assert.match(html, /data-testid="phone-more-help"/);
-    assert.match(html, /data-account-nav="help"/);
-    assert.match(html, />Help</);
+    assert.match(nav, /data-testid="nav-overview"/);
+    assert.match(nav, /data-testid="nav-fleet"/);
+    assert.match(nav, /data-testid="nav-galaxy"/);
+    assert.match(nav, /data-testid="nav-messages"/);
+    assert.match(nav, /data-account-nav="help"/);
+    assert.match(nav, />Help</);
+    assert.doesNotMatch(html, /data-testid="phone-bottom-nav"/);
+    assert.doesNotMatch(html, /data-testid="phone-bottom-more"/);
+    assert.doesNotMatch(html, /data-testid="phone-more-help"/);
+    assert.doesNotMatch(html, /class="phone-nav-link/);
   });
 
   it("a Help click closes the More sheet and opens the guide without adding a bar item", () => {
@@ -251,7 +253,8 @@ describe("phone More sheet state", () => {
 });
 
 describe("patchMessagesBadge", () => {
-  it("adds, updates, and removes the bottom-bar unread badge", () => {
+  it("adds, updates, and removes the side-nav unread badge", () => {
+    // B7-240: the phone bar badge is gone. The side-nav badge still adds, updates, and removes.
     const side = badgeHost("nav-messages");
     const phone = badgeHost("phone-nav-messages");
     const option = { textContent: "Messages" };
@@ -272,19 +275,16 @@ describe("patchMessagesBadge", () => {
     try {
       patchMessagesBadge(root as unknown as HTMLElement, unreadView(false, false));
       assert.equal(side.badges.length, 1);
-      assert.equal(phone.badges.length, 1);
+      assert.equal(phone.badges.length, 0);
       assert.equal(side.badges[0]?.dataset.testid, "nav-messages-badge");
-      assert.equal(phone.badges[0]?.dataset.testid, "phone-nav-messages-badge");
       assert.equal(side.badges[0]?.className, "nav-badge");
       assert.equal(side.badges[0]?.textContent, "1");
-      assert.equal(phone.badges[0]?.textContent, "1");
       assert.equal(option.textContent, "Messages (1)");
 
       patchMessagesBadge(root as unknown as HTMLElement, unreadView(true, false));
       assert.equal(side.badges.length, 1);
-      assert.equal(phone.badges.length, 1);
+      assert.equal(phone.badges.length, 0);
       assert.equal(side.badges[0]?.textContent, "2");
-      assert.equal(phone.badges[0]?.textContent, "2");
       assert.equal(option.textContent, "Messages (2)");
 
       patchMessagesBadge(root as unknown as HTMLElement, unreadView(false, true));
@@ -294,6 +294,134 @@ describe("patchMessagesBadge", () => {
     } finally {
       document.createElement = previous;
       session.phoneMoreOpen = false;
+    }
+  });
+});
+
+describe("desktop frame at a 390px viewport", () => {
+  it("keeps the scrollable 1280px desktop frame and side nav without a phone bottom nav", () => {
+    const win = window as unknown as Record<string, unknown>;
+    const keys = ["innerWidth", "innerHeight", "matchMedia"];
+    const previous = new Map(keys.map((key) => [key, Object.getOwnPropertyDescriptor(win, key)]));
+    const previousMore = session.phoneMoreOpen;
+
+    function mediaMatches(query: string, width: number): boolean {
+      return query.split(",").some((group) =>
+        group.trim().split(/\s+and\s+/i).every((part) => {
+          const condition = part.trim();
+          const m = /^\(\s*(min|max)-width\s*:\s*([\d.]+)px\s*\)$/.exec(condition);
+          if (m) return m[1] === "min" ? width >= Number(m[2]) : width <= Number(m[2]);
+          return condition === "screen" || condition === "all";
+        }),
+      );
+    }
+
+    try {
+      Object.assign(win, {
+        innerWidth: 390,
+        innerHeight: 844,
+        matchMedia: (query: string) => ({ matches: mediaMatches(query, 390), media: query }),
+      });
+      session.phoneMoreOpen = true;
+      const now = 100_000_000;
+      const universe = createUniverse("NarrowDesktop", 1, 1, { lazySeed: true });
+      const { player } = joinUniverse(universe, "Narrow", now);
+      const view = playerView(universe, player.id, now);
+      const html = shellHtml(view, { error: null, notice: null, busy: false }, "overview", "<div>Main</div>");
+
+      const sideStart = html.indexOf('data-testid="side-nav"');
+      const mainStart = html.indexOf('class="shell-main"');
+      const railStart = html.indexOf('data-testid="planet-switch"');
+      assert.ok(sideStart >= 0 && sideStart < mainStart && mainStart < railStart);
+      const side = html.slice(sideStart, mainStart);
+      for (const id of ["overview", "fleet", "galaxy", "messages", "research", "shop"]) {
+        assert.match(side, new RegExp(`data-testid="nav-${id}"`));
+      }
+      assert.equal((html.match(/data-testid="side-nav"/g) ?? []).length, 1);
+      assert.doesNotMatch(html, /data-testid="phone-bottom-nav"|class="phone-bottom-nav|data-testid="phone-bottom-more"|class="phone-nav-link/);
+      const sideTag = html.slice(html.lastIndexOf("<", sideStart), html.indexOf(">", sideStart) + 1);
+      assert.doesNotMatch(sideTag, /\shidden(?:[\s=>])|display\s*:\s*none/);
+
+      const styles = new Map<string, Record<string, string>>();
+      function parse(css: string, active: boolean): void {
+        let i = 0;
+        while (i < css.length) {
+          const open = css.indexOf("{", i);
+          if (open < 0) break;
+          let depth = 1;
+          let close = open + 1;
+          for (; close < css.length && depth > 0; close++) {
+            if (css[close] === "{") depth++;
+            else if (css[close] === "}") depth--;
+          }
+          const prelude = css.slice(i, open).split(";").pop()!.trim();
+          const body = css.slice(open + 1, close - 1);
+          if (active) {
+            if (prelude.startsWith("@media")) {
+              parse(body, mediaMatches(prelude.slice("@media".length), 390));
+            } else if (!prelude.startsWith("@")) {
+              for (const selector of prelude.split(",").map((part) => part.trim().replace(/\s+/g, " "))) {
+                const declarations = styles.get(selector) ?? {};
+                for (const declaration of body.split(";")) {
+                  const colon = declaration.indexOf(":");
+                  if (colon > 0) {
+                    declarations[declaration.slice(0, colon).trim()] = declaration.slice(colon + 1).trim();
+                  }
+                }
+                styles.set(selector, declarations);
+              }
+            }
+          }
+          i = close;
+        }
+      }
+      function load(url: URL): void {
+        const css = readFileSync(url, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+        for (const imported of css.matchAll(/@import\s+"([^"]+)";/g)) load(new URL(imported[1]!, url));
+        parse(css, true);
+      }
+      load(new URL("./styles.css", import.meta.url));
+
+      assert.equal(styles.get("html")?.["min-width"], "1280px");
+      assert.equal(styles.get(".shell-body")?.display, "grid");
+      assert.equal(styles.get(".shell-body")?.["grid-template-columns"], "11rem minmax(0, 1fr) 12.5rem");
+      assert.ok(styles.has(".side-nav"));
+      assert.notEqual(styles.get(".side-nav")?.display, "none");
+      assert.notEqual(styles.get(".side-nav")?.visibility, "hidden");
+      assert.notEqual(styles.get(".planet-rail")?.display, "none");
+      assert.equal(styles.get("body")?.["overflow-x"], "auto");
+      assert.equal(styles.get("body")?.["overflow-y"], "auto");
+
+      const index = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+      const viewport = [...index.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+        .map((m) => m[1]!)
+        .find((script) => script.includes("starhold-viewport"));
+      assert.ok(viewport);
+      const initial = /id="starhold-viewport"[\s\S]*?content="([^"]+)"/.exec(index)?.[1];
+      assert.ok(initial);
+      for (const webdriver of [false, true]) {
+        let actual = initial;
+        runInNewContext(viewport, {
+          navigator: { webdriver },
+          window: { innerWidth: 390, screen: { width: 390 } },
+            screen: { width: 390 },
+          document: {
+            getElementById: (id: string) => id === "starhold-viewport"
+              ? { setAttribute: (_name: string, value: string) => { actual = value; } }
+              : null,
+          },
+        });
+        assert.equal(actual, webdriver ? initial : initial.replace("width=device-width", "width=1280"));
+        assert.match(actual, /user-scalable=yes/);
+        assert.match(actual, /maximum-scale=5/);
+      }
+    } finally {
+      for (const key of keys) {
+        const descriptor = previous.get(key);
+        if (descriptor) Object.defineProperty(win, key, descriptor);
+        else delete win[key];
+      }
+      session.phoneMoreOpen = previousMore;
     }
   });
 });

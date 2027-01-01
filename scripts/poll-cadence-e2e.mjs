@@ -55,15 +55,11 @@ async function readLog(page) {
   return page.evaluate(() => window.__apiLog.slice());
 }
 
-/** Side nav is hidden below 640px. Phone uses the More sheet. */
+/** B7-240: the desktop side nav is the only menu, including on a narrow viewport. */
 async function openBuildings(page) {
   const side = page.locator('[data-testid="nav-buildings"]');
-  if (await side.isVisible()) {
-    await side.click();
-    return;
-  }
-  await page.click('[data-testid="phone-bottom-more"]');
-  await page.click('[data-testid="phone-more-buildings"]');
+  await side.scrollIntoViewIfNeeded();
+  await side.click();
 }
 
 async function waitForLog(page, pred, ms = 8_000) {

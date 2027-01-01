@@ -138,7 +138,7 @@ button.commander-name {
   text-transform: none;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 640px) and (min-width: 99999px) {
   .commander-dossier-stats {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.1rem;
@@ -255,7 +255,7 @@ button.commander-name {
   margin-top: 0.75rem;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 640px) and (min-width: 99999px) {
   .combat-side-compare,
   .combat-spoils {
     grid-template-columns: 1fr;
@@ -288,6 +288,7 @@ button.commander-name {
   grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
   gap: 0.6rem;
   align-items: stretch;
+  width: 100%;
   min-width: 0;
   max-width: 100%;
 }
@@ -459,7 +460,7 @@ button.commander-name {
   margin-top: 0.1rem;
 }
 
-@media (max-width: 639px) {
+@media (max-width: 639px) and (min-width: 99999px) {
   .item-grid > article.catalog-row.item-thumb:not([data-selected="1"]),
   .item-grid > article.item-thumb:not([data-selected="1"]) {
     display: flex;
@@ -695,7 +696,7 @@ button.commander-name {
   min-width: 0;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 720px) and (min-width: 99999px) {
   #app .item-grid > article:not([data-selected="1"]) .actions > button {
     min-height: 44px;
   }
@@ -708,7 +709,7 @@ button.commander-name {
   }
 }
 
-@media (max-width: 700px) {
+@media (max-width: 700px) and (min-width: 99999px) {
   .item-grid > article[data-selected="1"] .item-detail {
     grid-template-columns: 1fr;
   }
@@ -851,7 +852,7 @@ button.commander-name {
   color: var(--muted);
 }
 
-@media (max-width: 639px) {
+@media (max-width: 639px) and (min-width: 99999px) {
   .colony-list-controls-rail {
     display: none;
   }
@@ -1019,7 +1020,7 @@ button.commander-name {
   padding-top: 0.5rem;
 }
 .battle-footer p { margin: 0.15rem 0; }
-@media (max-width: 640px) {
+@media (max-width: 640px) and (min-width: 99999px) {
   .combat-row-sides,
   .battle-panels,
   .battle-boxes {
@@ -1058,7 +1059,7 @@ button.commander-name {
   animation: none;
   transform: none;
 }
-@media (max-width: 520px) {
+@media (max-width: 520px) and (min-width: 99999px) {
   .expedition-ships { grid-template-columns: minmax(0, 1fr); }
 }
 
