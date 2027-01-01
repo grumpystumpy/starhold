@@ -8,6 +8,7 @@ import { advanceUniverse, playerStateTickDue } from "./world-arrival.js";
 import { claimDailyChest, createAlliance, createUniverse, dailyChestView, ensureAllianceWars, ensureUniverseShape, joinUniverse, launchFleet, leaveAlliance, noteGoalMetric, playerView } from "./world.js";
 import { migrateOrResetUniverse } from "./world-migrate.js";
 import { colonyCapCount } from "./world-moons.js";
+import { storageForPlanet } from "./world-boosts.js";
 import { galaxyEventDebrisMult, galaxyEventShieldMods } from "./world-galaxy-events.js";
 import { goalsView, utcWeekKey } from "./world-goals.js";
 import { graduateNewbieProtection } from "./world-protection.js";
@@ -114,6 +115,29 @@ describe("cross-version save fixtures", () => {
     assert.equal(after.buildQueue[0]?.id, "q_fixture_metal");
     assert.equal(loaded.universe.fleets.flt_fixture_outbound!.ships.scout, 4);
     assert.equal(loaded.universe.players[playerId]!.research.energyTech, 3);
+  });
+
+  // B7-189: doubled base storage only grows caps; an old save keeps every resource.
+  it("B7-189 keeps every resource of an old save and doubles its storage caps", () => {
+    const raw = readUniverse("pre-row-save.json");
+    const planetId = "plnt_fixture_row";
+    const loaded = migrateOrResetUniverse(structuredClone(raw));
+    assert.equal(loaded.didReset, false);
+    const planet = loaded.universe.planets[planetId]!;
+    assert.equal(planet.resources.metal, 123456);
+    assert.equal(planet.resources.crystal, 23456);
+    assert.equal(planet.resources.deuterium, 3456);
+    const caps = storageForPlanet(loaded.universe, planet, planet.lastTickAt);
+    assert.equal(planet.buildings.metalStorage ?? 0, 0);
+    assert.ok(caps.metal >= 60_000);
+    assert.equal(caps.metal % 60_000, 0);
+    tick(loaded.universe, planet.lastTickAt + 1000);
+    const after = loaded.universe.planets[planetId]!;
+    assert.ok(after.resources.metal >= 123456);
+    assert.ok(after.resources.crystal >= 23456);
+    assert.ok(after.resources.deuterium >= 3456);
+    const view = playerView(loaded.universe, "plyr_fixture_row", planet.lastTickAt + 1000);
+    assert.ok(view.economy.storage.metal >= 60_000);
   });
 
   it("B7-190 keeps an old save without AI Conclave and does not bump the schema", () => {

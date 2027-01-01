@@ -134,14 +134,15 @@ describe("player trade market", () => {
     assert.equal(posted.ok, true);
     delete created.planets[colony.id];
     player.planetIds = [home.id];
-    home.resources.metal = 29_900;
+    // B7-189: level-0 storage cap doubled from 30,000 to 60,000.
+    home.resources.metal = 59_900;
     const cancelled = cancelPlayerTradeOffer(created, poster.playerId, posted.offerId, NOW);
     assert.equal(cancelled.ok, true);
     if (!cancelled.ok) return;
     assert.equal(cancelled.refunded, 100);
     assert.equal(cancelled.lost, 9_900);
     assert.match(cancelled.note ?? "", /could not fit/);
-    assert.equal(home.resources.metal, 30_000);
+    assert.equal(home.resources.metal, 60_000);
   });
 
   it("refunds expired offers from a market read and from advanceUniverse", () => {
@@ -269,7 +270,8 @@ describe("player trade market", () => {
     assert.match(short.error, /Not enough metal/);
     assert.equal(created.planets[poster.planetId]!.resources.metal, 15_000);
 
-    created.planets[buyer.planetId]!.resources.metal = 30_000;
+    // B7-189: buyer storage is full at the doubled 60,000 cap.
+    created.planets[buyer.planetId]!.resources.metal = 60_000;
     const full = acceptPlayerTradeOffer(
       created,
       buyer.playerId,
@@ -548,7 +550,8 @@ describe("player trade market", () => {
     assert.ok(created.planets[poster.planetId]!.resources.metal > 100);
 
     const buyerPlanet = created.planets[buyer.planetId]!;
-    buyerPlanet.resources.metal = 25_000;
+    // B7-189: start near the doubled 60,000 cap so 20h of production fills it.
+    buyerPlanet.resources.metal = 55_000;
     buyerPlanet.lastTickAt = NOW - 20 * 60 * 60 * 1000;
     const accepted = acceptPlayerTradeOffer(
       created,
@@ -561,7 +564,7 @@ describe("player trade market", () => {
     if (accepted.ok) return;
     assert.match(accepted.error, /storage/);
     assert.ok(created.playerTradeOffers?.[posted.offerId!]);
-    assert.ok(created.planets[buyer.planetId]!.resources.metal > 25_000);
+    assert.ok(created.planets[buyer.planetId]!.resources.metal > 55_000);
   });
 
   it("writes an event when an expired refund does not fit", () => {
@@ -580,12 +583,13 @@ describe("player trade market", () => {
     );
     assert.equal(posted.ok, true);
     if (!posted.ok) return;
-    home.resources.metal = 29_900;
+    // B7-189: level-0 storage cap doubled from 30,000 to 60,000.
+    home.resources.metal = 59_900;
     home.lastTickAt = NOW;
     created.playerTradeOffers![posted.offerId!]!.expiresAt = NOW - 1;
     const refunded = expirePlayerTradeOffers(created, NOW, 20);
     assert.equal(refunded, 1);
-    assert.equal(home.resources.metal, 30_000);
+    assert.equal(home.resources.metal, 60_000);
     const entry = created.players[poster.playerId]!.eventLog?.find(
       (row) => row.title === "Market refund",
     );
@@ -619,7 +623,8 @@ describe("player trade market", () => {
     );
     assert.equal(posted.ok, true);
     if (!posted.ok) return;
-    colony.resources.metal = 21_000;
+    // B7-189: 51,000 + 12,000 exceeds the doubled 60,000 cap, as 21,000 + 12,000 exceeded 30,000.
+    colony.resources.metal = 51_000;
     colony.lastTickAt = NOW;
     home.resources.metal = 0;
     home.lastTickAt = NOW;
@@ -629,7 +634,7 @@ describe("player trade market", () => {
     if (!cancelled.ok) return;
     assert.equal(cancelled.refunded, 12_000);
     assert.equal(cancelled.lost, 0);
-    assert.equal(colony.resources.metal, 21_000);
+    assert.equal(colony.resources.metal, 51_000);
     assert.equal(home.resources.metal, 12_000);
   });
 });

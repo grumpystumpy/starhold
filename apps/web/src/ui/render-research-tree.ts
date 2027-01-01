@@ -115,7 +115,6 @@ export const RESEARCH_TIERS: { tier: number; label: string; ids: ResearchId[] }[
 ];
 
 export function researchTreeMapHtml(view: PlayerView, busy: boolean): string {
-  const payer = researchPayer(view);
   const nodeStates = new Map<ResearchId, ResearchNodeState>();
   for (const tierGroup of RESEARCH_TIERS) {
     for (const id of tierGroup.ids) {
@@ -144,8 +143,8 @@ export function researchTreeMapHtml(view: PlayerView, busy: boolean): string {
         const labPill = `<span class="tree-req-pill ${labMet ? "met" : "unmet"}" title="${escapeAttr(`Lab L${def.labLevel}`)}">Lab L${fmt(def.labLevel)}</span>`;
 
         const titleText = isLocked
-          ? `${state.lockReason ?? "Prerequisites not met"} Pays from ${payer.name}.`
-          : `${def.name} L${fmt(state.level)} — Tap to research. Pays from ${payer.name}.`;
+          ? state.lockReason ?? "Prerequisites not met"
+          : `${def.name} L${fmt(state.level)} — Tap to research.`;
 
         return `
           <button

@@ -110,9 +110,10 @@ describe("playtest fixes", () => {
       1_700_000_000_000,
       false,
     );
-    assert.match(vault, /30k/);
+    // B7-189: base storage doubled, so level 0 holds 60k and level 1 holds 120k.
     assert.match(vault, /60k/);
-    assert.match(vault, /Capacity starts at 30,000/);
+    assert.match(vault, /120k/);
+    assert.match(vault, /Capacity starts at 60,000/);
   });
 
   it("shows queue-full and research prerequisite details", () => {

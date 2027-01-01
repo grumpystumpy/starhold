@@ -164,7 +164,7 @@ describe("B7-150 research routes", () => {
     }
   });
 
-  it("B7-150 pays from an owned colony and rejects another player's world on both URLs", async () => {
+  it("B7-186 rejects a different payer and another player's world, and pays from the open colony on both URLs", async () => {
     const app = createApp();
     const owner = await join(app, "Payer");
     const other = await join(app, "Rival");
@@ -236,6 +236,29 @@ describe("B7-150 research routes", () => {
       assert.equal(who.researchQueue.length, 0);
       assert.equal(open.resources.crystal, afterMiss);
 
+      // B7-186: a different payer is rejected; after switching to the colony, the colony pays.
+      const colonyCrystal = uni.planets[id]!.resources.crystal;
+      const mismatch = await postResearch(fresh, path, {
+        playerId: who.id,
+        researchId: "energyTech",
+        planetId: id,
+      });
+      assert.equal(mismatch.status, 400);
+      const mismatchBody = (await mismatch.json()) as { error: string };
+      assert.equal(
+        mismatchBody.error,
+        "Research pays from the active planet. Select the planet before starting research.",
+      );
+      assert.equal(who.researchQueue.length, 0);
+      assert.equal(uni.planets[id]!.resources.crystal, colonyCrystal);
+      assert.equal(who.activePlanetId, beforeActive);
+
+      const switched = await fresh.request("/api/select-planet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ playerId: who.id, planetId: id }),
+      });
+      assert.equal(switched.status, 200);
       const paid = await postResearch(fresh, path, {
         playerId: who.id,
         researchId: "energyTech",
@@ -243,7 +266,7 @@ describe("B7-150 research routes", () => {
       });
       assert.equal(paid.status, 200);
       const view = (await paid.json()) as PlayerView;
-      assert.equal(view.player.activePlanetId, beforeActive);
+      assert.equal(view.player.activePlanetId, id);
       assert.equal(view.player.researchQueue[0]?.paidFromPlanetId, id);
       assert.ok((view.ownedPlanets.find((planet) => planet.id === id)?.resources.crystal ?? 0) < 5_000);
       const openCrystal = view.ownedPlanets.find((planet) => planet.id === open.id)?.resources.crystal ?? 0;
@@ -328,5 +351,52 @@ describe("B7-150 research routes", () => {
       JSON.stringify({ aliasPlain, aliasPaid, research: aliasWithout }),
     );
     assert.equal(aliasPaid, aliasPlain);
+  });
+});
+
+describe("B7-186 research pays from the planet it is started on", () => {
+  beforeEach(() => {
+    resetMemoryAccounts();
+    resetMemoryUniverse();
+    setUniverseFaultForTests(null);
+  });
+
+  it("B7-186 starting research while a colony is open debits that colony only", async () => {
+    for (const path of ["/api/research", "/api/queue/research"]) {
+      const app = createApp();
+      const owner = await join(app, "Colony" + path.length);
+      const uni = memoryUniverseForTests()!;
+      const who = uni.players[owner.player.id]!;
+      const home = uni.planets[who.homePlanetId]!;
+      home.buildings.researchLab = 4;
+      home.resources = { metal: 50_000, crystal: 50_000, deuterium: 50_000 };
+      home.lastTickAt = Date.now();
+      const id = "col_b7186_" + path.length;
+      const colony = structuredClone(home);
+      colony.id = id;
+      colony.name = "Colony";
+      colony.coords = { ...home.coords, slot: home.coords.slot === 15 ? 14 : home.coords.slot + 1 };
+      colony.resources = { metal: 50_000, crystal: 50_000, deuterium: 50_000 };
+      colony.buildQueue = [];
+      colony.shipQueue = [];
+      colony.defenseQueue = [];
+      colony.moonId = null;
+      uni.planets[id] = colony;
+      who.planetIds.push(id);
+      who.activePlanetId = id;
+
+      const started = await postResearch(app, path, { playerId: who.id, researchId: "energyTech" });
+      assert.equal(started.status, 200, path);
+      const view = (await started.json()) as PlayerView;
+      assert.equal(view.player.researchQueue[0]?.paidFromPlanetId, id, path);
+      const paid = view.player.researchQueue[0]!.paidCost!;
+      assert.ok(paid.crystal > 0);
+      const colonyAfter = uni.planets[id]!.resources;
+      const homeAfter = uni.planets[home.id]!.resources;
+      assert.ok(Math.abs(colonyAfter.crystal - (50_000 - paid.crystal)) < 1, path);
+      assert.ok(Math.abs(colonyAfter.deuterium - (50_000 - paid.deuterium)) < 1, path);
+      assert.ok(homeAfter.crystal >= 50_000 && homeAfter.crystal < 50_001, path);
+      assert.ok(homeAfter.deuterium >= 50_000 && homeAfter.deuterium < 50_001, path);
+    }
   });
 });

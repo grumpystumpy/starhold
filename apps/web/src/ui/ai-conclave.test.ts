@@ -10,7 +10,6 @@ import {
 } from "@starhold/game";
 import { fmtCost, fmtEta } from "./format";
 import { researchRow } from "./render-chrome-rows";
-import { resetResearchPayFrom } from "./research-pay";
 
 function stock(planet: PlanetState, now: number): void {
   planet.resources = { metal: 9e12, crystal: 9e12, deuterium: 9e12 };
@@ -50,7 +49,6 @@ describe("AI Conclave research rows", () => {
     assert.equal(charged.ok, true, charged.ok ? "" : charged.error);
     const item = chargedUniverse.players[owner.id]!.researchQueue[0]!;
 
-    resetResearchPayFrom();
     const view = playerView(universe, owner.id, now, undefined, undefined, {
       skipUniverseTick: true,
     });

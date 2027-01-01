@@ -73,7 +73,7 @@ const TOOLS = [
   {
     name: "act",
     description:
-      "Batch of up to 10 player actions. Optional planet on every action. Includes selectPlanet, rename, reorder, fleet missions, gather/spread logistics (preview then confirm with planKey), claims, market, alliance, mail, friends. Same rules as the web UI.",
+      "Batch of up to 10 player actions. Optional planet on every action. Research always starts on and pays from the active planet; a different planet fails, so use selectPlanet first. Includes selectPlanet, rename, reorder, fleet missions, gather/spread logistics (preview then confirm with planKey), claims, market, alliance, mail, friends. Same rules as the web UI.",
     inputSchema: {
       type: "object",
       properties: {
