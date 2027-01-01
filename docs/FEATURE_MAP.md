@@ -512,7 +512,7 @@ An occupy win on a mini planet already captures it: `ownerPlayerId` and `planetI
 
 ## Queue reorder
 
-`queueResearch` takes an optional `planetId`. That owned world is where the research is started, it pays, and its own Research Lab sets the price (B7-186: the web client no longer sends a different payer). The open world stays open. Every new research item stores optional `paidFromPlanetId`. `cancelQueueItem` refunds that world when it is still owned. Older items have no field and still refund the world that is open. `POST /api/research` and `POST /api/queue/research` accept the same optional `planetId`. The 30s poll is unchanged aside from `paidFromPlanetId` on items that have it.
+Research pays from the active planet (B7-186), and its Research Lab sets the price. The internal `queueResearch` function still takes an optional `planetId`. Every new research item stores optional `paidFromPlanetId`. `cancelQueueItem` refunds that world when it is still owned. Older items have no field and still refund the world that is open. The web and connector entry points use `queueActiveResearch` (`apps/server/src/research-payer.ts`): `POST /api/research`, `POST /api/queue/research`, and the connector `research` action always start research on the active planet. A planet field that differs from the active planet is rejected without spending resources. The 30s poll is unchanged aside from `paidFromPlanetId` on items that have it.
 
 Pending build, ship, defense, and research items can move up or down. The running front item stays first. This uses the existing `reorderQueue` helper and `POST /api/queue/reorder`. The route checks that the session owns `playerId`. A queue of one or two items has no move buttons. On a longer queue, Up and Down appear only on the pending tail. Up is omitted on the first pending item, and Down is omitted on the last. The client sends the full id list with the front id still first.
 
@@ -612,7 +612,7 @@ Every referenced file is listed in `docs/ART_CREDITS.md`. Catalog plates, resour
 
 ## Research tree map
 
-B7-186: the Research page has no Pay from selector. Research always pays from the planet that is open when the player starts it, and the web client never sends `planetId` to `POST /api/research` (`apps/web/src/ui/research-pay.ts`, `apps/web/src/main-actions-build.ts`). Rows and tree nodes price and time against the open world. The agent connector and API still accept an optional `planetId`, which names the planet the research is started on, and that planet pays.
+B7-186: the Research page has no Pay from selector. Research always pays from the planet that is open when the player starts it, and the web client never sends `planetId` to `POST /api/research` (`apps/web/src/ui/research-pay.ts`, `apps/web/src/main-actions-build.ts`). Rows and tree nodes price and time against the open world. The agent connector and API follow the same rule and reject a planet field that differs from the active planet; the connector can send `selectPlanet` first. Research rows and tree tooltips do not show "Pays from <planet>" text.
 
 
 B7-187: each Shop item card (`apps/web/src/ui/render-shop.ts`) shows the item name, price, and the granted description line (`data-shop-item-description`). The separate `Bonus:` line (`data-shop-item-bonus`) is removed, including when the tier select changes the card. Test: `apps/web/src/ui/render-shop.test.ts`.

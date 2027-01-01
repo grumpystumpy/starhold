@@ -72,6 +72,12 @@ Then spend on the active planet:
 {"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"act","arguments":{"actions":[{"a":"build","id":"metalMine"},{"a":"research","id":"energyTech"}]}}}
 ```
 
+Research (B7-186) always starts on the active planet and pays from that planet, with the same rule as the web UI. Omit the planet, or pass a planet field that equals the active planet. If `planet`, `planetId`, `paidFromPlanetId`, or `researchPayFromId` names a different planet, the action fails with `Research pays from the active planet. Select the planet before starting research.` and spends nothing. A planet the commander does not own fails with `You do not own that planet.` To research on another planet, send `selectPlanet` first, for example in the same batch:
+
+```json
+{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"act","arguments":{"actions":[{"a":"selectPlanet","planet":"plnt_colony"},{"a":"research","id":"energyTech"}]}}}
+```
+
 Cancel uses the queue item id from `get_state` (`q.b[].qid`).
 
 ## Fair play

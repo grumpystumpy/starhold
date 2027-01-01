@@ -1,3 +1,4 @@
+import { queueActiveResearch } from "./research-payer.js";
 import { Hono } from "hono";
 import type { Context, Next } from "hono";
 import { compress } from "hono/compress";
@@ -94,7 +95,6 @@ import {
   pushEventLog,
   queueBuildingUpgrade,
   queueDefenseBuild,
-  queueResearch,
   queueShipBuild,
   reorderQueue,
   claimSeasonReward,
@@ -726,9 +726,8 @@ export function createApp(): Hono {
     if (body.planetId != null && typeof body.planetId !== "string") {
       return c.json({ error: "planetId must be a string." }, 400);
     }
-    const planetId = typeof body.planetId === "string" ? body.planetId : undefined;
     return withUniverse((universe) => {
-      const result = queueResearch(universe, body.playerId!, body.researchId!, Date.now(), planetId);
+      const result = queueActiveResearch(universe, body.playerId!, body.researchId!, Date.now(), body);
       if (!result.ok) return c.json({ error: result.error }, 400);
       return c.json(playerView(universe, body.playerId!));
     }, { playerIds: [body.playerId] });
@@ -817,9 +816,8 @@ export function createApp(): Hono {
     if (body.planetId != null && typeof body.planetId !== "string") {
       return c.json({ error: "planetId must be a string." }, 400);
     }
-    const planetId = typeof body.planetId === "string" ? body.planetId : undefined;
     return withUniverse((universe) => {
-      const result = queueResearch(universe, body.playerId!, body.researchId!, Date.now(), planetId);
+      const result = queueActiveResearch(universe, body.playerId!, body.researchId!, Date.now(), body);
       if (!result.ok) return c.json({ error: result.error }, 400);
       return c.json(playerView(universe, body.playerId!));
     }, { playerIds: [body.playerId] });

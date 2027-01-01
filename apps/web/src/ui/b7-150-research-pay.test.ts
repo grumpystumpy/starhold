@@ -131,8 +131,10 @@ describe("B7-150 research pay selector", () => {
     const openRow = researchRow("energyTech", base, false);
     assert.match(openRow, /Affordable in/);
     assert.match(openRow, /Not enough resources on active planet/);
-    assert.match(openRow, /Pays from Home/);
+    // B7-186: research tooltips no longer show "Pays from <planet>"; cost still follows the open planet.
+    assert.doesNotMatch(openRow, /Pays from/);
     assert.match(openRow, /disabled/);
+    assert.match(openRow, new RegExp("Cost: " + researchUpgradeCost("energyTech", 0, 1).crystal + " crystal"));
 
     const colony = view(true);
     colony.planet = {
@@ -147,7 +149,8 @@ describe("B7-150 research pay selector", () => {
     assert.match(paidRow, />Research</);
     assert.doesNotMatch(paidRow, /disabled/);
     assert.doesNotMatch(paidRow, /Affordable in/);
-    assert.match(paidRow, /Pays from Rich/);
+    // B7-186: no payer text; the colony price checks below remain.
+    assert.doesNotMatch(paidRow, /Pays from/);
     assert.match(paidRow, new RegExp(String(cost.crystal)));
     assert.match(paidRow, new RegExp(String(cost.deuterium)));
     assert.doesNotMatch(researchRow("energyTech", base, false), /Pays from Rich/);
@@ -161,19 +164,23 @@ describe("B7-150 research pay selector", () => {
       buildings: { researchLab: 8 },
     };
     const poorRow = researchRow("energyTech", broke, false);
-    assert.match(poorRow, /Pays from Rich/);
+    // B7-186
+    assert.doesNotMatch(poorRow, /Pays from/);
     assert.match(poorRow, /Not enough resources on active planet/);
     assert.match(poorRow, /disabled/);
 
-      const lockedTree = researchTreeMapHtml(base, false);
+    const lockedTree = researchTreeMapHtml(base, false);
     const lockedNode = buttonHtml(lockedTree, "energyTech");
     assert.match(lockedNode, /data-locked="1"/);
-    assert.match(lockedTree, /Pays from Home/);
+    // B7-186
+    assert.doesNotMatch(lockedTree, /Pays from/);
 
     const openTree = researchTreeMapHtml(colony, false);
     const openNode = buttonHtml(openTree, "energyTech");
     assert.match(openNode, /data-locked="0"/);
-    assert.match(openTree, /Pays from Rich/);
+    // B7-186
+    assert.doesNotMatch(openTree, /Pays from/);
+    assert.match(openTree, /Tap to research\./);
   });
 
   it("B7-186 doResearch and dispatchArmedResearch never send a planetId", async () => {

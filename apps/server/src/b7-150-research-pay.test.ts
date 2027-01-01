@@ -164,7 +164,7 @@ describe("B7-150 research routes", () => {
     }
   });
 
-  it("B7-150 pays from an owned colony and rejects another player's world on both URLs", async () => {
+  it("B7-186 rejects a different payer and another player's world, and pays from the open colony on both URLs", async () => {
     const app = createApp();
     const owner = await join(app, "Payer");
     const other = await join(app, "Rival");
@@ -236,6 +236,29 @@ describe("B7-150 research routes", () => {
       assert.equal(who.researchQueue.length, 0);
       assert.equal(open.resources.crystal, afterMiss);
 
+      // B7-186: a different payer is rejected; after switching to the colony, the colony pays.
+      const colonyCrystal = uni.planets[id]!.resources.crystal;
+      const mismatch = await postResearch(fresh, path, {
+        playerId: who.id,
+        researchId: "energyTech",
+        planetId: id,
+      });
+      assert.equal(mismatch.status, 400);
+      const mismatchBody = (await mismatch.json()) as { error: string };
+      assert.equal(
+        mismatchBody.error,
+        "Research pays from the active planet. Select the planet before starting research.",
+      );
+      assert.equal(who.researchQueue.length, 0);
+      assert.equal(uni.planets[id]!.resources.crystal, colonyCrystal);
+      assert.equal(who.activePlanetId, beforeActive);
+
+      const switched = await fresh.request("/api/select-planet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ playerId: who.id, planetId: id }),
+      });
+      assert.equal(switched.status, 200);
       const paid = await postResearch(fresh, path, {
         playerId: who.id,
         researchId: "energyTech",
@@ -243,7 +266,7 @@ describe("B7-150 research routes", () => {
       });
       assert.equal(paid.status, 200);
       const view = (await paid.json()) as PlayerView;
-      assert.equal(view.player.activePlanetId, beforeActive);
+      assert.equal(view.player.activePlanetId, id);
       assert.equal(view.player.researchQueue[0]?.paidFromPlanetId, id);
       assert.ok((view.ownedPlanets.find((planet) => planet.id === id)?.resources.crystal ?? 0) < 5_000);
       const openCrystal = view.ownedPlanets.find((planet) => planet.id === open.id)?.resources.crystal ?? 0;
