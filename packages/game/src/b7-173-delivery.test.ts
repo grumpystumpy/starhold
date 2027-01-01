@@ -20,7 +20,8 @@ function foundColony(
   now: number,
 ): string {
   const player = universe.players[playerId]!;
-  player.research.astrophysics = Math.max(player.research.astrophysics ?? 0, 1);
+  // B7-227: one extra world needs Stellar Cartography 3 (1 + floor(level/3)).
+  player.research.astrophysics = Math.max(player.research.astrophysics ?? 0, 3);
   const home = universe.planets[homeId]!;
   home.ships.colonyShip = (home.ships.colonyShip ?? 0) + 1;
   home.resources.deuterium += 8_000;

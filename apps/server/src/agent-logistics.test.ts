@@ -159,7 +159,8 @@ describe("agent connector logistics", () => {
     let colonyId = "";
     await withUniverse((universe) => {
       const player = universe.players[playerId]!;
-      player.research.astrophysics = 1;
+      // B7-227: one extra world needs Stellar Cartography 3 (1 + floor(level/3)).
+      player.research.astrophysics = 3;
       player.research.computerTech = 4;
       const home = universe.planets[homeId]!;
       home.ships.colonyShip = 1;
@@ -519,7 +520,8 @@ describe("agent connector logistics", () => {
     let colonyB = "";
     await withUniverse((universe) => {
       const player = universe.players[joined.playerId]!;
-      player.research.astrophysics = 2;
+      // B7-227: a second extra world needs cap 3 (Stellar Cartography 6).
+      player.research.astrophysics = 6;
       const home = universe.planets[joined.planetId]!;
       home.ships.colonyShip = 1;
       home.resources.deuterium = 20_000;

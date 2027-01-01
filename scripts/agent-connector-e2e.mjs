@@ -186,7 +186,8 @@ async function main() {
   await ensureResearch(key, homeId, "energyTech", 1);
   await ensureResearch(key, homeId, "combustionDrive", 3);
   await ensureResearch(key, homeId, "espionageTech", 4);
-  await ensureResearch(key, homeId, "astrophysics", 1);
+  // B7-227: one extra world needs Stellar Cartography 3 (1 + floor(level/3)).
+  await ensureResearch(key, homeId, "astrophysics", 3);
   await ensureBuilding(key, homeId, "shipyard", 2);
   await waitUntil(
     key,

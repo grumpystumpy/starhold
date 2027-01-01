@@ -572,7 +572,8 @@ describe("B7-143 alliance donate attack lockout", () => {
     const player = joinUniverse(universe, "Quiet", now);
     const foe = joinUniverse(universe, "Far", now + 1);
     graduateNewbieProtection(universe, foe.player);
-    player.player.research.astrophysics = 2;
+    // B7-227: home + seeded colony + one colonize needs cap 3 (Stellar Cartography 6).
+    player.player.research.astrophysics = 6;
     player.player.research.computerTech = 6;
     const home = universe.planets[player.planet.id]!;
     const away = universe.planets[foe.planet.id]!;

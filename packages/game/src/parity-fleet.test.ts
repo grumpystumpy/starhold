@@ -47,7 +47,8 @@ describe("P0/P1 parity — fleets & galaxy", () => {
   it("colonize founds a second planet; transport docks cargo", () => {
     const universe = createUniverse("Colony Drift", 8);
     const a = joinUniverse(universe, "Settler", 80_000_000);
-    universe.players[a.player.id].research.astrophysics = 1;
+    // B7-227: one extra world needs Stellar Cartography 3 (1 + floor(level/3)).
+    universe.players[a.player.id].research.astrophysics = 3;
     universe.planets[a.planet.id].ships.colonyShip = 1;
     universe.planets[a.planet.id].ships.hauler = 1;
     universe.planets[a.planet.id].resources = {

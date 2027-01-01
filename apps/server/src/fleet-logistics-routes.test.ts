@@ -34,7 +34,8 @@ describe("POST /api/fleet/logistics", () => {
     let colonyId = "";
     await withUniverse((universe) => {
       const player = universe.players[joined.player.id]!;
-      player.research.astrophysics = 1;
+      // B7-227: one extra world needs Stellar Cartography 3 (1 + floor(level/3)).
+      player.research.astrophysics = 3;
       player.research.computerTech = 4;
       const home = universe.planets[joined.planet.id]!;
       home.ships.colonyShip = 1;
@@ -146,7 +147,8 @@ describe("POST /api/fleet/logistics", () => {
     let colonyId = "";
     await withUniverse((universe) => {
       const player = universe.players[joined.player.id]!;
-      player.research.astrophysics = 1;
+      // B7-227: one extra world needs Stellar Cartography 3 (1 + floor(level/3)).
+      player.research.astrophysics = 3;
       player.research.computerTech = 4;
       const home = universe.planets[joined.planet.id]!;
       home.ships.colonyShip = 1;

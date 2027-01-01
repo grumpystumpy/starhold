@@ -13,6 +13,7 @@ import type {
 } from "./types.js";
 import { noteMoonFormed } from "./galaxy-news.js";
 import { emptyBuildings, emptyShips } from "./world-bootstrap.js";
+import { isMiniPlanet } from "./world-mini.js";
 
 /** Deterministic 0–99 from a seed string. */
 export function moonRoll(seed: string): number {
@@ -113,7 +114,7 @@ export function systemCoveredByScanner(
   return false;
 }
 
-/** Count planets (not moons) toward Stellar Cartography colony cap. */
+/** Non-moon bodies, including mini planets. Highscores and the midgame briefing use this. */
 export function ownedPlanetCount(
   universe: UniverseState,
   playerId: string,
@@ -124,6 +125,25 @@ export function ownedPlanetCount(
   for (const id of player.planetIds ?? []) {
     const body = universe.planets[id];
     if (body && body.kind !== "moon") n++;
+  }
+  return n;
+}
+
+/**
+ * Regular planets that spend a Stellar Cartography colony slot.
+ * Moons and mini planets do not. A commander already over the cap keeps every body.
+ */
+export function colonyCapCount(
+  universe: UniverseState,
+  playerId: string,
+): number {
+  const player = universe.players[playerId];
+  if (!player) return 0;
+  let n = 0;
+  for (const id of player.planetIds ?? []) {
+    const body = universe.planets[id];
+    if (!body || body.kind === "moon" || isMiniPlanet(body)) continue;
+    n++;
   }
   return n;
 }
